@@ -1,0 +1,67 @@
+import {
+  approveReel,
+  createPin,
+  createReelFromUpload,
+  getReelForUser,
+  listReelsForUser,
+  serializeReelDetail,
+  serializeReelSummary,
+  submitRevisionBatch,
+} from '../../services/reels/reelService'
+import {
+  createPinInputSchema,
+  createReelInputSchema,
+  reelIdInputSchema,
+} from '../../schemas/reels'
+import { withTrpcError } from '../mapServiceError'
+import { protectedProcedure, router } from '../trpc'
+
+export const reelsRouter = router({
+  list: protectedProcedure.query(({ ctx }) =>
+    withTrpcError(async () => {
+      const reels = await listReelsForUser(ctx.userId)
+      return Promise.all(reels.map((reel) => serializeReelSummary(reel)))
+    }),
+  ),
+
+  get: protectedProcedure.input(reelIdInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => {
+      const reel = await getReelForUser(ctx.userId, input.reelId)
+      return serializeReelDetail(reel)
+    }),
+  ),
+
+  createFromUpload: protectedProcedure
+    .input(createReelInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => {
+        const reel = await createReelFromUpload(ctx.userId, input.storageKey)
+        return { id: reel.id, status: reel.status }
+      }),
+    ),
+
+  submitRevisionBatch: protectedProcedure
+    .input(reelIdInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => submitRevisionBatch(ctx.userId, input.reelId)),
+    ),
+
+  approve: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => {
+      const reel = await approveReel(ctx.userId, input.reelId)
+      return { id: reel.id, status: reel.status }
+    }),
+  ),
+})
+
+export const pinsRouter = router({
+  create: protectedProcedure.input(createPinInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => {
+      const pin = await createPin(ctx.userId, input)
+      return {
+        id: pin.id,
+        status: pin.status,
+      }
+    }),
+  ),
+})

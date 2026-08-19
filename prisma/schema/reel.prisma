@@ -1,0 +1,116 @@
+enum ReelStatus {
+  uploading
+  processing
+  ready
+  approved
+  failed
+}
+
+enum VersionSource {
+  initial_generate
+  revision
+}
+
+enum PinActionTag {
+  trim
+  retime_speed
+  caption_edit
+  transition_swap
+  add_broll
+  remove_broll
+}
+
+enum PinStatus {
+  open
+  in_progress
+  resolved
+  unmapped
+}
+
+model Reel {
+  id            String     @id @default(cuid())
+  userId        String     @map("user_id")
+  rawFootageKey String     @map("raw_footage_key")
+  status        ReelStatus @default(uploading)
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions Version[]
+  assets   Asset[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("reels")
+}
+
+model Version {
+  id                String        @id @default(cuid())
+  reelId            String        @map("reel_id")
+  versionNumber     Int           @map("version_number")
+  source            VersionSource
+  mediaKey          String        @map("media_key")
+  vidiqRefs         Json          @default("{}") @map("vidiq_refs")
+  createdFromPinIds String[]      @default([]) @map("created_from_pin_ids")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  reel           Reel            @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  pins           Pin[]
+  tasteLogsAfter TasteLogEntry[] @relation("VersionAfter")
+  tasteLogsBefore TasteLogEntry[] @relation("VersionBefore")
+
+  @@unique([reelId, versionNumber])
+  @@index([reelId])
+  @@map("versions")
+}
+
+model Pin {
+  id             String       @id @default(cuid())
+  versionId      String       @map("version_id")
+  timestampStart Float        @map("timestamp_start")
+  timestampEnd   Float?       @map("timestamp_end")
+  actionTag      PinActionTag @map("action_tag")
+  note           String?
+  status         PinStatus    @default(open)
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  version   Version         @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  tasteLogs TasteLogEntry[]
+
+  @@index([versionId, status])
+  @@map("pins")
+}
+
+model Asset {
+  id               String   @id @default(cuid())
+  userId           String   @map("user_id")
+  sourceReelId     String?  @map("source_reel_id")
+  storageKey       String   @map("storage_key")
+  tags             String[] @default([])
+  caption          String?
+  excludedFromBank Boolean  @default(false) @map("excluded_from_bank")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceReel Reel? @relation(fields: [sourceReelId], references: [id], onDelete: SetNull)
+
+  @@index([userId, excludedFromBank])
+  @@map("assets")
+}
+
+model TasteLogEntry {
+  id              String       @id @default(cuid())
+  pinId           String       @map("pin_id")
+  actionTag       PinActionTag @map("action_tag")
+  vidiqCall       Json         @map("vidiq_call")
+  versionBeforeId String       @map("version_before_id")
+  versionAfterId  String?      @map("version_after_id")
+  success         Boolean
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  pin           Pin      @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  versionBefore Version  @relation("VersionBefore", fields: [versionBeforeId], references: [id], onDelete: Cascade)
+  versionAfter  Version? @relation("VersionAfter", fields: [versionAfterId], references: [id], onDelete: SetNull)
+
+  @@index([pinId])
+  @@map("taste_log_entries")
+}

@@ -1,0 +1,12 @@
+node_modules
+.nuxt
+.output
+.turbo
+dist
+.env
+.env.local
+*.log
+.DS_Store
+.trigger
+certs/*.pem
+.data

@@ -1,0 +1,38 @@
+---
+description: Agent Video conventions
+alwaysApply: true
+---
+
+# AgentVideo
+
+Nuxt 4 app for Agent Video - Agentic Reel Editing — Vuetify 4 + Tailwind v4, tRPC, BetterAuth, Prisma, Trigger.dev, VidIQ MCP.
+
+## Stack
+
+- Nuxt 4 + Vue 3 + Vuetify 4 + Tailwind v4
+- tRPC + Pinia Colada
+- BetterAuth (magic link + Google OAuth)
+- Prisma + PostgreSQL
+- Trigger.dev for `generate-first-pass` and `revise-from-pins`
+- Cloudflare R2 presigned uploads (local fallback in `.data/uploads`)
+- VidIQ MCP via deterministic `callTool` (not an LLM agent)
+
+## Conventions
+
+- Vue SFC order: `<script setup>` → `<template>` → `<style>`
+- Server business logic in `server/services/`
+- Background tasks in `server/trigger/`
+- Primary CTAs: `AppActionButton`
+- Nav config: `app/constants/appNav.ts` (`/queue`, `/assets`, `/settings`)
+
+## Domain
+
+- **Reel** — raw footage upload → processing → ready → approved
+- **Version** — v1 first-pass, vN+1 revisions from pin batches
+- **Pin** — timestamp + required action tag + optional note
+- **Asset** — image bank with exclude toggle
+- **TasteLogEntry** — pin → VidIQ call audit trail
+
+## Skills
+
+See `.cursor/skills/` for Tailwind, Vuetify, and Trigger.dev guidance.
