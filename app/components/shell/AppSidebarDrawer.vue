@@ -115,7 +115,6 @@ function openSettings(): void {
     :temporary="!isDesktop"
     :rail="isDesktop"
     :rail-width="RAIL_WIDTH"
-    :expand-on-hover="isDesktop"
   >
     <template #prepend>
       <div class="flex items-center px-2 py-3">
