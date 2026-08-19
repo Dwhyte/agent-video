@@ -1,42 +1,52 @@
 <script setup lang="ts">
-import IconifyIcon from "~/components/IconifyIcon.vue";
+import IconifyIcon from '~/components/IconifyIcon.vue'
 import {
   showBackFromRoute,
   showBarTitleFromRoute,
-} from "~/composables/useAppHeader";
-import { appSideNavItems } from "~/constants/appNav";
+} from '~/composables/useAppHeader'
+import { useSignatureBook } from '~/composables/useSignatureBook'
+import { appSideNavItems } from '~/constants/appNav'
 
-const route = useRoute();
-const router = useRouter();
-const config = useRuntimeConfig();
-const appName = computed(() => config.public.appName as string);
+const route = useRoute()
+const router = useRouter()
+const config = useRuntimeConfig()
+const { openBook } = useSignatureBook()
+
+const appName = computed(() => config.public.appName as string)
+const isExploreActive = computed(() => {
+  const path = route.path.replace(/\/+$/, '') || '/'
+  return path === '/'
+})
 
 const navTitle = computed(() => {
-  if (route.path === "/settings" || route.path.startsWith("/settings/")) {
-    return "Settings";
+  if (route.path === '/settings' || route.path.startsWith('/settings/')) {
+    return 'Settings'
   }
 
   const match = appSideNavItems.find(
     (item) =>
       item.to &&
       (route.path === item.to || route.path.startsWith(`${item.to}/`)),
-  );
-  return match?.label ?? appName.value;
-});
+  )
+  return match?.label ?? appName.value
+})
 
-const showBack = computed(() => showBackFromRoute(route.path, route.meta));
-const showBarTitle = computed(() => showBarTitleFromRoute(route.meta));
-const appInitial = computed(() => appName.value.charAt(0).toUpperCase() || "A");
+const showBack = computed(() => showBackFromRoute(route.path, route.meta))
+const showBarTitle = computed(() => showBarTitleFromRoute(route.meta))
 
 function handleBack(): void {
-  const backTo = route.meta.appHeaderBackTo;
+  const backTo = route.meta.appHeaderBackTo
 
   if (backTo) {
-    navigateTo(backTo);
-    return;
+    navigateTo(backTo)
+    return
   }
 
-  router.back();
+  router.back()
+}
+
+function openCreate(): void {
+  navigateTo('/queue')
 }
 </script>
 
@@ -52,23 +62,6 @@ function handleBack(): void {
     <div class="flex h-13 w-full items-center gap-2 px-6">
       <div class="flex shrink-0 items-center gap-2">
         <v-btn
-          variant="text"
-          rounded="lg"
-          density="comfortable"
-          aria-label="Something"
-          color="primary"
-        >
-          Something
-        </v-btn>
-        <v-btn
-          variant="text"
-          rounded="lg"
-          density="comfortable"
-          aria-label="Another"
-        >
-          Another
-        </v-btn>
-        <v-btn
           v-if="showBack"
           icon
           variant="tonal"
@@ -80,6 +73,18 @@ function handleBack(): void {
         >
           <v-icon icon="lucide:arrow-left" size="18" />
         </v-btn>
+
+        <v-btn
+          v-else
+          variant="text"
+          rounded="lg"
+          density="comfortable"
+          to="/"
+          :color="isExploreActive ? 'primary' : undefined"
+          aria-label="Explore"
+        >
+          Explore
+        </v-btn>
       </div>
 
       <div class="flex min-w-0 flex-1 items-center overflow-hidden">
@@ -88,22 +93,32 @@ function handleBack(): void {
           aria-label="Current page"
           class="flex min-w-0 shrink items-center gap-1.5 text-sm"
         >
-          <span class="truncate font-medium text-foreground"
-            >{{ navTitle }}
-          </span>
+          <span class="truncate font-medium text-foreground">{{ navTitle }}</span>
         </nav>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
+      <div class="flex shrink-0 items-center gap-1.5">
         <v-btn
           icon
           variant="tonal"
           rounded="lg"
           density="comfortable"
           class="shrink-0 bg-muted/40"
-          aria-label="Settings"
-          to="/settings"
+          aria-label="Open SignatureBook"
+          @click="openBook"
+        >
+          <IconifyIcon name="lucide:book-open" class="size-[18px]" />
+        </v-btn>
+
+        <v-btn
+          icon
+          variant="tonal"
+          rounded="lg"
+          density="comfortable"
+          class="shrink-0 bg-muted/40"
+          aria-label="Create"
           color="primary"
+          @click="openCreate"
         >
           <IconifyIcon name="tabler:plus" class="size-[18px]" />
         </v-btn>

@@ -4,6 +4,7 @@ import MobileBottomSheet from '~/components/adaptive/MobileBottomSheet.vue'
 import AppBottomNav from '~/components/shell/AppBottomNav.vue'
 import AppDesktopHeader from '~/components/shell/AppDesktopHeader.vue'
 import AppSidebarDrawer from '~/components/shell/AppSidebarDrawer.vue'
+import SignatureBookDialog from '~/components/shell/SignatureBookDialog.vue'
 import { useMe } from '~/features/auth/queries'
 
 useMe()
@@ -48,5 +49,6 @@ function openNav(): void {
     />
 
     <MobileBottomSheet v-if="!isDesktop" v-model:open="sheetOpen" />
+    <SignatureBookDialog />
   </v-app>
 </template>
