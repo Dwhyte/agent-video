@@ -7,7 +7,7 @@ import {
 import { isAuthenticatedSession } from '~/lib/auth-client'
 
 function shouldSkipGate(path: string): boolean {
-  if (path === '/' || path === '/login') {
+  if (path === '/login') {
     return true
   }
 
@@ -49,7 +49,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (isOnboardingRoute(to.path)) {
     if (currentUser.onboardingCompleted) {
-      return navigateTo('/queue')
+      return navigateTo('/')
     }
 
     if (!isAllowedOnboardingRoute(to.path)) {

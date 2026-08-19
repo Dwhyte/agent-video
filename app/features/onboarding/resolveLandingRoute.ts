@@ -26,7 +26,7 @@ export function resolveLandingRoute(user: LandingRouteUser): string {
     return '/onboarding/name'
   }
 
-  return '/queue'
+  return '/'
 }
 
 export function toLandingRouteUserFromAuth(user: {
@@ -68,5 +68,5 @@ export function resolvePostAuthDestination(
     return queryRedirect
   }
 
-  return '/queue'
+  return '/'
 }

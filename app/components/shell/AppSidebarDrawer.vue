@@ -1,103 +1,108 @@
 <script setup lang="ts">
-import { useDisplay } from 'vuetify'
-import { appSideNavItems } from '~/constants/appNav'
+import { useDisplay } from "vuetify";
+import { appSideNavItems } from "~/constants/appNav";
 
-const DRAWER_WIDTH = computed(() => isDesktop.value ? 227 : 300)
-const RAIL_WIDTH = 52
+const DRAWER_WIDTH = computed(() => (isDesktop.value ? 227 : 300));
+const RAIL_WIDTH = 52;
 
-const drawerOpen = defineModel<boolean>({ default: false })
+const drawerOpen = defineModel<boolean>({ default: false });
 
-const route = useRoute()
-const display = useDisplay()
-const isDesktop = computed(() => display.mdAndUp.value)
-const config = useRuntimeConfig()
-const appName = computed(() => config.public.appName as string)
-const appInitial = computed(() => appName.value.charAt(0).toUpperCase() || 'A')
+const route = useRoute();
+const display = useDisplay();
+const isDesktop = computed(() => display.mdAndUp.value);
+const config = useRuntimeConfig();
+const appName = computed(() => config.public.appName as string);
+const appInitial = computed(() => appName.value.charAt(0).toUpperCase() || "A");
 
 interface ResolvedNavChild {
-  key: string
-  label: string
-  link: string
-  active: boolean
-  disabled: boolean
-  badge: string | null
+  key: string;
+  label: string;
+  link: string;
+  active: boolean;
+  disabled: boolean;
+  badge: string | null;
 }
 
 interface ResolvedNavItem {
-  key: string
-  label: string
-  icon?: string
-  link: string
-  action: string | null
-  active: boolean
-  disabled: boolean
-  badge: string | null
-  children: ResolvedNavChild[]
+  key: string;
+  label: string;
+  icon?: string;
+  link: string;
+  action: string | null;
+  active: boolean;
+  disabled: boolean;
+  badge: string | null;
+  children: ResolvedNavChild[];
 }
 
 const navItems = computed<ResolvedNavItem[]>(() => {
-  const current = route.path.replace(/\/+$/, '') || '/'
+  const current = route.path.replace(/\/+$/, "") || "/";
 
   const isActive = (to: string): boolean => {
-    const target = to.replace(/\/+$/, '') || '/'
+    const target = to.replace(/\/+$/, "") || "/";
 
-    return current === target || current.startsWith(`${target}/`)
-  }
+    return current === target || current.startsWith(`${target}/`);
+  };
 
   return appSideNavItems.map((item) => ({
     key: item.key,
     label: item.label,
     icon: item.icon,
-    link: item.to ?? '',
+    link: item.to ?? "",
     action: item.action ?? null,
-    active: item.action ? false : isActive(item.to ?? ''),
+    active: item.action ? false : isActive(item.to ?? ""),
     disabled: false,
     badge: null,
     children: [],
-  }))
-})
+  }));
+});
 
 const settingsNavActive = computed(() => {
-  const current = route.path.replace(/\/+$/, '') || '/'
+  const current = route.path.replace(/\/+$/, "") || "/";
 
-  return current === '/settings' || current.startsWith('/settings/')
-})
+  return current === "/settings" || current.startsWith("/settings/");
+});
 
 watch(
   isDesktop,
   (desktop) => {
-    drawerOpen.value = desktop
+    drawerOpen.value = desktop;
   },
   { immediate: true },
-)
+);
 
-function navItemClass(active: boolean, disabled: boolean, extra = '', spacedOnMobile = false): string {
-  const classes = ['side-nav-item', 'rounded-lg', extra].filter(Boolean)
+function navItemClass(
+  active: boolean,
+  disabled: boolean,
+  extra = "",
+  spacedOnMobile = false,
+): string {
+  const classes = ["side-nav-item", "rounded-lg", extra].filter(Boolean);
 
   if (spacedOnMobile && !isDesktop.value) {
-    classes.push('mb-[0.7rem]')
+    classes.push("mb-[0.7rem]");
   }
 
   if (!active && !disabled) {
-    classes.push('side-nav-item--inactive')
+    classes.push("side-nav-item--inactive");
   }
 
-  return classes.join(' ')
+  return classes.join(" ");
 }
 
-const navIconSize = computed(() => (isDesktop.value ? 18 : 22))
+const navIconSize = computed(() => (isDesktop.value ? 18 : 22));
 
-function navTitleClass(gap: 'gap-2' | 'gap-4' = 'gap-4'): string {
+function navTitleClass(gap: "gap-2" | "gap-4" = "gap-4"): string {
   return [
-    'flex items-center',
+    "flex items-center",
     gap,
-    isDesktop.value ? 'text-sm font-medium' : '!text-lg font-medium',
-  ].join(' ')
+    isDesktop.value ? "text-sm font-medium" : "!text-lg font-medium",
+  ].join(" ");
 }
 
 function openSettings(): void {
-  drawerOpen.value = false
-  navigateTo('/settings')
+  drawerOpen.value = false;
+  navigateTo("/settings");
 }
 </script>
 
@@ -114,12 +119,8 @@ function openSettings(): void {
   >
     <template #prepend>
       <div class="flex items-center px-2 py-3">
-        <NuxtLink
-          to="/queue"
-          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground no-underline"
-          :aria-label="`${appName} home`"
-        >
-          <span class="font-display text-sm font-extrabold">{{ appInitial }}</span>
+        <NuxtLink to="/" :aria-label="`${appName} home`">
+          <v-icon icon="oui:editor-position-bottom-left" :size="navIconSize" />
         </NuxtLink>
       </div>
     </template>
@@ -128,11 +129,19 @@ function openSettings(): void {
       <template v-for="item in navItems" :key="item.key">
         <v-list-group v-if="item.children.length > 0" :value="item.key">
           <template #activator="{ props: activatorProps }">
-            <v-list-item v-bind="activatorProps" :active="item.active" :class="navItemClass(item.active, item.disabled, '', true)">
+            <v-list-item
+              v-bind="activatorProps"
+              :active="item.active"
+              :class="navItemClass(item.active, item.disabled, '', true)"
+            >
               <v-list-item-title :class="navTitleClass('gap-2')">
-                <v-icon v-if="item.icon" :size="navIconSize">{{ item.icon }}</v-icon>
+                <v-icon v-if="item.icon" :size="navIconSize">{{
+                  item.icon
+                }}</v-icon>
                 {{ item.label }}
-                <span v-if="item.badge" class="ms-1 text-on-surface/40">{{ item.badge }}</span>
+                <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
+                  item.badge
+                }}</span>
               </v-list-item-title>
             </v-list-item>
           </template>
@@ -148,7 +157,9 @@ function openSettings(): void {
           >
             <v-list-item-title :class="navTitleClass('gap-2')">
               {{ child.label }}
-              <span v-if="child.badge" class="ms-1 text-on-surface/40">{{ child.badge }}</span>
+              <span v-if="child.badge" class="ms-1 text-on-surface/40">{{
+                child.badge
+              }}</span>
             </v-list-item-title>
           </v-list-item>
         </v-list-group>
@@ -160,9 +171,13 @@ function openSettings(): void {
           @click="drawerOpen = false"
         >
           <v-list-item-title :class="navTitleClass()">
-            <v-icon v-if="item.icon" :size="navIconSize">{{ item.icon }}</v-icon>
+            <v-icon v-if="item.icon" :size="navIconSize">{{
+              item.icon
+            }}</v-icon>
             {{ item.label }}
-            <span v-if="item.badge" class="ms-1 text-on-surface/40">{{ item.badge }}</span>
+            <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
+              item.badge
+            }}</span>
           </v-list-item-title>
         </v-list-item>
 
@@ -175,9 +190,13 @@ function openSettings(): void {
           :class="navItemClass(item.active, item.disabled, '', true)"
         >
           <v-list-item-title :class="navTitleClass()">
-            <v-icon v-if="item.icon" :size="navIconSize">{{ item.icon }}</v-icon>
+            <v-icon v-if="item.icon" :size="navIconSize">{{
+              item.icon
+            }}</v-icon>
             {{ item.label }}
-            <span v-if="item.badge" class="ms-1 text-on-surface/40">{{ item.badge }}</span>
+            <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
+              item.badge
+            }}</span>
           </v-list-item-title>
         </v-list-item>
       </template>

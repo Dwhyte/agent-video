@@ -79,8 +79,8 @@ export default defineNuxtConfig({
     '/assets/**': { ssr: false },
     '/settings/**': { ssr: false },
     '/login': { ssr: false },
-    '/dashboard': { redirect: '/queue' },
-    '/example': { redirect: '/queue' },
+    '/dashboard': { redirect: '/' },
+    '/example': { redirect: '/' },
     '/**': {
       headers: {
         'Accept-CH': 'Sec-CH-Prefers-Color-Scheme',

@@ -35,7 +35,7 @@ async function onContinue(): Promise<void> {
   }
 
   await completeName(trimmed)
-  await navigateTo('/queue', { replace: true })
+  await navigateTo('/', { replace: true })
 }
 </script>
 

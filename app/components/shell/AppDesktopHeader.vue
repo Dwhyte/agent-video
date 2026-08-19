@@ -52,6 +52,23 @@ function handleBack(): void {
     <div class="flex h-13 w-full items-center gap-2 px-6">
       <div class="flex shrink-0 items-center gap-2">
         <v-btn
+          variant="text"
+          rounded="lg"
+          density="comfortable"
+          aria-label="Something"
+          color="primary"
+        >
+          Something
+        </v-btn>
+        <v-btn
+          variant="text"
+          rounded="lg"
+          density="comfortable"
+          aria-label="Another"
+        >
+          Another
+        </v-btn>
+        <v-btn
           v-if="showBack"
           icon
           variant="tonal"
@@ -80,14 +97,15 @@ function handleBack(): void {
       <div class="flex shrink-0 items-center gap-2">
         <v-btn
           icon
-          variant="text"
+          variant="tonal"
           rounded="lg"
           density="comfortable"
           class="shrink-0 bg-muted/40"
           aria-label="Settings"
           to="/settings"
+          color="primary"
         >
-          <IconifyIcon name="solar:settings-linear" class="size-[18px]" />
+          <IconifyIcon name="tabler:plus" class="size-[18px]" />
         </v-btn>
       </div>
     </div>
