@@ -2,7 +2,7 @@ import {
   SendMagicLinkInputSchema,
   VerifyMagicLinkInputSchema,
 } from '../../schemas/auth'
-import { auth } from '../../lib/auth'
+import { getAuth } from '../../lib/auth'
 import { getSiteUrl } from '../../lib/env'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, publicProcedure, router } from '../trpc'
@@ -10,7 +10,7 @@ import { protectedProcedure, publicProcedure, router } from '../trpc'
 export const authRouter = router({
   sendMagicLink: publicProcedure.input(SendMagicLinkInputSchema).mutation(({ ctx, input }) =>
     withTrpcError(async () => {
-      await auth.api.signInMagicLink({
+      await getAuth(ctx.event).api.signInMagicLink({
         body: {
           email: input.email,
           name: input.name,
@@ -34,7 +34,7 @@ export const authRouter = router({
         headers: ctx.event.headers,
       })
 
-      const response = await auth.handler(request)
+      const response = await getAuth(ctx.event).handler(request)
 
       if (!response.ok) {
         throw new Error('Unable to verify sign-in link.')
@@ -46,7 +46,7 @@ export const authRouter = router({
 
   logout: protectedProcedure.mutation(({ ctx }) =>
     withTrpcError(async () => {
-      await auth.api.signOut({
+      await getAuth(ctx.event).api.signOut({
         headers: ctx.event.headers,
       })
 
