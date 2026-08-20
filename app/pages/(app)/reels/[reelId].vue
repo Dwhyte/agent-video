@@ -386,7 +386,7 @@ async function publishReel(): Promise<void> {
             </v-chip>
           </div>
         </div>
-        <div class="flex min-h-0 shrink-0 p-3 lg:py-4 lg:pl-4 lg:pr-2">
+        <div class="flex min-h-0 w-full shrink-0 p-3 lg:w-[26rem] lg:py-4 lg:pl-4 lg:pr-2">
           <ReelAskRail
             class="min-h-0"
             :next-version-number="nextVersionNumber"

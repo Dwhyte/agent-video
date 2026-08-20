@@ -164,7 +164,7 @@ function avatarClass(message: AskMessage): string {
 
   <aside
     v-else
-    class="flex h-full min-h-[280px] w-full flex-col overflow-hidden rounded-[28px] bg-reel-panel text-white shadow-[0_12px_40px_rgba(0,0,0,0.28)] lg:min-h-0 lg:w-80"
+    class="flex h-full min-h-[280px] w-full flex-col overflow-hidden rounded-[28px] bg-reel-panel text-white shadow-[0_12px_40px_rgba(0,0,0,0.28)] lg:min-h-0"
   >
     <header class="flex shrink-0 items-center gap-1.5 px-2.5 pt-2.5 pb-2">
       <v-btn
