@@ -17,21 +17,21 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto max-w-lg px-4 py-8 md:px-6">
-    <h1 class="font-display text-3xl font-extrabold tracking-tight text-foreground">
+  <div class="app-page-shell max-w-lg">
+    <h1 class="app-page-title">
       Settings
     </h1>
-    <p class="mt-2 text-muted-foreground">
+    <p class="app-page-lead">
       Your account details
     </p>
 
-    <v-card class="mt-8 rounded-2xl" variant="outlined">
+    <v-card class="mt-6 rounded-2xl" variant="outlined">
       <v-card-text class="space-y-4 pt-6">
         <div>
           <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Name
           </p>
-          <p class="mt-1 text-lg font-medium text-foreground">
+          <p class="mt-1 text-[15px] font-medium text-foreground">
             {{ user?.name ?? '—' }}
           </p>
         </div>
@@ -39,7 +39,7 @@ async function handleLogout(): Promise<void> {
           <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Email
           </p>
-          <p class="mt-1 text-lg font-medium text-foreground">
+          <p class="mt-1 text-[15px] font-medium text-foreground">
             {{ user?.email ?? '—' }}
           </p>
         </div>

@@ -122,6 +122,22 @@
     @apply font-mono text-xs font-medium tracking-wide uppercase;
   }
 
+  .app-page-shell {
+    @apply w-full max-w-7xl px-4 pb-12 pt-4 md:px-6 md:pt-6;
+  }
+
+  .app-page-title {
+    @apply font-display text-[22px] font-semibold leading-tight tracking-tight text-foreground md:text-2xl;
+  }
+
+  .app-page-lead {
+    @apply mt-1.5 text-[13px] leading-snug text-muted-foreground;
+  }
+
+  .app-section-heading {
+    @apply text-xs font-semibold tracking-wide text-on-surface/45;
+  }
+
   .surface-raised {
     background-color: var(--elevation-raised);
     box-shadow: var(--shadow-raised);

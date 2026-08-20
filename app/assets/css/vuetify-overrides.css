@@ -148,7 +148,9 @@
 
   .v-list-item-title {
     font-family: var(--font-sans), sans-serif;
-    font-size: 0.875rem;
+    font-size: var(--app-text-ui);
+    line-height: 16px;
+    font-weight: 500;
   }
 
   /**
@@ -360,22 +362,61 @@
     @apply opacity-0;
   }
 
+  .surface-chrome-sidebar .v-list {
+    padding-inline: 8px;
+  }
+
+  .surface-chrome-sidebar .v-list-subheader {
+    color: color-mix(in srgb, var(--foreground) 45%, transparent);
+    min-height: 28px;
+    padding-inline: 8px;
+  }
+
   .side-nav-item.v-list-item {
     min-height: 36px;
+    padding-inline: 8px;
+    color: var(--foreground);
   }
 
-  .side-nav-item--inactive.v-list-item .v-list-item-title {
-    color: #ababb7 !important;
-  }
-
-  .side-nav-item--inactive.v-list-item .v-icon {
-    color: #ababb7;
+  .side-nav-item.v-list-item .v-list-item-title,
+  .side-nav-item.v-list-item .v-icon {
+    color: var(--foreground);
     opacity: 1;
+  }
+
+  .side-nav-item.v-list-item:hover:not(.v-list-item--disabled) {
+    background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
   }
 
   .side-nav-item.v-list-item--active {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
     color: var(--foreground);
+  }
+
+  .side-nav-item.v-list-item--active .v-list-item__overlay {
+    opacity: 0;
+  }
+
+  .side-nav-item.v-list-item--active .v-list-item-title,
+  .side-nav-item.v-list-item--active .v-icon {
+    color: var(--foreground) !important;
+    opacity: 1;
+  }
+
+  .side-nav-item.v-list-item--disabled .v-list-item-title,
+  .side-nav-item.v-list-item--disabled .v-icon {
+    color: color-mix(in srgb, var(--foreground) 30%, transparent);
+    opacity: 1;
+  }
+
+  .surface-chrome-sidebar .v-list-item:not(.side-nav-item) .v-list-item-title,
+  .surface-chrome-sidebar .v-list-item:not(.side-nav-item) .v-icon {
+    color: var(--foreground);
+    opacity: 1;
+  }
+
+  .surface-chrome-sidebar .v-list-item:not(.side-nav-item):hover:not(.v-list-item--disabled) {
+    background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
   }
 
   .lead-filter-tabs {

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useDisplay } from "vuetify";
-import { appSideNavItems } from "~/constants/appNav";
+import AppUserMenu from "~/components/shell/AppUserMenu.vue";
+import { appSideNavGroups } from "~/constants/appNav";
 
-const DRAWER_WIDTH = computed(() => (isDesktop.value ? 227 : 300));
+const DRAWER_WIDTH = 227;
+const SIDEBAR_RAIL = false;
+const EXPAND_ON_HOVER = true;
 const RAIL_WIDTH = 52;
 
 const drawerOpen = defineModel<boolean>({ default: false });
@@ -12,7 +15,6 @@ const display = useDisplay();
 const isDesktop = computed(() => display.mdAndUp.value);
 const config = useRuntimeConfig();
 const appName = computed(() => config.public.appName as string);
-const appInitial = computed(() => appName.value.charAt(0).toUpperCase() || "A");
 
 interface ResolvedNavChild {
   key: string;
@@ -28,14 +30,19 @@ interface ResolvedNavItem {
   label: string;
   icon?: string;
   link: string;
-  action: string | null;
   active: boolean;
   disabled: boolean;
   badge: string | null;
   children: ResolvedNavChild[];
 }
 
-const navItems = computed<ResolvedNavItem[]>(() => {
+interface ResolvedNavGroup {
+  key: string;
+  label?: string;
+  items: ResolvedNavItem[];
+}
+
+const navGroups = computed<ResolvedNavGroup[]>(() => {
   const current = route.path.replace(/\/+$/, "") || "/";
 
   const isActive = (to: string): boolean => {
@@ -44,23 +51,33 @@ const navItems = computed<ResolvedNavItem[]>(() => {
     return current === target || current.startsWith(`${target}/`);
   };
 
-  return appSideNavItems.map((item) => ({
-    key: item.key,
-    label: item.label,
-    icon: item.icon,
-    link: item.to ?? "",
-    action: item.action ?? null,
-    active: item.action ? false : isActive(item.to ?? ""),
-    disabled: false,
-    badge: null,
-    children: [],
+  return appSideNavGroups.map((group, groupIndex) => ({
+    key: group.label ?? `group-${groupIndex}`,
+    label: group.label,
+    items: group.items.map((item) => {
+      const children = (item.children ?? []).map((child) => ({
+        key: child.key,
+        label: child.label,
+        link: child.to,
+        active: isActive(child.to),
+        disabled: child.disabled === true,
+        badge: child.badge ?? null,
+      }));
+
+      const childActive = children.some((child) => child.active);
+
+      return {
+        key: item.key,
+        label: item.label,
+        icon: item.icon,
+        link: item.to,
+        active: childActive || isActive(item.to),
+        disabled: item.disabled === true,
+        badge: item.badge ?? null,
+        children,
+      };
+    }),
   }));
-});
-
-const settingsNavActive = computed(() => {
-  const current = route.path.replace(/\/+$/, "") || "/";
-
-  return current === "/settings" || current.startsWith("/settings/");
 });
 
 watch(
@@ -71,38 +88,23 @@ watch(
   { immediate: true },
 );
 
-function navItemClass(
-  active: boolean,
-  disabled: boolean,
-  extra = "",
-  spacedOnMobile = false,
-): string {
-  const classes = ["side-nav-item", "rounded-lg", extra].filter(Boolean);
+watch(
+  () => route.path,
+  () => {
+    if (!isDesktop.value) {
+      drawerOpen.value = false;
+    }
+  },
+);
 
-  if (spacedOnMobile && !isDesktop.value) {
-    classes.push("mb-[0.7rem]");
-  }
+function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
+  const classes = ["side-nav-item", "rounded-lg", extra].filter(Boolean);
 
   if (!active && !disabled) {
     classes.push("side-nav-item--inactive");
   }
 
   return classes.join(" ");
-}
-
-const navIconSize = computed(() => (isDesktop.value ? 18 : 22));
-
-function navTitleClass(gap: "gap-2" | "gap-4" = "gap-4"): string {
-  return [
-    "flex items-center",
-    gap,
-    isDesktop.value ? "text-sm font-medium" : "!text-lg font-medium",
-  ].join(" ");
-}
-
-function openSettings(): void {
-  drawerOpen.value = false;
-  navigateTo("/settings");
 }
 </script>
 
@@ -113,124 +115,83 @@ function openSettings(): void {
     class="surface-chrome-sidebar"
     :width="DRAWER_WIDTH"
     :temporary="!isDesktop"
-    :rail="isDesktop"
+    :rail="SIDEBAR_RAIL"
     :rail-width="RAIL_WIDTH"
+    :expand-on-hover="EXPAND_ON_HOVER"
   >
-    <template #prepend>
-      <div class="flex items-center px-2 py-3">
-        <NuxtLink to="/" :aria-label="`${appName} home`">
-          <v-icon icon="oui:editor-position-bottom-left" :size="navIconSize" />
-        </NuxtLink>
-      </div>
-    </template>
+    <v-list density="compact" nav :lines="false" color="on-surface" class="app-sidebar-nav">
+      <template v-for="group in navGroups" :key="group.key">
+        <v-list-subheader
+          v-if="group.label"
+          class="mt-3 text-xs font-semibold tracking-wide text-on-surface/45"
+        >
+          {{ group.label }}
+        </v-list-subheader>
 
-    <v-list nav :lines="false">
-      <template v-for="item in navItems" :key="item.key">
-        <v-list-group v-if="item.children.length > 0" :value="item.key">
-          <template #activator="{ props: activatorProps }">
+        <template v-for="item in group.items" :key="item.key">
+          <v-list-group v-if="item.children.length > 0" :value="item.key">
+            <template #activator="{ props: activatorProps }">
+              <v-list-item
+                v-bind="activatorProps"
+                :active="item.active"
+                :class="navItemClass(item.active, item.disabled)"
+              >
+                <v-list-item-title class="flex items-center gap-2">
+                  <v-icon v-if="item.icon" class="text-inherit opacity-100">{{
+                    item.icon
+                  }}</v-icon>
+                  {{ item.label }}
+                  <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
+                    item.badge
+                  }}</span>
+                </v-list-item-title>
+              </v-list-item>
+            </template>
+
             <v-list-item
-              v-bind="activatorProps"
-              :active="item.active"
-              :class="navItemClass(item.active, item.disabled, '', true)"
+              v-for="child in item.children"
+              :key="child.key"
+              link
+              :to="child.disabled ? undefined : child.link"
+              :active="child.active"
+              :disabled="child.disabled"
+              :class="navItemClass(child.active, child.disabled, 'ml-5')"
             >
-              <v-list-item-title :class="navTitleClass('gap-2')">
-                <v-icon v-if="item.icon" :size="navIconSize">{{
-                  item.icon
-                }}</v-icon>
-                {{ item.label }}
-                <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
-                  item.badge
+              <v-list-item-title class="flex items-center gap-2">
+                {{ child.label }}
+                <span v-if="child.badge" class="ms-1 text-on-surface/40">{{
+                  child.badge
                 }}</span>
               </v-list-item-title>
             </v-list-item>
-          </template>
+          </v-list-group>
 
           <v-list-item
-            v-for="child in item.children"
-            :key="child.key"
+            v-else
             link
-            :to="child.disabled ? undefined : child.link"
-            :active="child.active"
-            :disabled="child.disabled"
-            :class="navItemClass(child.active, child.disabled, 'ml-5', true)"
+            :to="item.disabled ? undefined : item.link"
+            :active="item.active"
+            :disabled="item.disabled"
+            :class="navItemClass(item.active, item.disabled)"
           >
-            <v-list-item-title :class="navTitleClass('gap-2')">
-              {{ child.label }}
-              <span v-if="child.badge" class="ms-1 text-on-surface/40">{{
-                child.badge
+            <v-list-item-title class="flex items-center gap-4">
+              <v-icon v-if="item.icon" class="text-inherit opacity-100">{{
+                item.icon
+              }}</v-icon>
+              {{ item.label }}
+              <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
+                item.badge
               }}</span>
             </v-list-item-title>
           </v-list-item>
-        </v-list-group>
-
-        <v-list-item
-          v-else-if="item.action"
-          link
-          :class="navItemClass(false, item.disabled, '', true)"
-          @click="drawerOpen = false"
-        >
-          <v-list-item-title :class="navTitleClass()">
-            <v-icon v-if="item.icon" :size="navIconSize">{{
-              item.icon
-            }}</v-icon>
-            {{ item.label }}
-            <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
-              item.badge
-            }}</span>
-          </v-list-item-title>
-        </v-list-item>
-
-        <v-list-item
-          v-else
-          link
-          :to="item.disabled ? undefined : item.link"
-          :active="item.active"
-          :disabled="item.disabled"
-          :class="navItemClass(item.active, item.disabled, '', true)"
-        >
-          <v-list-item-title :class="navTitleClass()">
-            <v-icon v-if="item.icon" :size="navIconSize">{{
-              item.icon
-            }}</v-icon>
-            {{ item.label }}
-            <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
-              item.badge
-            }}</span>
-          </v-list-item-title>
-        </v-list-item>
+        </template>
       </template>
     </v-list>
 
     <template #append>
       <v-divider />
       <div class="flex flex-col gap-1 pb-2">
-        <v-list density="compact" nav :lines="false">
-          <v-list-item
-            v-if="isDesktop"
-            link
-            to="/settings"
-            :active="settingsNavActive"
-            :class="navItemClass(settingsNavActive, false)"
-          >
-            <v-list-item-title :class="navTitleClass()">
-              <v-icon icon="solar:settings-linear" :size="navIconSize" />
-              Settings
-            </v-list-item-title>
-          </v-list-item>
-
-          <v-list-item
-            v-else
-            link
-            :active="settingsNavActive"
-            :class="navItemClass(settingsNavActive, false)"
-            @click="openSettings"
-          >
-            <v-list-item-title :class="navTitleClass()">
-              <v-icon icon="solar:settings-linear" :size="navIconSize" />
-              Settings
-            </v-list-item-title>
-          </v-list-item>
-        </v-list>
+        <AppUserMenu />
       </div>
     </template>
   </v-navigation-drawer>

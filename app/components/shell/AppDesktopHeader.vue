@@ -91,7 +91,7 @@ function openCreate(): void {
         <nav
           v-if="showBarTitle"
           aria-label="Current page"
-          class="flex min-w-0 shrink items-center gap-1.5 text-sm"
+          class="flex min-w-0 shrink items-center gap-1.5 text-[13px]"
         >
           <span class="truncate font-medium text-foreground">{{ navTitle }}</span>
         </nav>

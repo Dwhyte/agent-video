@@ -8,14 +8,22 @@ export type AppNavItem = {
   action?: AppNavAction;
 };
 
-export type AppSideNavAction = string;
+export type AppSideNavBadge = "SOON" | "BETA" | null;
 
 export type AppSideNavItem = {
   key: string;
   label: string;
-  to?: string;
+  to: string;
   icon: string;
-  action?: AppSideNavAction;
+  badge?: AppSideNavBadge;
+  disabled?: boolean;
+  action?: string;
+  children?: readonly AppSideNavItem[];
+};
+
+export type AppSideNavGroup = {
+  label?: string;
+  items: readonly AppSideNavItem[];
 };
 
 export const appNavItems: AppNavItem[] = [
@@ -40,32 +48,88 @@ export const appNavItems: AppNavItem[] = [
   { key: "menu", label: "Menu", icon: "codex:menu", action: "open-menu" },
 ];
 
-export const appSideNavItems: AppSideNavItem[] = [
+export const appSideNavGroups: readonly AppSideNavGroup[] = [
   {
-    key: "queue",
-    label: "Queue",
-    to: "/queue",
-    icon: "lucide:clapperboard",
+    items: [
+      {
+        key: "home",
+        label: "Home",
+        icon: "streamline-plump:home-1-remix",
+        to: "/",
+      },
+    ],
   },
   {
-    key: "assets",
-    label: "Assets",
-    to: "/assets",
-    icon: "lucide:images",
+    label: "Workspace",
+    items: [
+      {
+        key: "queue",
+        label: "Queue",
+        icon: "lucide:clapperboard",
+        to: "/queue",
+      },
+      {
+        key: "assets",
+        label: "Assets",
+        icon: "lucide:images",
+        to: "/assets",
+      },
+      {
+        key: "dummy",
+        label: "Dummy",
+        icon: "carbon:skill-level",
+        to: "/dummy",
+      },
+    ],
   },
   {
-    key: "dummy",
-    label: "Dummy",
-    to: "/dummy",
-    icon: "carbon:skill-level",
+    label: "Account",
+    items: [
+      {
+        key: "settings",
+        label: "Settings",
+        icon: "lucide:settings",
+        to: "/settings",
+      },
+    ],
   },
 ];
 
+function allSideNavItems(): AppSideNavItem[] {
+  const items: AppSideNavItem[] = [];
+
+  for (const group of appSideNavGroups) {
+    for (const item of group.items) {
+      items.push(item);
+
+      if (item.children !== undefined) {
+        items.push(...item.children);
+      }
+    }
+  }
+
+  return items;
+}
+
+export const appSideNavItems: AppSideNavItem[] = allSideNavItems();
+
 export function resolveAppSideNavKey(path: string): string | null {
   const current = path.replace(/\/+$/, "") || "/";
-  const match = appSideNavItems.find(
-    (item) =>
-      item.to && (current === item.to || current.startsWith(`${item.to}/`)),
-  );
-  return match?.key ?? null;
+
+  let bestKey: string | null = null;
+  let bestLength = -1;
+
+  for (const item of appSideNavItems) {
+    const target = item.to.replace(/\/+$/, "") || "/";
+
+    if (
+      (current === target || current.startsWith(`${target}/`)) &&
+      item.to.length > bestLength
+    ) {
+      bestKey = item.key;
+      bestLength = item.to.length;
+    }
+  }
+
+  return bestKey;
 }

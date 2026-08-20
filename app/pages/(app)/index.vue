@@ -63,17 +63,15 @@ function reelTitle(reel: ReelSummary): string {
 </script>
 
 <template>
-  <div class="max-w-7xl px-6 pb-16 pt-14 md:px-8 md:pt-28">
-    <h1
-      class="flex items-center gap-3 text-2xl font-bold tracking-tight text-foreground md:text-3xl"
-    >
-      <v-icon :icon="greetingIcon" :class="greetingColor" size="36" />
+  <div class="app-page-shell">
+    <h1 class="app-page-title flex items-center gap-2.5">
+      <v-icon :icon="greetingIcon" :class="greetingColor" size="28" />
       <span>{{ greeting }}, {{ firstName }}</span>
     </h1>
 
-    <section v-if="isLoadingReels || reels.length > 0" class="mt-14">
-      <div class="mb-4 flex items-center gap-1.5">
-        <h2 class="text-sm font-medium text-muted-foreground">Recent</h2>
+    <section v-if="isLoadingReels || reels.length > 0" class="mt-8">
+      <div class="mb-3 flex items-center gap-1.5">
+        <h2 class="app-section-heading">Recent</h2>
         <v-icon
           icon="lucide:chevron-right"
           size="16"
@@ -117,7 +115,7 @@ function reelTitle(reel: ReelSummary): string {
               <div
                 class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent px-3 pb-3 pt-8"
               >
-                <p class="truncate text-sm font-medium text-white">
+                <p class="truncate text-[13px] font-medium text-white">
                   {{ reelTitle(reel) }}
                 </p>
                 <p class="mt-0.5 truncate text-xs text-white/70">
@@ -130,9 +128,9 @@ function reelTitle(reel: ReelSummary): string {
       </div>
     </section>
 
-    <section class="mt-14">
-      <div class="mb-4 flex items-center gap-1.5">
-        <h2 class="text-sm font-medium text-muted-foreground">Projects</h2>
+    <section class="mt-8">
+      <div class="mb-3 flex items-center gap-1.5">
+        <h2 class="app-section-heading">Projects</h2>
         <v-icon
           icon="lucide:chevron-right"
           size="16"
@@ -155,7 +153,7 @@ function reelTitle(reel: ReelSummary): string {
               <v-icon icon="lucide:folder" size="40" class="text-primary" />
             </div>
             <span
-              class="line-clamp-2 w-full text-center text-sm font-medium text-foreground"
+              class="line-clamp-2 w-full text-center text-[13px] font-medium text-foreground"
             >
               {{ project.name }}
             </span>

@@ -84,13 +84,13 @@ async function toggleExcluded(
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8 md:px-6">
-    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+  <div class="app-page-shell max-w-6xl">
+    <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <div>
-        <h1 class="font-display text-3xl font-extrabold tracking-tight text-foreground">
+        <h1 class="app-page-title">
           Asset Bank
         </h1>
-        <p class="mt-2 text-muted-foreground">
+        <p class="app-page-lead">
           Images uploaded during editing appear here automatically.
         </p>
       </div>
