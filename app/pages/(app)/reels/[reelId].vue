@@ -10,6 +10,7 @@ import {
   buildAskSeedFromReel,
   useReelAskStore,
 } from '~/stores/reelAsk'
+import { useReelChannel } from '~/composables/useReelChannel'
 
 definePageMeta({
   layout: 'app',
@@ -121,6 +122,7 @@ async function loadReel(): Promise<void> {
       buildAskSeedFromReel({
         reelId: reelId.value,
         versionNumber: loaded.currentVersion?.versionNumber ?? null,
+        versionCreatedAt: loaded.currentVersion?.createdAt ?? null,
         openPins,
       }),
     )
@@ -144,12 +146,16 @@ onMounted(() => {
   void loadReel()
 })
 
+useReelChannel(reelId, (event) => {
+  if (event.reelId !== reelId.value) {
+    return
+  }
+
+  void loadReel()
+})
+
 onBeforeUnmount(() => {
   resetAppHeader()
-
-  if (pollTimer.value) {
-    clearInterval(pollTimer.value)
-  }
 })
 
 watch(
@@ -226,25 +232,6 @@ async function publishReel(): Promise<void> {
     isPublishing.value = false
   }
 }
-
-const pollTimer = ref<ReturnType<typeof setInterval> | null>(null)
-
-watch(
-  () => reel.value?.status,
-  (status) => {
-    if (pollTimer.value) {
-      clearInterval(pollTimer.value)
-      pollTimer.value = null
-    }
-
-    if (status === 'processing') {
-      pollTimer.value = setInterval(() => {
-        void loadReel()
-      }, 4000)
-    }
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
@@ -321,15 +308,19 @@ watch(
         {{ sendError }}
       </v-alert>
 
-      <div class="grid min-h-0 flex-1 overflow-hidden lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
-        <ReelAskRail
-          class="min-h-[280px] lg:min-h-0"
-          :next-version-number="nextVersionNumber"
-          :disabled="!canInteract"
-          @send="handleSend"
-        />
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <div class="flex min-h-0 shrink-0 p-3 lg:py-4 lg:pl-4 lg:pr-2">
+          <ReelAskRail
+            class="min-h-0"
+            :next-version-number="nextVersionNumber"
+            :title="reelTitle"
+            :status-label="statusLabel"
+            :disabled="!canInteract"
+            @send="handleSend"
+          />
+        </div>
 
-        <div class="flex min-h-0 flex-col overflow-hidden px-6 py-4 md:px-10 md:py-5">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4 md:px-10 md:py-5">
           <div class="flex min-h-0 flex-1 items-stretch justify-center gap-5">
             <ReelPlayerStage
               ref="playerStageRef"

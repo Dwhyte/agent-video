@@ -1,5 +1,6 @@
 import { tasks } from '@trigger.dev/sdk'
 import type { PinActionTag, ReelStatus } from '@prisma/client'
+import { broadcastReelStatusUpdated } from '../../lib/broadcast'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
@@ -102,6 +103,8 @@ export async function submitRevisionBatch(userId: string, reelId: string) {
     where: { id: reelId },
     data: { status: 'processing' },
   })
+
+  await broadcastReelStatusUpdated(reelId, 'processing')
 
   await tasks.trigger('revise-from-pins', {
     reelId,

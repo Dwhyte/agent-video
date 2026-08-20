@@ -69,11 +69,22 @@ export default defineNuxtConfig({
     r2Bucket: process.env.R2_BUCKET ?? "",
     r2Endpoint: process.env.R2_ENDPOINT ?? "",
     r2PublicUrl: process.env.R2_PUBLIC_URL ?? "",
+    pusherAppId: process.env.PUSHER_APP_ID ?? "",
+    pusherAppKey: process.env.PUSHER_APP_KEY ?? "",
+    pusherAppSecret: process.env.PUSHER_APP_SECRET ?? "",
+    pusherHost: process.env.PUSHER_HOST ?? "127.0.0.1",
+    pusherPort: process.env.PUSHER_PORT ?? "6001",
+    pusherScheme: process.env.PUSHER_SCHEME ?? (localHttps ? "https" : "http"),
     public: {
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",
       siteUrl:
         process.env.NUXT_PUBLIC_SITE_URL ??
         (localHttps ? "https://localhost:3000" : "http://localhost:3000"),
+      pusherKey: process.env.NUXT_PUBLIC_PUSHER_KEY ?? "",
+      pusherHost: process.env.NUXT_PUBLIC_PUSHER_HOST ?? "127.0.0.1",
+      pusherPort: process.env.NUXT_PUBLIC_PUSHER_PORT ?? "6001",
+      pusherScheme:
+        process.env.NUXT_PUBLIC_PUSHER_SCHEME ?? (localHttps ? "https" : "http"),
     },
   },
 

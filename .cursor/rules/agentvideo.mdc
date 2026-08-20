@@ -14,6 +14,7 @@ Nuxt 4 app for Agent Video - Agentic Reel Editing — Vuetify 4 + Tailwind v4, t
 - BetterAuth (magic link + Google OAuth)
 - Prisma + PostgreSQL
 - Trigger.dev for `generate-first-pass` and `revise-from-pins`
+- Soketi (Pusher protocol) + `pusher-js` for app-wide live updates (reel status, version ready)
 - Cloudflare R2 presigned uploads (local fallback in `.data/uploads`)
 - VidIQ MCP via deterministic `callTool` (not an LLM agent)
 
@@ -22,6 +23,7 @@ Nuxt 4 app for Agent Video - Agentic Reel Editing — Vuetify 4 + Tailwind v4, t
 - Vue SFC order: `<script setup>` → `<template>` → `<style>`
 - Server business logic in `server/services/`
 - Background tasks in `server/trigger/`
+- Realtime broadcasts in `server/lib/broadcast.ts`; subscribe via `useReelChannel`
 - Primary CTAs: `AppActionButton`
 - Nav config: `app/constants/appNav.ts` (`/queue`, `/assets`, `/settings`)
 
@@ -35,4 +37,4 @@ Nuxt 4 app for Agent Video - Agentic Reel Editing — Vuetify 4 + Tailwind v4, t
 
 ## Skills
 
-See `.cursor/skills/` for Tailwind, Vuetify, and Trigger.dev guidance.
+See `.cursor/skills/` for Tailwind, Vuetify, Trigger.dev, and **Soketi realtime** (`soketi-realtime`) guidance.

@@ -610,4 +610,41 @@
     font-weight: 500;
     line-height: 1.25;
   }
+
+  .reel-ask-composer.v-input .v-field {
+    border-radius: 9999px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .reel-ask-composer .v-field__input {
+    min-height: 44px;
+    padding-block: 11px;
+    padding-inline: 16px 8px;
+    color: #111111;
+  }
+
+  .reel-ask-composer .v-field__input::placeholder {
+    color: #9ca3af;
+    opacity: 1;
+  }
+
+  .reel-ask-tab.v-btn {
+    border-radius: 9999px !important;
+    box-shadow: none !important;
+    text-transform: none;
+    letter-spacing: 0;
+    background: transparent !important;
+    color: rgb(255 255 255 / 0.55) !important;
+  }
+
+  .reel-ask-tab.v-btn.reel-ask-tab--active {
+    background: rgb(255 255 255 / 0.15) !important;
+    color: #ffffff !important;
+  }
+
+  .reel-ask-send.v-btn {
+    border-radius: 9999px !important;
+    box-shadow: none !important;
+  }
 }

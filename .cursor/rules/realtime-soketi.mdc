@@ -1,0 +1,18 @@
+---
+description: Soketi + pusher-js app realtime — broadcast from Trigger/services, subscribe in Vue; not Trigger run subscriptions
+globs: server/lib/broadcast.ts,server/api/broadcasting/**,app/plugins/soketi.client.ts,app/composables/useReelChannel.ts,app/types/realtime.ts,docker-compose.soketi.yml
+alwaysApply: false
+---
+
+# Realtime (Soketi)
+
+App-wide live updates use **Soketi** (Pusher protocol), not Trigger.dev realtime.
+
+- **Publish:** `server/lib/broadcast.ts` from `server/trigger/*` and `server/services/*` after Prisma writes.
+- **Auth:** `POST /api/broadcasting/auth` — BetterAuth session + `getReelForUser` for `private-reels.{id}`.
+- **Subscribe:** `app/plugins/soketi.client.ts` + `useReelChannel` — never poll reel status on an interval.
+- **Dev:** `pnpm dev` starts Soketi via Docker on port 6001; Docker must be running.
+
+Load **`.cursor/skills/soketi-realtime/SKILL.md`** before changing broadcast, auth, or subscription code.
+
+Trigger.dev **`trigger-realtime-and-frontend`** is only for subscribing to a single Trigger run (`useRealtimeRun`), not reel/version/toast events.

@@ -18,6 +18,7 @@ export type UserAskMessage = {
   role: 'user'
   text: string | null
   pins: AskPin[]
+  createdAt: number
 }
 
 export type AgentAskMessage = {
@@ -26,6 +27,7 @@ export type AgentAskMessage = {
   text: string
   versionNumber: number | null
   pending: boolean
+  createdAt: number
 }
 
 export type AskMessage = UserAskMessage | AgentAskMessage
@@ -37,6 +39,7 @@ export type AskThreadSeed = {
   pins: AskPin[]
   versionNumber: number | null
   pending: boolean
+  createdAt: number
 }
 
 type ReelPinSeed = {
@@ -45,11 +48,27 @@ type ReelPinSeed = {
   actionTag: PinActionTag
   note: string | null
   status: string
+  createdAt?: Date | string
+}
+
+function toMillis(value: Date | string | number | null | undefined): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value
+  }
+
+  if (value == null) {
+    return Date.now()
+  }
+
+  const parsed = new Date(value).getTime()
+
+  return Number.isNaN(parsed) ? Date.now() : parsed
 }
 
 export function buildAskSeedFromReel(input: {
   reelId: string
   versionNumber: number | null
+  versionCreatedAt?: Date | string | null
   openPins: ReelPinSeed[]
 }): AskThreadSeed[] {
   if (input.openPins.length === 0 && input.versionNumber === null) {
@@ -59,6 +78,19 @@ export function buildAskSeedFromReel(input: {
   const seed: AskThreadSeed[] = []
 
   if (input.openPins.length > 0) {
+    const firstPin = input.openPins[0]!
+    const earliestPin = input.openPins.reduce((oldest, pin) => {
+      if (!pin.createdAt) {
+        return oldest
+      }
+
+      if (!oldest.createdAt) {
+        return pin
+      }
+
+      return toMillis(pin.createdAt) < toMillis(oldest.createdAt) ? pin : oldest
+    }, firstPin)
+
     seed.push({
       id: `ask-${input.reelId}-seed-user`,
       role: 'user',
@@ -70,6 +102,7 @@ export function buildAskSeedFromReel(input: {
       })),
       versionNumber: null,
       pending: false,
+      createdAt: toMillis(earliestPin.createdAt),
     })
   }
 
@@ -81,6 +114,7 @@ export function buildAskSeedFromReel(input: {
       pins: [],
       versionNumber: input.versionNumber,
       pending: false,
+      createdAt: toMillis(input.versionCreatedAt),
     })
   }
 
@@ -103,6 +137,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
             role: 'user' as const,
             text: message.text,
             pins: message.pins,
+            createdAt: message.createdAt,
           }
         }
 
@@ -112,6 +147,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
           text: message.text ?? '',
           versionNumber: message.versionNumber,
           pending: message.pending,
+          createdAt: message.createdAt,
         }
       })
       pendingPins.value = []
@@ -148,6 +184,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       role: 'user',
       text: text || null,
       pins,
+      createdAt: Date.now(),
     }
 
     messages.value.push(userMessage)
@@ -167,6 +204,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       text: payload.text,
       versionNumber: payload.versionNumber ?? null,
       pending: payload.pending ?? false,
+      createdAt: Date.now(),
     })
   }
 

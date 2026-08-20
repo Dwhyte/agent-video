@@ -1,4 +1,8 @@
 import { logger, task } from '@trigger.dev/sdk'
+import {
+  broadcastReelStatusUpdated,
+  broadcastVersionReady,
+} from '../lib/broadcast'
 import { prisma } from '../lib/prisma'
 import {
   callVidIqTool,
@@ -38,8 +42,8 @@ export const generateFirstPassTask = task({
 
     const mediaKey = reel.rawFootageKey
 
-    await prisma.$transaction(async (tx) => {
-      await tx.version.create({
+    const createdVersion = await prisma.$transaction(async (tx) => {
+      const version = await tx.version.create({
         data: {
           reelId: reel.id,
           versionNumber: 1,
@@ -54,7 +58,16 @@ export const generateFirstPassTask = task({
         where: { id: reel.id },
         data: { status: stubMode ? 'ready' : 'ready' },
       })
+
+      return version
     })
+
+    await broadcastReelStatusUpdated(reel.id, 'ready')
+    await broadcastVersionReady(
+      reel.id,
+      createdVersion.id,
+      createdVersion.versionNumber,
+    )
 
     logger.info('First pass complete', { reelId: reel.id, stubMode })
 
@@ -190,6 +203,13 @@ export const reviseFromPinsTask = task({
 
       return created
     })
+
+    await broadcastReelStatusUpdated(version.reelId, 'ready')
+    await broadcastVersionReady(
+      version.reelId,
+      nextVersion.id,
+      nextVersion.versionNumber,
+    )
 
     logger.info('Revision complete', {
       reelId: payload.reelId,
