@@ -27,7 +27,6 @@
     "@aws-sdk/s3-request-presigner": "^3.888.0",
     "@fontsource/inter": "^5.2.8",
     "@fontsource/jetbrains-mono": "^5.2.8",
-    "@fontsource/manrope": "^5.2.8",
     "@iconify-json/fluent": "^1.2.55",
     "@iconify-json/hugeicons": "^1.2.32",
     "@iconify-json/jam": "^1.2.3",
