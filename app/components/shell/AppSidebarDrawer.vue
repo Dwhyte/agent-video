@@ -4,7 +4,7 @@ import AppUserMenu from "~/components/shell/AppUserMenu.vue";
 import { appSideNavGroups } from "~/constants/appNav";
 
 const DRAWER_WIDTH = 227;
-const SIDEBAR_RAIL = false;
+const SIDEBAR_RAIL = true;
 const EXPAND_ON_HOVER = true;
 const RAIL_WIDTH = 52;
 
@@ -119,7 +119,13 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     :rail-width="RAIL_WIDTH"
     :expand-on-hover="EXPAND_ON_HOVER"
   >
-    <v-list density="compact" nav :lines="false" color="on-surface" class="app-sidebar-nav">
+    <v-list
+      density="compact"
+      nav
+      :lines="false"
+      color="on-surface"
+      class="app-sidebar-nav"
+    >
       <template v-for="group in navGroups" :key="group.key">
         <v-list-subheader
           v-if="group.label"
