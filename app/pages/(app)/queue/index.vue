@@ -64,7 +64,7 @@ async function onFileSelected(event: Event): Promise<void> {
       originalFilename: file.name,
     })
 
-    await router.push(`/queue/${created.id}`)
+    await router.push(`/reels/${created.id}`)
   } catch (error) {
     uploadError.value =
       error instanceof Error ? error.message : 'Upload failed.'
@@ -147,7 +147,7 @@ const statusColor = (status: string): string => {
         :key="reel.id"
         class="surface-raised rounded-2xl"
         variant="outlined"
-        :to="`/queue/${reel.id}`"
+        :to="`/reels/${reel.id}`"
       >
         <v-card-text class="flex items-center justify-between gap-4 py-5">
           <div>

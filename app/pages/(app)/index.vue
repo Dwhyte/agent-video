@@ -87,7 +87,7 @@ function reelTitle(reel: ReelSummary): string {
         <NuxtLink
           v-for="reel in reels"
           :key="reel.id"
-          :to="`/queue/${reel.id}`"
+          :to="`/reels/${reel.id}`"
           class="home-reel-card group shrink-0 no-underline"
         >
           <div
