@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useDummy } from "~/features/dummy/queries";
+
 definePageMeta({
   layout: "app",
   middleware: ["auth"],
   appHeaderMode: "hub",
 });
+
+const { data } = useDummy();
 </script>
 
 <template>
@@ -12,7 +16,7 @@ definePageMeta({
       class="flex items-center gap-3 text-2xl font-bold tracking-tight text-foreground md:text-3xl"
     >
       <v-icon icon="carbon:skill-level" size="36" />
-      <span>Dummy</span>
+      <span>{{ data?.message }}</span>
     </h1>
   </div>
 </template>
