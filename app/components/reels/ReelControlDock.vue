@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import type { PinActionTag } from '@prisma/client'
-import PinActionMenu from '~/components/reels/PinActionMenu.vue'
-
 defineProps<{
   isPlaying: boolean
   isMuted: boolean
-  currentTime: number
-  canPin: boolean
 }>()
 
 const emit = defineEmits<{
@@ -15,7 +10,6 @@ const emit = defineEmits<{
   stepForward: []
   toggleMute: []
   toggleFullscreen: []
-  pinSelect: [payload: { actionTag: PinActionTag; timestampStart: number }]
 }>()
 </script>
 
@@ -76,26 +70,6 @@ const emit = defineEmits<{
           </template>
           Step forward
         </v-tooltip>
-
-        <PinActionMenu
-          :timestamp-start="currentTime"
-          :disabled="!canPin"
-          location="start"
-          @select="emit('pinSelect', $event)"
-        >
-          <template #activator="{ props: menuActivatorProps }">
-            <v-btn
-              v-bind="menuActivatorProps"
-              icon="lucide:map-pin"
-              variant="text"
-              rounded="lg"
-              density="comfortable"
-              class="bottom-nav-action shrink-0 text-white"
-              aria-label="Pin action at playhead"
-              title="Pin at playhead"
-            />
-          </template>
-        </PinActionMenu>
 
         <v-tooltip location="start" content-class="app-ui-tooltip" :open-delay="350">
           <template #activator="{ props: tooltipProps }">

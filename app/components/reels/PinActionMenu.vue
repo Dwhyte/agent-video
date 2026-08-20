@@ -22,6 +22,8 @@ const props = withDefaults(
   },
 )
 
+const open = defineModel<boolean>({ default: false })
+
 const emit = defineEmits<{
   select: [payload: { actionTag: PinActionTag; timestampStart: number }]
 }>()
@@ -53,7 +55,7 @@ function handleSelect(actionTag: PinActionTag): void {
 </script>
 
 <template>
-  <StageMenu :location="location" :disabled="disabled">
+  <StageMenu v-model="open" :location="location" :disabled="disabled">
     <template #activator="{ props: activatorProps }">
       <slot name="activator" :props="activatorProps" />
     </template>

@@ -1,96 +1,124 @@
 <script setup lang="ts">
-import { useDisplay } from 'vuetify'
+import { useDisplay } from "vuetify";
 
-import IconifyIcon from '~/components/IconifyIcon.vue'
-import ReelAskRail from '~/components/reels/ReelAskRail.vue'
-import ReelControlDock from '~/components/reels/ReelControlDock.vue'
-import ReelPlayerStage from '~/components/reels/ReelPlayerStage.vue'
-import { useAppHeaderContext } from '~/composables/useAppHeaderContext'
-import {
-  buildAskSeedFromReel,
-  useReelAskStore,
-} from '~/stores/reelAsk'
-import { useReelChannel } from '~/composables/useReelChannel'
+import IconifyIcon from "~/components/IconifyIcon.vue";
+import ReelAskRail from "~/components/reels/ReelAskRail.vue";
+import ReelControlDock from "~/components/reels/ReelControlDock.vue";
+import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
+import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
+import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
+import { useReelChannel } from "~/composables/useReelChannel";
+import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
 
 definePageMeta({
-  layout: 'app',
-  middleware: ['auth'],
+  layout: "app",
+  middleware: ["auth"],
   hideBottomNav: true,
-  appHeaderMode: 'stack',
-  appHeaderBackTo: '/',
-})
+  appHeaderMode: "stack",
+  appHeaderBackTo: "/",
+});
 
-const route = useRoute()
-const display = useDisplay()
-const { $trpc } = useNuxtApp()
-const { setAppHeader, resetAppHeader } = useAppHeaderContext()
-const askStore = useReelAskStore()
+const route = useRoute();
+const display = useDisplay();
+const { $trpc } = useNuxtApp();
+const { setAppHeader, resetAppHeader } = useAppHeaderContext();
+const askStore = useReelAskStore();
 
-const reelId = computed(() => route.params.reelId as string)
+const reelId = computed(() => route.params.reelId as string);
 
-const reel = ref<Awaited<ReturnType<typeof $trpc.reels.get.query>> | null>(null)
-const isLoading = ref(true)
-const loadError = ref<string | null>(null)
-const sendError = ref<string | null>(null)
+const reel = ref<Awaited<ReturnType<typeof $trpc.reels.get.query>> | null>(
+  null,
+);
+const isLoading = ref(true);
+const loadError = ref<string | null>(null);
+const sendError = ref<string | null>(null);
 
-const selectedVersionId = ref<string | null>(null)
-const isPublishing = ref(false)
-const isSending = ref(false)
-const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null)
-const playerDuration = ref(0)
+const selectedVersionId = ref<string | null>(null);
+const isPublishing = ref(false);
+const isSending = ref(false);
+const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
+const playerDuration = ref(0);
 
-const isDesktop = computed(() => display.mdAndUp.value)
+const isDesktop = computed(() => display.mdAndUp.value);
 
 const selectedVersion = computed(() => {
   if (!reel.value) {
-    return null
+    return null;
   }
 
   return (
-    reel.value.versions.find((version) => version.id === selectedVersionId.value)
-    ?? reel.value.currentVersion
-  )
-})
+    reel.value.versions.find(
+      (version) => version.id === selectedVersionId.value,
+    ) ?? reel.value.currentVersion
+  );
+});
 
 const latestVersionNumber = computed(() => {
   if (!reel.value || reel.value.versions.length === 0) {
-    return 0
+    return 0;
   }
 
-  return Math.max(...reel.value.versions.map((version) => version.versionNumber))
-})
+  return Math.max(
+    ...reel.value.versions.map((version) => version.versionNumber),
+  );
+});
 
-const nextVersionNumber = computed(() => latestVersionNumber.value + 1)
+const nextVersionNumber = computed(() => latestVersionNumber.value + 1);
 
 const statusLabel = computed((): string => {
   if (!reel.value) {
-    return ''
+    return "";
   }
 
-  if (reel.value.status === 'processing') {
-    return 'Running signature'
+  if (reel.value.status === "processing") {
+    return "Running signature";
   }
 
-  if (reel.value.status === 'failed') {
-    return 'Run failed'
+  if (reel.value.status === "failed") {
+    return "Run failed";
   }
 
-  if (reel.value.status === 'approved') {
-    return 'Published'
+  if (reel.value.status === "approved") {
+    return "Published";
   }
 
-  return `Last run · v${latestVersionNumber.value}`
-})
+  return `Last run · v${latestVersionNumber.value}`;
+});
 
-const reelTitle = computed(() => `Reel ${reelId.value.slice(0, 8)}`)
+const reelTitle = computed(() => `Reel ${reelId.value.slice(0, 8)}`);
 
-const canPublish = computed(() => reel.value?.status === 'ready' && !isPublishing.value)
-const canInteract = computed(() => reel.value?.status === 'ready' && !isPublishing.value && !isSending.value)
+const canPublish = computed(
+  () => reel.value?.status === "ready" && !isPublishing.value,
+);
+const canInteract = computed(
+  () =>
+    reel.value?.status === "ready" && !isPublishing.value && !isSending.value,
+);
 
-const playerCurrentTime = ref(0)
-const playerIsPlaying = ref(false)
-const playerIsMuted = ref(false)
-const playerCanPin = computed(() => reel.value?.status === 'ready' && !isPublishing.value && !isSending.value)
+const playerCurrentTime = ref(0);
+const playerIsPlaying = ref(false);
+const playerIsMuted = ref(false);
+
+const hudPins = computed((): HudPin[] => {
+  const pending: HudPin[] = askStore.pendingPins.map((pin) => ({
+    id: pin.id,
+    timestampStart: pin.timestampStart,
+    actionTag: pin.actionTag,
+    kind: "pending" as const,
+  }));
+
+  const open =
+    selectedVersion.value?.pins
+      .filter((pin) => pin.status === "open")
+      .map((pin) => ({
+        id: pin.id,
+        timestampStart: pin.timestampStart,
+        actionTag: pin.actionTag,
+        kind: "open" as const,
+      })) ?? [];
+
+  return [...pending, ...open];
+});
 
 watch(
   [reelTitle, statusLabel],
@@ -100,23 +128,24 @@ watch(
       subtitle: statusLabel.value,
       backDisabled: false,
       hasPageActions: true,
-    })
+    });
   },
   { immediate: true },
-)
+);
 
 async function loadReel(): Promise<void> {
-  isLoading.value = true
-  loadError.value = null
+  isLoading.value = true;
+  loadError.value = null;
 
   try {
-    const loaded = await $trpc.reels.get.query({ reelId: reelId.value })
-    const priorStatus = reel.value?.status ?? null
+    const loaded = await $trpc.reels.get.query({ reelId: reelId.value });
+    const priorStatus = reel.value?.status ?? null;
 
-    reel.value = loaded
-    selectedVersionId.value = loaded.currentVersion?.id ?? null
+    reel.value = loaded;
+    selectedVersionId.value = loaded.currentVersion?.id ?? null;
 
-    const openPins = loaded.currentVersion?.pins.filter((pin) => pin.status === 'open') ?? []
+    const openPins =
+      loaded.currentVersion?.pins.filter((pin) => pin.status === "open") ?? [];
     askStore.bindReel(
       reelId.value,
       buildAskSeedFromReel({
@@ -125,72 +154,74 @@ async function loadReel(): Promise<void> {
         versionCreatedAt: loaded.currentVersion?.createdAt ?? null,
         openPins,
       }),
-    )
+    );
 
-    if (priorStatus === 'processing' && loaded.status === 'ready') {
+    if (priorStatus === "processing" && loaded.status === "ready") {
       askStore.resolvePendingAgent(
         `Done · v${loaded.currentVersion?.versionNumber ?? latestVersionNumber.value}`,
         loaded.currentVersion?.versionNumber ?? null,
-      )
+      );
     }
-
   } catch (error) {
     loadError.value =
-      error instanceof Error ? error.message : 'Could not load reel.'
+      error instanceof Error ? error.message : "Could not load reel.";
   } finally {
-    isLoading.value = false
+    isLoading.value = false;
   }
 }
 
 onMounted(() => {
-  void loadReel()
-})
+  void loadReel();
+});
 
 useReelChannel(reelId, (event) => {
   if (event.reelId !== reelId.value) {
-    return
+    return;
   }
 
-  void loadReel()
-})
+  void loadReel();
+});
 
 onBeforeUnmount(() => {
-  resetAppHeader()
-})
+  resetAppHeader();
+});
 
 watch(
   () => route.params.reelId,
   () => {
-    void loadReel()
+    void loadReel();
   },
-)
+);
 
-function handlePinSelect(payload: { actionTag: import('@prisma/client').PinActionTag; timestampStart: number }): void {
-  askStore.attachPin(payload)
+function handlePinSelect(payload: {
+  actionTag: import("@prisma/client").PinActionTag;
+  timestampStart: number;
+}): void {
+  askStore.attachPin(payload);
 }
 
 async function handleSend(): Promise<void> {
   if (!reel.value || !selectedVersion.value) {
-    return
+    return;
   }
 
-  sendError.value = null
-  const result = askStore.sendMessage()
+  sendError.value = null;
+  const result = askStore.sendMessage();
 
   if (!result.userMessage) {
-    return
+    return;
   }
 
   if (!result.triggersRun) {
     askStore.pushAgentMessage({
-      text: 'Got it — no cut queued yet.',
+      text: "Got it — no cut queued yet.",
       pending: false,
-    })
+    });
 
-    return
+    return;
   }
 
-  isSending.value = true
+  isSending.value = true;
 
   try {
     for (const [index, pin] of result.userMessage.pins.entries()) {
@@ -200,36 +231,35 @@ async function handleSend(): Promise<void> {
         timestampStart: pin.timestampStart,
         actionTag: pin.actionTag,
         note: index === 0 ? result.userMessage.text : null,
-      })
+      });
     }
 
     askStore.pushAgentMessage({
-      text: 'Running signature…',
+      text: "Running signature…",
       pending: true,
-    })
+    });
 
-    await $trpc.reels.submitRevisionBatch.mutate({ reelId: reel.value.id })
-    await loadReel()
+    await $trpc.reels.submitRevisionBatch.mutate({ reelId: reel.value.id });
+    await loadReel();
   } catch (error) {
-    sendError.value =
-      error instanceof Error ? error.message : 'Send failed.'
+    sendError.value = error instanceof Error ? error.message : "Send failed.";
   } finally {
-    isSending.value = false
+    isSending.value = false;
   }
 }
 
 async function publishReel(): Promise<void> {
   if (!reel.value || !canPublish.value) {
-    return
+    return;
   }
 
-  isPublishing.value = true
+  isPublishing.value = true;
 
   try {
-    await $trpc.reels.approve.mutate({ reelId: reel.value.id })
-    await loadReel()
+    await $trpc.reels.approve.mutate({ reelId: reel.value.id });
+    await loadReel();
   } finally {
-    isPublishing.value = false
+    isPublishing.value = false;
   }
 }
 </script>
@@ -251,7 +281,10 @@ async function publishReel(): Promise<void> {
     </v-alert>
 
     <template v-else-if="reel && selectedVersion">
-      <div v-if="!isDesktop" class="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
+      <div
+        v-if="!isDesktop"
+        class="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3"
+      >
         <div class="min-w-0">
           <h1 class="text-foreground truncate text-base font-semibold">
             {{ reelTitle }}
@@ -309,18 +342,9 @@ async function publishReel(): Promise<void> {
       </v-alert>
 
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <div class="flex min-h-0 shrink-0 p-3 lg:py-4 lg:pl-4 lg:pr-2">
-          <ReelAskRail
-            class="min-h-0"
-            :next-version-number="nextVersionNumber"
-            :title="reelTitle"
-            :status-label="statusLabel"
-            :disabled="!canInteract"
-            @send="handleSend"
-          />
-        </div>
-
-        <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4 md:px-10 md:py-5">
+        <div
+          class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4 md:px-10 md:py-5"
+        >
           <div class="flex min-h-0 flex-1 items-stretch justify-center gap-5">
             <ReelPlayerStage
               ref="playerStageRef"
@@ -329,24 +353,23 @@ async function publishReel(): Promise<void> {
               :duration-seconds="playerDuration"
               :status="reel.status"
               :disabled="!canInteract"
+              :pins="hudPins"
               @time-update="playerCurrentTime = $event"
               @playing-change="playerIsPlaying = $event"
               @muted-change="playerIsMuted = $event"
               @duration-change="playerDuration = $event"
+              @pin-select="handlePinSelect"
             />
 
             <ReelControlDock
               class="self-center"
               :is-playing="playerIsPlaying"
               :is-muted="playerIsMuted"
-              :current-time="playerCurrentTime"
-              :can-pin="playerCanPin"
               @toggle-play="playerStageRef?.togglePlay()"
               @step-back="playerStageRef?.stepBack()"
               @step-forward="playerStageRef?.stepForward()"
               @toggle-mute="playerStageRef?.toggleMute()"
               @toggle-fullscreen="playerStageRef?.toggleFullscreen()"
-              @pin-select="handlePinSelect"
             />
           </div>
 
@@ -362,6 +385,16 @@ async function publishReel(): Promise<void> {
               v{{ version.versionNumber }}
             </v-chip>
           </div>
+        </div>
+        <div class="flex min-h-0 shrink-0 p-3 lg:py-4 lg:pl-4 lg:pr-2">
+          <ReelAskRail
+            class="min-h-0"
+            :next-version-number="nextVersionNumber"
+            :title="reelTitle"
+            :status-label="statusLabel"
+            :disabled="!canInteract"
+            @send="handleSend"
+          />
         </div>
       </div>
     </template>

@@ -19,10 +19,13 @@ withDefaults(
     disabled: false,
   },
 )
+
+const open = defineModel<boolean>({ default: false })
 </script>
 
 <template>
   <v-menu
+    v-model="open"
     :location="location"
     :close-on-content-click="closeOnContentClick"
     :disabled="disabled"
