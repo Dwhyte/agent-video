@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDummy } from "~/features/dummy/queries";
+import { useDummy, useOMG } from "~/features/dummy/queries";
 
 definePageMeta({
   layout: "app",
@@ -8,6 +8,7 @@ definePageMeta({
 });
 
 const { data } = useDummy();
+const omg = useOMG();
 </script>
 
 <template>
@@ -16,6 +17,7 @@ const { data } = useDummy();
       <v-icon icon="carbon:skill-level" size="28" />
       <span>{{ data?.message }}</span>
     </h1>
+    <p>{{ omg }}</p>
   </div>
 </template>
 

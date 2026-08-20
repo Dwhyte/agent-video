@@ -13,6 +13,6 @@ export function useDummy() {
   return useQuery(dummyQuery);
 }
 
-export function useDummyQuery() {
-  return useDummy();
+export function useOMG() {
+  return "OMG SON!!";
 }
