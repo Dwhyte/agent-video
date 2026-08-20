@@ -1,12 +1,13 @@
-import { accountRouter } from './account'
-import { assetsRouter } from './assets'
-import { authRouter } from './auth'
-import { demoRouter } from './demo'
-import { pinsRouter, reelsRouter } from './reels'
-import { publicRouter } from './public'
-import { uploadsRouter } from './uploads'
-import { userRouter } from './user'
-import { router } from '../trpc'
+import { router } from "../trpc";
+import { accountRouter } from "./account";
+import { assetsRouter } from "./assets";
+import { authRouter } from "./auth";
+import { demoRouter } from "./demo";
+import { dummyRouter } from "./dummy";
+import { publicRouter } from "./public";
+import { pinsRouter, reelsRouter } from "./reels";
+import { uploadsRouter } from "./uploads";
+import { userRouter } from "./user";
 
 export const appRouter = router({
   auth: authRouter,
@@ -18,6 +19,7 @@ export const appRouter = router({
   reels: reelsRouter,
   pins: pinsRouter,
   assets: assetsRouter,
-})
+  dummy: dummyRouter,
+});
 
-export type AppRouter = typeof appRouter
+export type AppRouter = typeof appRouter;
