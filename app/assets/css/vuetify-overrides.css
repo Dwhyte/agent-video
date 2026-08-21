@@ -393,12 +393,23 @@
   } */
 
   .side-nav-item--inactive.v-list-item .v-list-item-title {
-    color: #ababb7 !important;
+    color: var(--muted-foreground) !important;
   }
 
   .side-nav-item--inactive.v-list-item .v-icon {
-    color: #ababb7;
+    color: var(--muted-foreground);
     opacity: 1;
+  }
+
+  .side-nav-item.v-list-item .v-list-item__overlay,
+  .side-nav-item.v-list-item--active > .v-list-item__overlay {
+    opacity: 0;
+  }
+
+  .side-nav-item.v-list-item:hover:not(.v-list-item--disabled) > .v-list-item__overlay {
+    opacity: calc(
+      var(--v-hover-opacity) * var(--v-theme-overlay-multiplier)
+    );
   }
 
   /* .side-nav-item.v-list-item--active {

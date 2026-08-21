@@ -98,7 +98,12 @@ watch(
 );
 
 function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
-  const classes = ["side-nav-item", "rounded-lg", extra].filter(Boolean);
+  const classes = [
+    "side-nav-item",
+    "rounded-lg",
+    "[--v-activated-opacity:0]",
+    extra,
+  ].filter(Boolean);
 
   if (!active && !disabled) {
     classes.push("side-nav-item--inactive");
@@ -125,6 +130,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
       :lines="false"
       color="on-surface"
       class="app-sidebar-nav"
+      variant="text"
     >
       <template v-for="group in navGroups" :key="group.key">
         <template v-for="item in group.items" :key="item.key">
@@ -132,17 +138,22 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
             <template #activator="{ props: activatorProps }">
               <v-list-item
                 v-bind="activatorProps"
-                :active="item.active"
+                variant="text"
+                :active="false"
                 :class="navItemClass(item.active, item.disabled)"
               >
                 <v-list-item-title class="flex items-center gap-2">
-                  <v-icon v-if="item.icon" class="text-inherit opacity-100">{{
-                    item.icon
-                  }}</v-icon>
+                  <v-icon
+                    v-if="item.icon"
+                    class="opacity-100"
+                    :class="item.active ? 'text-primary' : 'text-inherit'"
+                  >
+                    {{ item.icon }}
+                  </v-icon>
                   {{ item.label }}
-                  <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
-                    item.badge
-                  }}</span>
+                  <span v-if="item.badge" class="ms-1 text-on-surface/40">
+                    {{ item.badge }}
+                  </span>
                 </v-list-item-title>
               </v-list-item>
             </template>
@@ -151,8 +162,9 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
               v-for="child in item.children"
               :key="child.key"
               link
+              variant="text"
               :to="child.disabled ? undefined : child.link"
-              :active="child.active"
+              :active="false"
               :disabled="child.disabled"
               :class="navItemClass(child.active, child.disabled, 'ml-5')"
             >
@@ -169,14 +181,19 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
             v-else
             link
             :to="item.disabled ? undefined : item.link"
-            :active="item.active"
+            variant="text"
+            :active="false"
             :disabled="item.disabled"
             :class="navItemClass(item.active, item.disabled)"
           >
             <v-list-item-title class="flex items-center gap-4">
-              <v-icon v-if="item.icon" class="text-inherit opacity-100">{{
-                item.icon
-              }}</v-icon>
+              <v-icon
+                v-if="item.icon"
+                class="opacity-100"
+                :class="item.active ? 'text-primary' : 'text-inherit'"
+              >
+                {{ item.icon }}
+              </v-icon>
               {{ item.label }}
               <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
                 item.badge
