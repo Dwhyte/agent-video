@@ -246,7 +246,7 @@ watch(projectId, () => {
 
 .project-reel-card:hover .project-reel-card__frame {
   transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {

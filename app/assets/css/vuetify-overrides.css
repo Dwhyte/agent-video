@@ -393,11 +393,11 @@
   } */
 
   .side-nav-item--inactive.v-list-item .v-list-item-title {
-    color: var(--muted-foreground) !important;
+    color: #747484 !important;
   }
 
   .side-nav-item--inactive.v-list-item .v-icon {
-    color: var(--muted-foreground);
+    color: #747484;
     opacity: 1;
   }
 
