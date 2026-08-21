@@ -147,6 +147,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
                     v-if="item.icon"
                     class="opacity-100"
                     :class="item.active ? 'text-primary' : 'text-inherit'"
+                    size="20"
                   >
                     {{ item.icon }}
                   </v-icon>
@@ -191,13 +192,14 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
                 v-if="item.icon"
                 class="opacity-100"
                 :class="item.active ? 'text-primary' : 'text-inherit'"
+                size="20"
               >
                 {{ item.icon }}
               </v-icon>
               {{ item.label }}
-              <span v-if="item.badge" class="ms-1 text-on-surface/40">{{
-                item.badge
-              }}</span>
+              <span v-if="item.badge" class="ms-1 text-on-surface/40">
+                {{ item.badge }}
+              </span>
             </v-list-item-title>
           </v-list-item>
         </template>

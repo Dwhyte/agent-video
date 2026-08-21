@@ -56,7 +56,7 @@ async function handleLogout(): Promise<void> {
           :aria-label="`Open user menu for ${displayName}`"
         >
           <v-list-item-title class="flex items-center gap-4">
-            <v-icon icon="fluent:person-16-regular" />
+            <v-icon icon="fluent:person-16-regular" size="20" />
             <span>{{ displayName }}</span>
           </v-list-item-title>
         </v-list-item>
@@ -95,9 +95,10 @@ async function handleLogout(): Promise<void> {
             {{ item.title }}
           </v-list-item-title>
           <template #append>
-            <span class="text-xs font-medium tracking-wide text-on-surface/55">{{
-              item.badge ?? "SOON"
-            }}</span>
+            <span
+              class="text-xs font-medium tracking-wide text-on-surface/55"
+              >{{ item.badge ?? "SOON" }}</span
+            >
           </template>
         </v-list-item>
         <v-divider />
