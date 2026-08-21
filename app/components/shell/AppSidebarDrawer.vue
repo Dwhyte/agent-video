@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import AppUserMenu from "~/components/shell/AppUserMenu.vue";
 import { appSideNavGroups } from "~/constants/appNav";
+import { useActivityPanelStore } from "~/stores/activityPanel";
 
 const DRAWER_WIDTH = 227;
 const SIDEBAR_RAIL = true;
@@ -13,8 +15,8 @@ const drawerOpen = defineModel<boolean>({ default: false });
 const route = useRoute();
 const display = useDisplay();
 const isDesktop = computed(() => display.mdAndUp.value);
-const config = useRuntimeConfig();
-const appName = computed(() => config.public.appName as string);
+const activityPanel = useActivityPanelStore();
+const { isOpen: activityPanelOpen } = storeToRefs(activityPanel);
 
 interface ResolvedNavChild {
   key: string;
@@ -209,6 +211,28 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     <template #append>
       <v-divider />
       <div class="flex flex-col gap-1 pb-2">
+        <v-tooltip location="end" content-class="app-ui-tooltip" :open-delay="350">
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              icon
+              :variant="activityPanelOpen ? 'tonal' : 'text'"
+              :color="activityPanelOpen ? 'primary' : undefined"
+              density="comfortable"
+              rounded="lg"
+              :class="activityPanelOpen ? '' : 'text-on-surface/55'"
+              aria-label="AI Chat"
+              @click="activityPanel.toggle()"
+            >
+              <v-icon
+                icon="lucide:message-circle"
+                size="16"
+                :color="activityPanelOpen ? 'primary' : undefined"
+              />
+            </v-btn>
+          </template>
+          AI Chat
+        </v-tooltip>
         <AppUserMenu />
       </div>
     </template>
