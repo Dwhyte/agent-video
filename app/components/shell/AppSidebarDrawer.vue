@@ -5,7 +5,7 @@ import { appSideNavGroups } from "~/constants/appNav";
 
 const DRAWER_WIDTH = 227;
 const SIDEBAR_RAIL = true;
-const EXPAND_ON_HOVER = false;
+const EXPAND_ON_HOVER = true;
 const RAIL_WIDTH = 52;
 
 const drawerOpen = defineModel<boolean>({ default: false });
@@ -120,20 +120,13 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     :expand-on-hover="EXPAND_ON_HOVER"
   >
     <v-list
-      density="compact"
+      density="comfortable"
       nav
       :lines="false"
       color="on-surface"
       class="app-sidebar-nav"
     >
       <template v-for="group in navGroups" :key="group.key">
-        <v-list-subheader
-          v-if="group.label"
-          class="mt-3 text-xs font-semibold tracking-wide text-on-surface/45"
-        >
-          {{ group.label }}
-        </v-list-subheader>
-
         <template v-for="item in group.items" :key="item.key">
           <v-list-group v-if="item.children.length > 0" :value="item.key">
             <template #activator="{ props: activatorProps }">

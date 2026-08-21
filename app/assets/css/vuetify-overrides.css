@@ -781,4 +781,8 @@
       transform: translateY(0);
     }
   }
+
+  .app-desktop-header--bordered {
+    box-shadow: none !important;
+  }
 }

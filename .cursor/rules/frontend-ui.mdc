@@ -26,6 +26,30 @@ Tokens: `app/assets/css/main.css`, `app/assets/css/tailwind.css`, `app/assets/cs
 5. Avoid scoped `<style>` blocks in Vue SFCs. Repeated Vuetify overrides go in **`vuetify-overrides.css`** with `@layer vuetify-overrides`.
 6. Match sibling patterns before inventing new styling.
 
+## Tailwind vs scoped CSS
+
+Use **Tailwind utilities** for layout chrome you control directly — borders, spacing, height, flex, conditional variants on wrappers or `class="..."` on Vuetify roots:
+
+```vue
+<!-- Good: conditional chrome on a v-app-bar -->
+<v-app-bar
+  class="surface-chrome-header"
+  :class="showBottomBorder ? 'border-b border-border app-desktop-header--bordered' : undefined"
+>
+  <div class="flex h-[3.25rem] w-full items-center gap-2 px-6">...</div>
+</v-app-bar>
+```
+
+Reserve **scoped CSS** or **`vuetify-overrides.css`** for styles that must pierce Vuetify internals (`.v-field__input`, drawer rails, dialog scrims, etc.) or beat global surface classes where `!` utilities would be scattered. Do not add a scoped block for one-off height/border/shadow that has a Tailwind equivalent.
+
+| Situation | Use |
+| --- | --- |
+| Wrapper layout, borders, spacing, typography | Tailwind on the element |
+| Token-aligned color (`border-border`, `bg-muted`) | Tailwind |
+| Override Vuetify sub-component DOM | `vuetify-overrides.css` |
+| Repeated Vuetify variant tweak across the app | `vuetify-overrides.css` |
+| One-off arbitrary size (`h-[3.25rem]`) | Tailwind arbitrary value |
+
 ## Examples
 
 ```vue

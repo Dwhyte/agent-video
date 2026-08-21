@@ -57,6 +57,12 @@ export const appSideNavGroups: readonly AppSideNavGroup[] = [
         icon: "streamline-plump:home-1-remix",
         to: "/",
       },
+      {
+        key: "projects",
+        label: "Projects",
+        icon: "lucide:folder",
+        to: "/projects",
+      },
     ],
   },
   {

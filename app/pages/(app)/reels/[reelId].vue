@@ -4,8 +4,8 @@ import { useDisplay } from "vuetify";
 import IconifyIcon from "~/components/IconifyIcon.vue";
 import ReelAskRail from "~/components/reels/ReelAskRail.vue";
 import ReelControlDock from "~/components/reels/ReelControlDock.vue";
-import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
+import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useReelChannel } from "~/composables/useReelChannel";
 import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
@@ -16,6 +16,9 @@ definePageMeta({
   hideBottomNav: true,
   appHeaderMode: "stack",
   appHeaderBackTo: "/",
+  appHeaderLayout: "breadcrumbs",
+  appHeaderHideDefaults: true,
+  appHeaderBottomBorder: true,
 });
 
 const route = useRoute();
@@ -124,6 +127,7 @@ watch(
   [reelTitle, statusLabel],
   () => {
     setAppHeader({
+      breadcrumbs: [{ label: `Projects - ${reelTitle.value}`, to: "/" }],
       title: reelTitle.value,
       subtitle: statusLabel.value,
       backDisabled: false,
@@ -390,7 +394,9 @@ async function publishReel(): Promise<void> {
             </v-chip>
           </div>
         </div>
-        <div class="flex min-h-0 w-full shrink-0 p-3 lg:w-[26rem] lg:py-4 lg:pl-4 lg:pr-2">
+        <div
+          class="flex min-h-0 w-full shrink-0 p-3 lg:w-[26rem] lg:py-4 lg:pl-4 lg:pr-2"
+        >
           <ReelAskRail
             class="min-h-0"
             :next-version-number="nextVersionNumber"

@@ -11,13 +11,8 @@ const router = useRouter();
 const config = useRuntimeConfig();
 const { openBook } = useSignatureBook();
 const { openCreateSheet } = useCreateSheet();
-const {
-  title,
-  subtitle,
-  breadcrumbs,
-  backDisabled,
-  hasPageActions,
-} = useAppHeaderContext();
+const { title, subtitle, breadcrumbs, backDisabled, hasPageActions } =
+  useAppHeaderContext();
 
 const appName = computed(() => config.public.appName as string);
 
@@ -46,6 +41,15 @@ const showDefaultActions = computed(
   () => !route.meta.appHeaderHideDefaults && !hasPageActions.value,
 );
 
+const showBottomBorder = computed(
+  () => route.meta.appHeaderBottomBorder === true,
+);
+const headerBarClass = computed(() =>
+  showBottomBorder.value
+    ? "border-b border-border app-desktop-header--bordered"
+    : undefined,
+);
+
 function handleBack(): void {
   if (backDisabled.value) {
     return;
@@ -70,17 +74,18 @@ function openCreate(): void {
 <template>
   <v-app-bar
     flat
-    density="compact"
+    density="comfortable"
     order="2"
     color="white"
     class="surface-chrome-header app-desktop-header"
+    :class="headerBarClass"
     elevation="0"
   >
-    <div class="flex h-13 w-full items-center gap-2 px-6">
+    <div class="flex h-[3.25rem] w-full items-center gap-2 px-6">
       <div class="flex shrink-0 items-center gap-2">
         <v-btn
           icon
-          variant="tonal"
+          variant="text"
           rounded="lg"
           density="comfortable"
           class="shrink-0 bg-foreground/5"
@@ -88,7 +93,7 @@ function openCreate(): void {
           :disabled="backDisabled"
           @click="handleBack"
         >
-          <v-icon icon="lucide:arrow-left" size="18" />
+          <v-icon icon="lucide:arrow-left" size="22" />
         </v-btn>
       </div>
 
@@ -128,13 +133,21 @@ function openCreate(): void {
                 size="16"
                 class="shrink-0"
               />
-              <span class="truncate">{{ crumb.label }}</span>
               <span
+                class="truncate font-medium text-foreground text-sm tracking-wide"
+              >
+                {{ crumb.label }}
+              </span>
+              <v-chip
                 v-if="crumb.count !== undefined"
-                class="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
+                variant="tonal"
+                size="x-small"
+                label
+                :ripple="false"
+                class="shrink-0 bg-muted font-medium text-muted-foreground"
               >
                 {{ crumb.count }}
-              </span>
+              </v-chip>
             </span>
           </template>
         </nav>
@@ -189,9 +202,3 @@ function openCreate(): void {
     </div>
   </v-app-bar>
 </template>
-
-<style scoped>
-.h-13 {
-  height: 3.25rem;
-}
-</style>
