@@ -3,7 +3,6 @@ import { accountRouter } from "./account";
 import { assetsRouter } from "./assets";
 import { authRouter } from "./auth";
 import { demoRouter } from "./demo";
-import { dummyRouter } from "./dummy";
 import { publicRouter } from "./public";
 import { pinsRouter, reelsRouter } from "./reels";
 import { projectsRouter } from "./projects";
@@ -23,7 +22,6 @@ export const appRouter = router({
   projects: projectsRouter,
   signatureBooks: signatureBooksRouter,
   assets: assetsRouter,
-  dummy: dummyRouter,
 });
 
 export type AppRouter = typeof appRouter;

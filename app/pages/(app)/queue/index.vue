@@ -37,7 +37,7 @@ const statusColor = (status: string): string => {
     <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <div>
         <h1 class="app-page-title">
-          Review Queue
+          Reels
         </h1>
         <p class="app-page-lead">
           Upload footage, review drafts, and pin revisions.

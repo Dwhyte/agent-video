@@ -29,7 +29,7 @@ export type AppSideNavGroup = {
 export const appNavItems: AppNavItem[] = [
   {
     key: "queue",
-    label: "Queue",
+    label: "Reels",
     icon: "lucide:clapperboard",
     to: "/queue",
   },
@@ -70,7 +70,7 @@ export const appSideNavGroups: readonly AppSideNavGroup[] = [
     items: [
       {
         key: "queue",
-        label: "Queue",
+        label: "Reels",
         icon: "lucide:clapperboard",
         to: "/queue",
       },
@@ -81,10 +81,10 @@ export const appSideNavGroups: readonly AppSideNavGroup[] = [
         to: "/assets",
       },
       {
-        key: "dummy",
-        label: "Dummy",
-        icon: "carbon:skill-level",
-        to: "/dummy",
+        key: "discover",
+        label: "Discovery",
+        icon: "lucide:compass",
+        to: "/discover",
       },
     ],
   },

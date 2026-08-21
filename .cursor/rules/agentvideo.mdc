@@ -25,7 +25,7 @@ Nuxt 4 app for Agent Video - Agentic Reel Editing — Vuetify 4 + Tailwind v4, t
 - Background tasks in `server/trigger/`
 - Realtime broadcasts in `server/lib/broadcast.ts`; subscribe via `useReelChannel`
 - Primary CTAs: `AppActionButton`
-- Nav config: `app/constants/appNav.ts` (`/queue`, `/assets`, `/settings`)
+- Nav config: `app/constants/appNav.ts` (`/`, `/projects`, `/queue`, `/assets`, `/discover`, `/settings`)
 
 ## Domain
 

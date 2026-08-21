@@ -21,7 +21,7 @@ const actions = computed<BottomNavAction[]>(() => {
   const firstAction: BottomNavAction = isDesktop.value
     ? {
         id: 'home',
-        label: 'Queue',
+        label: 'Reels',
         icon: 'lucide:clapperboard',
         kind: 'home',
         to: '/queue',
