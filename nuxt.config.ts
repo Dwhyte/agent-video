@@ -31,8 +31,12 @@ export default defineNuxtConfig({
     },
     pageTransition: {
       name: "page",
-      mode: "out-in",
     },
+    viewTransition: true,
+  },
+
+  experimental: {
+    viewTransition: true,
   },
 
   devtools: {

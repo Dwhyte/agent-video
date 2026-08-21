@@ -22,23 +22,12 @@ const { $trpc } = useNuxtApp()
 const { data: user } = useMe()
 const firstName = useFirstName(user)
 const { greeting, greetingIcon, greetingColor } = useGreeting()
-const { projectOpen, setDestinationProjectId } = useCreateSheet()
+const { projectOpen } = useCreateSheet()
 
 const reels = ref<ReelSummary[]>([])
 const projects = ref<ProjectSummary[]>([])
 const isLoadingReels = ref(true)
 const isLoadingProjects = ref(true)
-const selectedProjectId = ref<string | null>(null)
-
-const visibleReels = computed(() => {
-  if (!selectedProjectId.value) {
-    return reels.value
-  }
-
-  return reels.value.filter(
-    (reel) => reel.projectId === selectedProjectId.value,
-  )
-})
 
 async function loadReels(): Promise<void> {
   isLoadingReels.value = true
@@ -68,12 +57,6 @@ watch(projectOpen, (open, wasOpen) => {
     void loadProjects()
   }
 })
-
-function selectProject(project: ProjectSummary): void {
-  selectedProjectId.value =
-    selectedProjectId.value === project.id ? null : project.id
-  setDestinationProjectId(project.id)
-}
 
 function reelStatusLabel(reel: ReelSummary): string {
   if (reel.status === 'processing') {
@@ -108,7 +91,7 @@ function projectIcon(project: ProjectSummary): string {
       <span>{{ greeting }}, {{ firstName }}</span>
     </h1>
 
-    <section v-if="isLoadingReels || visibleReels.length > 0" class="mt-8">
+    <section v-if="isLoadingReels || reels.length > 0" class="mt-8">
       <div class="mb-3 flex items-center gap-1.5">
         <h2 class="app-section-heading">Recent</h2>
         <v-icon
@@ -124,7 +107,7 @@ function projectIcon(project: ProjectSummary): string {
 
       <div v-else class="home-card-row flex gap-4 overflow-x-auto pb-2">
         <NuxtLink
-          v-for="reel in visibleReels"
+          v-for="reel in reels"
           :key="reel.id"
           :to="`/reels/${reel.id}`"
           class="home-reel-card group shrink-0 no-underline"
@@ -182,17 +165,11 @@ function projectIcon(project: ProjectSummary): string {
       </div>
 
       <div v-else class="home-card-row flex gap-5 overflow-x-auto pb-2">
-        <button
+        <NuxtLink
           v-for="project in projects"
           :key="project.id"
-          type="button"
-          class="home-project-card group shrink-0 text-left"
-          :class="
-            selectedProjectId === project.id
-              ? 'home-project-card--selected'
-              : undefined
-          "
-          @click="selectProject(project)"
+          :to="`/project/${project.id}`"
+          class="home-project-card group shrink-0 no-underline"
         >
           <div class="flex w-[132px] flex-col items-center gap-3 md:w-[148px]">
             <div
@@ -215,7 +192,7 @@ function projectIcon(project: ProjectSummary): string {
               {{ project.name }}
             </span>
           </div>
-        </button>
+        </NuxtLink>
       </div>
     </section>
   </div>
@@ -241,11 +218,6 @@ function projectIcon(project: ProjectSummary): string {
 .home-reel-card:hover .home-reel-card__frame {
   transform: translateY(-2px);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
-}
-
-.home-project-card--selected .flex.size-\[88px\] {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

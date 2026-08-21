@@ -1,30 +1,30 @@
 <script setup lang="ts">
-import { useDisplay } from 'vuetify'
+import { useDisplay } from "vuetify";
 
 const props = withDefaults(
   defineProps<{
-    modelValue: boolean
-    title?: string
-    maxWidth?: number
+    modelValue: boolean;
+    title?: string;
+    maxWidth?: number;
   }>(),
   {
-    title: '',
+    title: "",
     maxWidth: 480,
   },
-)
+);
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-}>()
+  "update:modelValue": [value: boolean];
+}>();
 
-const display = useDisplay()
+const display = useDisplay();
 
 const open = computed({
   get: () => props.modelValue,
-  set: (value: boolean) => emit('update:modelValue', value),
-})
+  set: (value: boolean) => emit("update:modelValue", value),
+});
 
-const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12))
+const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12));
 </script>
 
 <template>
@@ -46,7 +46,7 @@ const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12))
           <slot name="titleIcon" />
           <h2
             v-if="title"
-            class="min-w-0 truncate text-[15px] font-semibold tracking-tight text-[#111111]"
+            class="min-w-0 truncate text-lg font-semibold tracking-tight text-[#111111]"
           >
             {{ title }}
           </h2>
@@ -61,7 +61,7 @@ const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12))
             aria-label="Close dialog"
             @click="open = false"
           >
-            <v-icon icon="lucide:x" size="18" />
+            <v-icon icon="lucide:x" size="25" />
           </v-btn>
         </div>
       </header>

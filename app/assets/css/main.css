@@ -88,16 +88,18 @@
 @layer components {
   .page-enter-active,
   .page-leave-active {
-    transition:
-      opacity 180ms ease,
-      transform 180ms ease;
+    transition: opacity 180ms ease;
   }
 
-  .page-enter-from {
-    opacity: 0;
-    transform: translateY(6px);
+  .page-leave-active {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
   }
 
+  .page-enter-from,
   .page-leave-to {
     opacity: 0;
   }
@@ -111,7 +113,6 @@
     .page-enter-from,
     .page-leave-to {
       opacity: 1;
-      transform: none;
     }
   }
 
@@ -667,5 +668,18 @@
 
   [data-marketing-root] #how [data-spine] {
     transform: scaleY(1);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0s;
   }
 }

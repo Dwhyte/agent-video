@@ -5,7 +5,7 @@ import { appSideNavGroups } from "~/constants/appNav";
 
 const DRAWER_WIDTH = 227;
 const SIDEBAR_RAIL = true;
-const EXPAND_ON_HOVER = true;
+const EXPAND_ON_HOVER = false;
 const RAIL_WIDTH = 52;
 
 const drawerOpen = defineModel<boolean>({ default: false });

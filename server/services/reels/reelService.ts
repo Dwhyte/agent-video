@@ -20,9 +20,19 @@ const reelInclude = {
   },
 }
 
-export async function listReelsForUser(userId: string) {
+export async function listReelsForUser(
+  userId: string,
+  projectId?: string,
+) {
+  if (projectId) {
+    await getProjectForUser(userId, projectId)
+  }
+
   return prisma.reel.findMany({
-    where: { userId },
+    where: {
+      userId,
+      ...(projectId ? { projectId } : {}),
+    },
     orderBy: { createdAt: 'desc' },
     include: {
       project: true,

@@ -1,60 +1,60 @@
 <script setup lang="ts">
-import AppActionButton from '~/components/AppActionButton.vue'
-import AppPaperDialog from '~/components/adaptive/AppPaperDialog.vue'
-import IconifyIcon from '~/components/IconifyIcon.vue'
-import { useCreateSheet } from '~/composables/useCreateSheet'
+import AppPaperDialog from "~/components/adaptive/AppPaperDialog.vue";
+import { useCreateSheet } from "~/composables/useCreateSheet";
 
-const { $trpc } = useNuxtApp()
-const { projectOpen, closeProjectDialog } = useCreateSheet()
+const { $trpc } = useNuxtApp();
+const router = useRouter();
+const { projectOpen, closeProjectDialog } = useCreateSheet();
 
-const projectName = ref('')
-const saveError = ref<string | null>(null)
-const isSaving = ref(false)
+const projectName = ref("");
+const saveError = ref<string | null>(null);
+const isSaving = ref(false);
 
 const canSave = computed(
-  () => projectName.value.trim() !== '' && !isSaving.value,
-)
+  () => projectName.value.trim() !== "" && !isSaving.value,
+);
 
 watch(projectOpen, (open) => {
   if (open) {
-    projectName.value = ''
-    saveError.value = null
+    projectName.value = "";
+    saveError.value = null;
   }
-})
+});
 
 async function handleSave(): Promise<void> {
   if (!canSave.value) {
-    return
+    return;
   }
 
-  saveError.value = null
-  isSaving.value = true
+  saveError.value = null;
+  isSaving.value = true;
 
   try {
-    await $trpc.projects.create.mutate({
+    const created = await $trpc.projects.create.mutate({
       name: projectName.value.trim(),
-    })
-    closeProjectDialog()
+    });
+    closeProjectDialog();
+    await router.push(`/project/${created.id}`);
   } catch (error) {
     saveError.value =
-      error instanceof Error ? error.message : 'Could not create project.'
+      error instanceof Error ? error.message : "Could not create project.";
   } finally {
-    isSaving.value = false
+    isSaving.value = false;
   }
 }
 </script>
 
 <template>
-  <AppPaperDialog v-model="projectOpen" title="New project" :max-width="440">
-    <template #titleIcon>
-      <IconifyIcon name="lucide:folder-plus" class="size-[18px] text-[#111111]" />
-    </template>
-
+  <AppPaperDialog
+    v-model="projectOpen"
+    title="Create new project"
+    :max-width="498"
+  >
     <v-text-field
       v-model="projectName"
-      label="Project name"
-      placeholder="Grocery series"
-      variant="outlined"
+      placeholder="Enter project name"
+      variant="solo-filled"
+      flat
       rounded="lg"
       density="comfortable"
       hide-details="auto"
@@ -65,21 +65,24 @@ async function handleSave(): Promise<void> {
 
     <template #footer>
       <v-btn
-        variant="outlined"
+        variant="tonal"
         rounded="lg"
         :disabled="isSaving"
+        size="large"
         @click="closeProjectDialog"
       >
         Cancel
       </v-btn>
-      <AppActionButton
-        :block="false"
+      <v-btn
+        variant="flat"
         :disabled="!canSave"
         :loading="isSaving"
         @click="handleSave"
+        color="primary"
+        size="large"
       >
         Save
-      </AppActionButton>
+      </v-btn>
     </template>
   </AppPaperDialog>
 </template>

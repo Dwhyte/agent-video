@@ -1,6 +1,8 @@
 declare module 'vue-router' {
   interface RouteMeta {
     appHeaderMode?: import('~/types/app-shell').AppHeaderMode
+    appHeaderLayout?: import('~/types/app-shell').AppHeaderLayout
+    appHeaderHideDefaults?: boolean
     hideBottomNav?: boolean
     appHeaderBackTo?: string
     hideAppHeader?: boolean

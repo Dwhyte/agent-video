@@ -11,8 +11,11 @@ import AppSidebarDrawer from '~/components/shell/AppSidebarDrawer.vue'
 import SignatureBookDialog from '~/components/shell/SignatureBookDialog.vue'
 import { useCreateSheet } from '~/composables/useCreateSheet'
 import { useMe } from '~/features/auth/queries'
+import { canUseViewTransitions } from '~/lib/viewTransitions'
 
 useMe()
+
+const PAGE_CHROME_MS = 180
 
 const drawerOpen = ref(false)
 const route = useRoute()
@@ -21,18 +24,46 @@ const { open: sheetOpen } = useAppBottomSheet()
 const { openCreateSheet } = useCreateSheet()
 
 const isDesktop = computed(() => display.mdAndUp.value)
-const hideBottomNav = computed(() => Boolean(route.meta.hideBottomNav))
+const hideBottomNav = ref(Boolean(route.meta.hideBottomNav))
+const mainScrollRef = ref<HTMLElement | null>(null)
+let chromeTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  () => Boolean(route.meta.hideBottomNav),
+  (hide) => {
+    if (chromeTimer) {
+      clearTimeout(chromeTimer)
+      chromeTimer = null
+    }
+
+    if (hide || canUseViewTransitions()) {
+      hideBottomNav.value = hide
+      return
+    }
+
+    chromeTimer = setTimeout(() => {
+      hideBottomNav.value = false
+      chromeTimer = null
+    }, PAGE_CHROME_MS)
+  },
+)
 
 watch(
   () => route.path,
   () => {
-    document.querySelector('.app-main-canvas')?.scrollTo({ top: 0 })
+    mainScrollRef.value?.scrollTo({ top: 0 })
 
     if (!isDesktop.value) {
       drawerOpen.value = false
     }
   },
 )
+
+onBeforeUnmount(() => {
+  if (chromeTimer) {
+    clearTimeout(chromeTimer)
+  }
+})
 
 function openNav(): void {
   drawerOpen.value = true
@@ -43,12 +74,11 @@ function openNav(): void {
   <v-app class="app-layout h-svh overflow-hidden">
     <AppDesktopHeader v-if="isDesktop" />
     <AppSidebarDrawer v-model="drawerOpen" />
-    <v-main
-      class="app-main-canvas h-dvh"
-      :class="hideBottomNav ? 'flex flex-col overflow-hidden' : 'overflow-auto'"
-    >
+    <v-main class="app-main-canvas flex h-dvh flex-col overflow-hidden">
       <div
-        :class="hideBottomNav ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'min-h-full pb-bottom-nav'"
+        ref="mainScrollRef"
+        class="relative flex min-h-0 flex-1 flex-col"
+        :class="hideBottomNav ? 'overflow-hidden' : 'overflow-y-auto pb-bottom-nav'"
       >
         <slot />
       </div>

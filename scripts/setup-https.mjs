@@ -10,6 +10,7 @@ const projectRoot = resolve(__dirname, '..')
 const certsDir = resolve(projectRoot, 'certs')
 const keyPath = resolve(certsDir, 'key.pem')
 const certPath = resolve(certsDir, 'cert.pem')
+const rootCaPath = resolve(certsDir, 'rootCA.pem')
 
 const defaultPort = process.env.NUXT_PORT?.trim() || '3000'
 
@@ -84,6 +85,18 @@ if (existsSync(keyPath) && existsSync(certPath)) {
   } else {
     process.exit(1)
   }
+}
+
+try {
+  const caRoot = execSync('mkcert -CAROOT', { encoding: 'utf8' }).trim()
+  const mkcertCa = resolve(caRoot, 'rootCA.pem')
+  if (existsSync(mkcertCa)) {
+    execSync(`cp "${mkcertCa}" "${rootCaPath}"`)
+    console.log('\n✅ Copied mkcert CA for Node (Trigger/Pusher HTTPS publish)')
+    console.log(`   CA: ${rootCaPath}`)
+  }
+} catch {
+  console.log('\n⚠️  Could not copy mkcert CA; Node publish to Soketi may fail TLS verify')
 }
 
 console.log('\n🎉 HTTPS setup complete!')

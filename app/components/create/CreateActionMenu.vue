@@ -1,84 +1,86 @@
 <script setup lang="ts">
-import IconifyIcon from '~/components/IconifyIcon.vue'
+import IconifyIcon from "~/components/IconifyIcon.vue";
 
 const emit = defineEmits<{
-  upload: []
-  newProject: []
-}>()
+  upload: [];
+  newProject: [];
+}>();
 
 type ActionRow = {
-  id: string
-  label: string
-  icon: string
-  iconColor: string
-  iconBackground: string
-  disabled?: boolean
-}
+  id: string;
+  label: string;
+  icon: string;
+  disabled?: boolean;
+};
 
 const actions: ActionRow[] = [
   {
-    id: 'upload',
-    label: 'Upload footage',
-    icon: 'lucide:upload',
-    iconColor: '#059669',
-    iconBackground: '#05966926',
+    id: "upload",
+    label: "Upload footage",
+    icon: "lucide:upload",
   },
   {
-    id: 'link',
-    label: 'Paste a link',
-    icon: 'lucide:link',
-    iconColor: '#7c3aed',
-    iconBackground: '#7c3aed26',
+    id: "link",
+    label: "Paste a link",
+    icon: "lucide:link",
     disabled: true,
   },
   {
-    id: 'project',
-    label: 'New project',
-    icon: 'lucide:folder-plus',
-    iconColor: '#2563eb',
-    iconBackground: '#2563eb26',
+    id: "project",
+    label: "New project",
+    icon: "lucide:folder-plus",
   },
-]
+];
+
+const STAGGER_STEP_MS = 45;
 
 function onAction(action: ActionRow): void {
   if (action.disabled) {
-    return
+    return;
   }
 
-  if (action.id === 'upload') {
-    emit('upload')
+  if (action.id === "upload") {
+    emit("upload");
   }
 
-  if (action.id === 'project') {
-    emit('newProject')
+  if (action.id === "project") {
+    emit("newProject");
   }
+}
+
+function itemDelay(index: number): string {
+  return `${(actions.length - 1 - index) * STAGGER_STEP_MS}ms`;
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-1 py-2">
-    <button
-      v-for="action in actions"
+  <v-list class="create-action-list" bg-color="transparent" :lines="false">
+    <v-list-item
+      v-for="(action, index) in actions"
       :key="action.id"
-      type="button"
-      class="flex items-center gap-4 rounded-2xl px-2 py-3 text-left transition-colors"
-      :class="action.disabled ? 'cursor-not-allowed opacity-45' : 'hover:bg-[#f2f2f5]'"
+      class="create-action-item"
+      :class="{ 'create-action-item--disabled': action.disabled }"
       :disabled="action.disabled"
+      rounded="xl"
+      :style="{ animationDelay: itemDelay(index) }"
       @click="onAction(action)"
     >
-      <div
-        class="flex size-11 shrink-0 items-center justify-center rounded-2xl"
-        :style="{ backgroundColor: action.iconBackground }"
-      >
-        <IconifyIcon
-          :name="action.icon"
-          class="size-5"
-          :style="{ color: action.iconColor }"
-        />
-      </div>
-      <span class="text-base font-semibold text-foreground">
+      <template #prepend>
+        <div
+          class="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"
+          :class="{ 'text-muted-foreground': action.disabled }"
+        >
+          <IconifyIcon :name="action.icon" class="size-5" />
+        </div>
+      </template>
+
+      <v-list-item-title class="create-action-label">
         {{ action.label }}
-      </span>
-    </button>
-  </div>
+      </v-list-item-title>
+
+      <template v-if="action.disabled" #append>
+        <IconifyIcon name="lucide:lock" class="size-4 text-muted-foreground" />
+      </template>
+    </v-list-item>
+  </v-list>
 </template>

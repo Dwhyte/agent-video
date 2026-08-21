@@ -1,10 +1,12 @@
 import {
   createProjectForUser,
+  getProjectForUser,
   listProjectsForUser,
   serializeProject,
 } from '../../services/projects/projectService'
 import {
   createProjectInputSchema,
+  projectIdInputSchema,
 } from '../../schemas/projects'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, router } from '../trpc'
@@ -25,6 +27,13 @@ export const projectsRouter = router({
         return serializeProject(project)
       }),
     ),
+
+  get: protectedProcedure.input(projectIdInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => {
+      const project = await getProjectForUser(ctx.userId, input.projectId)
+      return serializeProject(project)
+    }),
+  ),
 })
 
 export type ProjectsRouter = typeof projectsRouter

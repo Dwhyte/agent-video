@@ -20,6 +20,10 @@ export const reelIdInputSchema = z.object({
   reelId: z.string().min(1),
 })
 
+export const listReelsInputSchema = z.object({
+  projectId: z.string().min(1).optional(),
+})
+
 export const pinActionTagSchema = z.enum([
   'trim',
   'retime_speed',

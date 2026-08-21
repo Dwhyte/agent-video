@@ -166,6 +166,14 @@ function onPlayStateChange(): void {
   }
 }
 
+function pause(): void {
+  if (!videoRef.value || videoRef.value.paused) {
+    return
+  }
+
+  videoRef.value.pause()
+}
+
 function togglePlay(): void {
   if (!videoRef.value) {
     return
@@ -240,6 +248,7 @@ defineExpose({
   isPlaying,
   isMuted,
   canPin,
+  pause,
   togglePlay,
   stepBack,
   stepForward,

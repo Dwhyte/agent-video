@@ -174,6 +174,10 @@ onMounted(() => {
   void loadReel();
 });
 
+onBeforeRouteLeave(() => {
+  playerStageRef.value?.pause();
+});
+
 useReelChannel(reelId, (event) => {
   if (event.reelId !== reelId.value) {
     return;

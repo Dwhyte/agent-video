@@ -388,9 +388,9 @@
     @apply opacity-0;
   }
 
-  .side-nav-item.v-list-item {
+  /* .side-nav-item.v-list-item {
     min-height: 36px;
-  }
+  } */
 
   .side-nav-item--inactive.v-list-item .v-list-item-title {
     color: #ababb7 !important;
@@ -401,10 +401,10 @@
     opacity: 1;
   }
 
-  .side-nav-item.v-list-item--active {
+  /* .side-nav-item.v-list-item--active {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
     color: var(--foreground);
-  }
+  } */
 
   .lead-filter-tabs {
     border-bottom: 1px solid var(--border);
@@ -696,7 +696,7 @@
   }
 
   /**
-   * Compact Fabric-style paper dialogs (New, Upload, New project).
+   * Compact Fabric-style paper dialogs (Upload, New project).
    */
   .v-overlay__content.app-paper-dialog {
     overflow: hidden !important;
@@ -710,5 +710,75 @@
   .v-overlay__content.app-paper-dialog > .app-paper {
     min-height: 0;
     border-radius: inherit;
+  }
+
+  /**
+   * Plus origin — centered action list on a frosted scrim.
+   * Opacity is forced on the scrim so backdrop-filter is not washed out.
+   */
+  .v-overlay.create-action-overlay > .v-overlay__scrim {
+    background: rgb(255 255 255 / 0.48) !important;
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    opacity: 1 !important;
+  }
+
+  .v-dialog.create-action-overlay {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .v-overlay__content.create-action-dialog {
+    width: max-content !important;
+    min-width: 300px !important;
+    max-width: calc(100vw - 32px) !important;
+    margin: 0 auto 32px !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .create-action-list.v-list {
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .create-action-item.v-list-item {
+    min-height: 60px;
+    padding-inline: 10px !important;
+    opacity: 0;
+    animation: create-action-in 260ms ease forwards;
+  }
+
+  .create-action-item.v-list-item .v-list-item__spacer {
+    width: 16px !important;
+  }
+
+  .create-action-item .create-action-label.v-list-item-title {
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--foreground);
+  }
+
+  .create-action-item--disabled.v-list-item {
+    opacity: 1 !important;
+  }
+
+  .create-action-item--disabled .create-action-label.v-list-item-title {
+    color: var(--muted-foreground);
+  }
+
+  @keyframes create-action-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
