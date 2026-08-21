@@ -13,6 +13,7 @@ export const createPresignedUrlsInputSchema = z.object({
 export const createReelInputSchema = z.object({
   storageKey: z.string().min(1),
   originalFilename: z.string().min(1).max(255),
+  projectId: z.string().min(1),
 })
 
 export const reelIdInputSchema = z.object({

@@ -661,4 +661,54 @@
   .reel-player-hud-slider .v-slider-track__fill {
     border-radius: 9999px;
   }
+
+  /**
+   * SignatureBook — Fabric-style floating paper. Radius lives on the
+   * overlay content so Vuetify's wrapper does not square off the card.
+   */
+  .v-overlay__content.signature-book-dialog {
+    display: flex !important;
+    flex-direction: column;
+    width: min(1120px, calc(100vw - 40px)) !important;
+    height: calc(100dvh - 40px) !important;
+    max-height: calc(100dvh - 40px) !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    border-radius: 32px !important;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.08),
+      0 24px 80px rgb(0 0 0 / 0.22) !important;
+  }
+
+  .v-overlay__content.signature-book-dialog > .signature-book-paper {
+    min-height: 0;
+    flex: 1;
+    border-radius: inherit;
+  }
+
+  @media (max-width: 959px) {
+    .v-overlay__content.signature-book-dialog {
+      width: calc(100vw - 16px) !important;
+      height: calc(100dvh - 16px) !important;
+      max-height: calc(100dvh - 16px) !important;
+      border-radius: 24px !important;
+    }
+  }
+
+  /**
+   * Compact Fabric-style paper dialogs (New, Upload, New project).
+   */
+  .v-overlay__content.app-paper-dialog {
+    overflow: hidden !important;
+    padding: 0 !important;
+    border-radius: 24px !important;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.08),
+      0 20px 60px rgb(0 0 0 / 0.2) !important;
+  }
+
+  .v-overlay__content.app-paper-dialog > .app-paper {
+    min-height: 0;
+    border-radius: inherit;
+  }
 }

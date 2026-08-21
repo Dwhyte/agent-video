@@ -1,0 +1,38 @@
+enum SignatureBookOwnerType {
+  user
+  project
+  reel
+}
+
+enum SignatureBookMode {
+  supersede
+  addon
+}
+
+model Project {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  isSystem  Boolean  @default(false) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reels Reel[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("projects")
+}
+
+model SignatureBook {
+  id        String                  @id @default(cuid())
+  ownerType SignatureBookOwnerType  @map("owner_type")
+  ownerId   String                  @map("owner_id")
+  mode      SignatureBookMode?
+  blocks    Json                    @default("[]")
+  createdAt DateTime                @default(now()) @map("created_at")
+  updatedAt DateTime                @updatedAt @map("updated_at")
+
+  @@unique([ownerType, ownerId])
+  @@map("signature_books")
+}

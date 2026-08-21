@@ -2,6 +2,8 @@
 import { useDisplay } from 'vuetify'
 
 import CreateOverlay from '~/components/create/CreateOverlay.vue'
+import NewProjectDialog from '~/components/create/NewProjectDialog.vue'
+import UploadFootageDialog from '~/components/create/UploadFootageDialog.vue'
 import MobileBottomSheet from '~/components/adaptive/MobileBottomSheet.vue'
 import AppBottomNav from '~/components/shell/AppBottomNav.vue'
 import AppDesktopHeader from '~/components/shell/AppDesktopHeader.vue'
@@ -58,6 +60,8 @@ function openNav(): void {
     />
 
     <CreateOverlay />
+    <UploadFootageDialog />
+    <NewProjectDialog />
     <MobileBottomSheet v-if="!isDesktop" v-model:open="sheetOpen" />
     <SignatureBookDialog />
   </v-app>

@@ -1,64 +1,103 @@
 <script setup lang="ts">
-import { useFirstName } from "~/composables/useFirstName";
-import { useGreeting } from "~/composables/useGreeting";
-import { useMe } from "~/features/auth/queries";
+import { useCreateSheet } from '~/composables/useCreateSheet'
+import { useFirstName } from '~/composables/useFirstName'
+import { useGreeting } from '~/composables/useGreeting'
+import { useMe } from '~/features/auth/queries'
 
 definePageMeta({
-  layout: "app",
-  middleware: ["auth"],
-  appHeaderMode: "hub",
-});
+  layout: 'app',
+  middleware: ['auth'],
+  appHeaderMode: 'hub',
+})
 
 type ReelSummary = Awaited<
-  ReturnType<ReturnType<typeof useNuxtApp>["$trpc"]["reels"]["list"]["query"]>
->[number];
+  ReturnType<ReturnType<typeof useNuxtApp>['$trpc']['reels']['list']['query']>
+>[number]
 
-const { $trpc } = useNuxtApp();
-const { data: user } = useMe();
-const firstName = useFirstName(user);
-const { greeting, greetingIcon, greetingColor } = useGreeting();
+type ProjectSummary = Awaited<
+  ReturnType<ReturnType<typeof useNuxtApp>['$trpc']['projects']['list']['query']>
+>[number]
 
-const reels = ref<ReelSummary[]>([]);
-const isLoadingReels = ref(true);
+const { $trpc } = useNuxtApp()
+const { data: user } = useMe()
+const firstName = useFirstName(user)
+const { greeting, greetingIcon, greetingColor } = useGreeting()
+const { projectOpen, setDestinationProjectId } = useCreateSheet()
 
-const placeholderProjects = [
-  { id: "placeholder-1", name: "Example project" },
-  { id: "placeholder-2", name: "Client series" },
-  { id: "placeholder-3", name: "Weekly drops" },
-] as const;
+const reels = ref<ReelSummary[]>([])
+const projects = ref<ProjectSummary[]>([])
+const isLoadingReels = ref(true)
+const isLoadingProjects = ref(true)
+const selectedProjectId = ref<string | null>(null)
+
+const visibleReels = computed(() => {
+  if (!selectedProjectId.value) {
+    return reels.value
+  }
+
+  return reels.value.filter(
+    (reel) => reel.projectId === selectedProjectId.value,
+  )
+})
 
 async function loadReels(): Promise<void> {
-  isLoadingReels.value = true;
+  isLoadingReels.value = true
   try {
-    reels.value = await $trpc.reels.list.query();
+    reels.value = await $trpc.reels.list.query()
   } finally {
-    isLoadingReels.value = false;
+    isLoadingReels.value = false
+  }
+}
+
+async function loadProjects(): Promise<void> {
+  isLoadingProjects.value = true
+  try {
+    projects.value = await $trpc.projects.list.query()
+  } finally {
+    isLoadingProjects.value = false
   }
 }
 
 onMounted(() => {
-  void loadReels();
-});
+  void loadReels()
+  void loadProjects()
+})
+
+watch(projectOpen, (open, wasOpen) => {
+  if (wasOpen && !open) {
+    void loadProjects()
+  }
+})
+
+function selectProject(project: ProjectSummary): void {
+  selectedProjectId.value =
+    selectedProjectId.value === project.id ? null : project.id
+  setDestinationProjectId(project.id)
+}
 
 function reelStatusLabel(reel: ReelSummary): string {
-  if (reel.status === "processing") {
-    return "Running signature";
+  if (reel.status === 'processing') {
+    return 'Running signature'
   }
 
-  if (reel.status === "uploading") {
-    return "Uploading…";
+  if (reel.status === 'uploading') {
+    return 'Uploading…'
   }
 
-  if (reel.status === "failed") {
-    return "Run failed";
+  if (reel.status === 'failed') {
+    return 'Run failed'
   }
 
-  const version = reel.latestVersionNumber ?? 1;
-  return `Last run · v${version}`;
+  const version = reel.latestVersionNumber ?? 1
+  return `Last run · v${version}`
 }
 
 function reelTitle(reel: ReelSummary): string {
-  return `Reel ${reel.id.slice(0, 8)}`;
+  return `Reel ${reel.id.slice(0, 8)}`
+}
+
+function projectIcon(project: ProjectSummary): string {
+  return project.isSystem ? 'lucide:globe-2' : 'lucide:folder'
 }
 </script>
 
@@ -69,7 +108,7 @@ function reelTitle(reel: ReelSummary): string {
       <span>{{ greeting }}, {{ firstName }}</span>
     </h1>
 
-    <section v-if="isLoadingReels || reels.length > 0" class="mt-8">
+    <section v-if="isLoadingReels || visibleReels.length > 0" class="mt-8">
       <div class="mb-3 flex items-center gap-1.5">
         <h2 class="app-section-heading">Recent</h2>
         <v-icon
@@ -85,7 +124,7 @@ function reelTitle(reel: ReelSummary): string {
 
       <div v-else class="home-card-row flex gap-4 overflow-x-auto pb-2">
         <NuxtLink
-          v-for="reel in reels"
+          v-for="reel in visibleReels"
           :key="reel.id"
           :to="`/reels/${reel.id}`"
           class="home-reel-card group shrink-0 no-underline"
@@ -138,19 +177,37 @@ function reelTitle(reel: ReelSummary): string {
         />
       </div>
 
-      <div class="home-card-row flex gap-5 overflow-x-auto pb-2">
+      <div v-if="isLoadingProjects" class="flex justify-center py-8">
+        <v-progress-circular indeterminate color="primary" size="28" />
+      </div>
+
+      <div v-else class="home-card-row flex gap-5 overflow-x-auto pb-2">
         <button
-          v-for="project in placeholderProjects"
+          v-for="project in projects"
           :key="project.id"
           type="button"
           class="home-project-card group shrink-0 text-left"
-          disabled
+          :class="
+            selectedProjectId === project.id
+              ? 'home-project-card--selected'
+              : undefined
+          "
+          @click="selectProject(project)"
         >
           <div class="flex w-[132px] flex-col items-center gap-3 md:w-[148px]">
             <div
-              class="flex size-[88px] items-center justify-center rounded-2xl bg-primary/10 transition-colors group-hover:bg-primary/15"
+              class="flex size-[88px] items-center justify-center rounded-2xl transition-colors"
+              :class="
+                project.isSystem
+                  ? 'bg-sky-500/10 group-hover:bg-sky-500/15'
+                  : 'bg-primary/10 group-hover:bg-primary/15'
+              "
             >
-              <v-icon icon="lucide:folder" size="40" class="text-primary" />
+              <v-icon
+                :icon="projectIcon(project)"
+                size="40"
+                :class="project.isSystem ? 'text-sky-600' : 'text-primary'"
+              />
             </div>
             <span
               class="line-clamp-2 w-full text-center text-[13px] font-medium text-foreground"
@@ -186,9 +243,9 @@ function reelTitle(reel: ReelSummary): string {
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
 }
 
-.home-project-card:disabled {
-  cursor: default;
-  opacity: 0.92;
+.home-project-card--selected .flex.size-\[88px\] {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -6,6 +6,8 @@ import { demoRouter } from "./demo";
 import { dummyRouter } from "./dummy";
 import { publicRouter } from "./public";
 import { pinsRouter, reelsRouter } from "./reels";
+import { projectsRouter } from "./projects";
+import { signatureBooksRouter } from "./signatureBooks";
 import { uploadsRouter } from "./uploads";
 import { userRouter } from "./user";
 
@@ -18,6 +20,8 @@ export const appRouter = router({
   uploads: uploadsRouter,
   reels: reelsRouter,
   pins: pinsRouter,
+  projects: projectsRouter,
+  signatureBooks: signatureBooksRouter,
   assets: assetsRouter,
   dummy: dummyRouter,
 });

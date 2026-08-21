@@ -30,16 +30,19 @@ enum PinStatus {
 model Reel {
   id            String     @id @default(cuid())
   userId        String     @map("user_id")
+  projectId     String     @map("project_id")
   rawFootageKey String     @map("raw_footage_key")
   status        ReelStatus @default(uploading)
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
   versions Version[]
   assets   Asset[]
 
   @@index([userId, createdAt(sort: Desc)])
+  @@index([projectId, createdAt(sort: Desc)])
   @@map("reels")
 }
 

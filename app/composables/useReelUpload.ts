@@ -2,7 +2,6 @@ import { uploadFile } from '~/lib/mediaUpload'
 
 export function useReelUpload() {
   const { $trpc } = useNuxtApp()
-  const router = useRouter()
 
   const isUploading = ref(false)
   const uploadError = ref<string | null>(null)
@@ -12,17 +11,10 @@ export function useReelUpload() {
     fileInput.value?.click()
   }
 
-  async function onFileSelected(
-    event: Event,
-    options?: { reelPath?: (reelId: string) => string },
-  ): Promise<void> {
-    const input = event.target as HTMLInputElement
-    const file = input.files?.[0]
-
-    if (!file) {
-      return
-    }
-
+  async function uploadSelectedFile(
+    file: File,
+    projectId: string,
+  ): Promise<string> {
     uploadError.value = null
     isUploading.value = true
 
@@ -47,16 +39,16 @@ export function useReelUpload() {
       const created = await $trpc.reels.createFromUpload.mutate({
         storageKey: slot.storageKey,
         originalFilename: file.name,
+        projectId,
       })
 
-      const path = options?.reelPath?.(created.id) ?? `/reels/${created.id}`
-      await router.push(path)
+      return created.id
     } catch (error) {
       uploadError.value =
         error instanceof Error ? error.message : 'Upload failed.'
+      throw error
     } finally {
       isUploading.value = false
-      input.value = ''
     }
   }
 
@@ -65,6 +57,6 @@ export function useReelUpload() {
     uploadError,
     fileInput,
     openUploadPicker,
-    onFileSelected,
+    uploadSelectedFile,
   }
 }

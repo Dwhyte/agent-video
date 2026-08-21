@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppActionButton from '~/components/AppActionButton.vue'
-import { uploadFile } from '~/lib/mediaUpload'
+import { useCreateSheet } from '~/composables/useCreateSheet'
 
 definePageMeta({
   layout: 'app',
@@ -8,13 +8,10 @@ definePageMeta({
 })
 
 const { $trpc } = useNuxtApp()
-const router = useRouter()
+const { openUploadDialog } = useCreateSheet()
 
 const reels = ref<Awaited<ReturnType<typeof $trpc.reels.list.query>>>([])
 const isLoading = ref(true)
-const isUploading = ref(false)
-const uploadError = ref<string | null>(null)
-const fileInput = ref<HTMLInputElement | null>(null)
 
 async function loadReels(): Promise<void> {
   isLoading.value = true
@@ -25,54 +22,6 @@ async function loadReels(): Promise<void> {
 onMounted(() => {
   void loadReels()
 })
-
-function openUploadPicker(): void {
-  fileInput.value?.click()
-}
-
-async function onFileSelected(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-
-  if (!file) {
-    return
-  }
-
-  uploadError.value = null
-  isUploading.value = true
-
-  try {
-    const slots = await $trpc.uploads.createPresignedUrls.mutate({
-      files: [
-        {
-          filename: file.name,
-          contentType: file.type || 'video/mp4',
-          size: file.size,
-        },
-      ],
-    })
-    const slot = slots[0]
-
-    if (!slot) {
-      throw new Error('Upload slot was not returned.')
-    }
-
-    await uploadFile(slot, file)
-
-    const created = await $trpc.reels.createFromUpload.mutate({
-      storageKey: slot.storageKey,
-      originalFilename: file.name,
-    })
-
-    await router.push(`/reels/${created.id}`)
-  } catch (error) {
-    uploadError.value =
-      error instanceof Error ? error.message : 'Upload failed.'
-  } finally {
-    isUploading.value = false
-    input.value = ''
-  }
-}
 
 const statusColor = (status: string): string => {
   if (status === 'ready') return 'success'
@@ -98,30 +47,11 @@ const statusColor = (status: string): string => {
       <AppActionButton
         :block="false"
         prepend-icon="lucide:upload"
-        :loading="isUploading"
-        @click="openUploadPicker"
+        @click="openUploadDialog"
       >
         Upload footage
       </AppActionButton>
     </div>
-
-    <input
-      ref="fileInput"
-      type="file"
-      accept="video/*"
-      class="hidden"
-      @change="onFileSelected"
-    >
-
-    <v-alert
-      v-if="uploadError"
-      type="error"
-      variant="tonal"
-      class="mt-6"
-      rounded="lg"
-    >
-      {{ uploadError }}
-    </v-alert>
 
     <div v-if="isLoading" class="mt-10 flex justify-center">
       <v-progress-circular indeterminate color="primary" />
@@ -155,7 +85,7 @@ const statusColor = (status: string): string => {
               Reel {{ reel.id.slice(0, 8) }}
             </p>
             <p class="mt-1 text-sm text-muted-foreground">
-              v{{ reel.latestVersionNumber ?? '—' }} ·
+              {{ reel.projectName }} · v{{ reel.latestVersionNumber ?? '—' }} ·
               {{ new Date(reel.createdAt).toLocaleString() }}
             </p>
           </div>

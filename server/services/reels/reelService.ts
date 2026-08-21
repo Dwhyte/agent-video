@@ -3,6 +3,10 @@ import type { PinActionTag, ReelStatus } from '@prisma/client'
 import { broadcastReelStatusUpdated } from '../../lib/broadcast'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
+import {
+  ensureUserWorkspace,
+  getProjectForUser,
+} from '../projects/projectService'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 
 const reelInclude = {
@@ -21,6 +25,7 @@ export async function listReelsForUser(userId: string) {
     where: { userId },
     orderBy: { createdAt: 'desc' },
     include: {
+      project: true,
       versions: {
         orderBy: { versionNumber: 'desc' },
         take: 1,
@@ -45,10 +50,15 @@ export async function getReelForUser(userId: string, reelId: string) {
 export async function createReelFromUpload(
   userId: string,
   rawFootageKey: string,
+  projectId: string,
 ) {
+  await ensureUserWorkspace(userId)
+  await getProjectForUser(userId, projectId)
+
   const reel = await prisma.reel.create({
     data: {
       userId,
+      projectId,
       rawFootageKey,
       status: 'processing',
     },
@@ -158,6 +168,9 @@ export async function serializeReelSummary(
     id: reel.id,
     status: reel.status as ReelStatus,
     createdAt: reel.createdAt,
+    projectId: reel.projectId,
+    projectName: reel.project.name,
+    projectIsSystem: reel.project.isSystem,
     latestVersionNumber: latestVersion?.versionNumber ?? null,
     mediaUrl: latestVersion
       ? await resolveMediaReadUrl(latestVersion.mediaKey)

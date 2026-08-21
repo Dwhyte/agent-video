@@ -35,7 +35,11 @@ export const reelsRouter = router({
     .input(createReelInputSchema)
     .mutation(({ ctx, input }) =>
       withTrpcError(async () => {
-        const reel = await createReelFromUpload(ctx.userId, input.storageKey)
+        const reel = await createReelFromUpload(
+          ctx.userId,
+          input.storageKey,
+          input.projectId,
+        )
         return { id: reel.id, status: reel.status }
       }),
     ),

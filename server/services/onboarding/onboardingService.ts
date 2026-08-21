@@ -1,5 +1,6 @@
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
+import { ensureUserWorkspace } from '../projects/projectService'
 
 export async function getUserById(userId: string) {
   return prisma.user.findUnique({
@@ -20,5 +21,8 @@ export async function completeOnboardingName(userId: string, name: string) {
       name: trimmed,
       onboardingCompletedAt: new Date(),
     },
+  }).then(async (user) => {
+    await ensureUserWorkspace(userId)
+    return user
   })
 }
