@@ -7,11 +7,14 @@ const props = withDefaults(
     title?: string;
     subtitle?: string;
     maxWidth?: number;
+    /** Soft floor for dialog body height (desktop). */
+    minHeight?: number | string;
   }>(),
   {
     title: "",
     subtitle: "",
     maxWidth: 480,
+    minHeight: undefined,
   },
 );
 
@@ -27,6 +30,19 @@ const open = computed({
 });
 
 const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12));
+
+const paperStyle = computed(() => {
+  if (props.minHeight == null) {
+    return undefined;
+  }
+
+  const value =
+    typeof props.minHeight === "number"
+      ? `${props.minHeight}px`
+      : props.minHeight;
+
+  return { minHeight: value };
+});
 </script>
 
 <template>
@@ -39,7 +55,10 @@ const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12));
     scrollable
     content-class="app-paper-dialog"
   >
-    <div class="app-paper flex flex-col bg-white text-[#111111]">
+    <div
+      class="app-paper flex flex-col bg-white text-[#111111]"
+      :style="paperStyle"
+    >
       <header
         v-if="title || $slots.headerActions"
         class="flex shrink-0 items-start justify-between gap-3 px-5 pt-4 pb-2"

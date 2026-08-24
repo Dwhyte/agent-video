@@ -57,6 +57,7 @@ const runSignatureNow = ref(true);
 const pendingFiles = ref<PendingReelFile[]>([]);
 const fileLimitError = ref<string | null>(null);
 const isDragOver = ref(false);
+const sourceListEl = ref<HTMLElement | null>(null);
 
 const projectItems = computed(() =>
   projects.value.map((project) => ({
@@ -86,7 +87,7 @@ function staggerDelay(index: number, stepMs = SOURCE_STAGGER_MS): string {
 }
 
 const uploadButtonLabel = computed(() =>
-  runSignatureNow.value ? "Upload and run" : "Upload",
+  hasPendingFiles.value ? "Upload and run" : "Upload",
 );
 
 const canUpload = computed(
@@ -235,7 +236,10 @@ async function addFilesFromList(
   const created = await Promise.all(
     accepted.map((file) => createPendingReelFile(file)),
   );
-  pendingFiles.value = [...pendingFiles.value, ...created];
+  pendingFiles.value = [...created, ...pendingFiles.value];
+
+  await nextTick();
+  sourceListEl.value?.scrollTo({ top: 0, behavior: "smooth" });
 
   if (overflow > 0) {
     fileLimitError.value = `Only ${MAX_REEL_SOURCES} files fit in one reel. Extra files were skipped.`;
@@ -362,6 +366,9 @@ function fileStatusLabel(file: PendingReelFile): string {
     title="Add Video"
     :subtitle="ADD_VIDEO_SUBTITLE"
     :max-width="650"
+    :min-height="
+      hasPendingFiles ? 'min(720px, calc(100dvh - 40px))' : undefined
+    "
   >
     <div class="flex flex-col gap-4">
       <Transition name="upload-phase" mode="out-in">
@@ -404,7 +411,8 @@ function fileStatusLabel(file: PendingReelFile): string {
               {{ summarizePendingFiles(pendingFiles) }}
             </p>
             <v-btn
-              variant="outlined"
+              variant="tonal"
+              color="primary"
               rounded="lg"
               size="small"
               :disabled="isBusy || pendingFiles.length >= MAX_REEL_SOURCES"
@@ -414,73 +422,71 @@ function fileStatusLabel(file: PendingReelFile): string {
             </v-btn>
           </div>
 
-          <div class="upload-source-list max-h-56 overflow-y-auto">
+          <div
+            ref="sourceListEl"
+            class="upload-source-list max-h-[min(22rem,42vh)] overflow-y-auto pr-0.5"
+          >
             <TransitionGroup
               name="upload-source"
               tag="div"
-              class="relative flex flex-col gap-2"
+              class="relative flex flex-col gap-1.5"
               appear
             >
-              <v-list-item
+              <div
                 v-for="(file, index) in pendingFiles"
                 :key="file.id"
-                class="upload-source-item upload-source-stagger border-border rounded-xl border px-2"
+                class="upload-source-item upload-source-stagger border-border flex min-h-11 items-center gap-3 rounded-lg border bg-[#fafafa] p-2.5"
                 :style="{ '--stagger-delay': staggerDelay(index) }"
-                density="compact"
-                lines="one"
-                rounded="lg"
               >
-                <template #prepend>
-                  <div
-                    class="bg-muted me-3 h-10 w-10 shrink-0 overflow-hidden rounded-lg"
-                  >
-                    <img
-                      v-if="file.file.type.startsWith('image/')"
-                      :src="file.previewUrl"
-                      :alt="file.file.name"
-                      class="h-full w-full object-cover"
-                    />
-                    <video
-                      v-else
-                      :src="file.previewUrl"
-                      class="h-full w-full object-cover"
-                      muted
-                      playsinline
-                      preload="metadata"
-                    />
-                  </div>
-                </template>
+                <div
+                  class="bg-muted h-9 w-7 shrink-0 overflow-hidden rounded-md"
+                >
+                  <img
+                    v-if="file.file.type.startsWith('image/')"
+                    :src="file.previewUrl"
+                    :alt="file.file.name"
+                    class="h-full w-full object-cover"
+                  />
+                  <video
+                    v-else
+                    :src="file.previewUrl"
+                    class="h-full w-full object-cover"
+                    muted
+                    playsinline
+                    preload="metadata"
+                  />
+                </div>
 
-                <v-list-item-title
-                  class="text-body-sm truncate font-medium text-[#111111]"
+                <p
+                  class="text-body-sm min-w-0 flex-1 truncate font-medium text-[#3f3f46]"
                 >
                   {{ file.file.name }}
-                </v-list-item-title>
+                </p>
 
-                <template #append>
-                  <span
-                    class="text-muted-foreground me-3 shrink-0 text-body-sm tabular-nums"
-                  >
-                    {{ formatSourceMeta(file) }}
-                  </span>
-                  <span
-                    class="text-muted-foreground me-1 shrink-0 text-body-sm"
-                  >
-                    {{ fileStatusLabel(file) }}
-                  </span>
+                <div
+                  class="text-muted-foreground flex shrink-0 items-center gap-3 text-body-sm"
+                >
+                  <span class="tabular-nums">{{ formatSourceMeta(file) }}</span>
+                  <span>{{ fileStatusLabel(file) }}</span>
                   <v-btn
                     icon
-                    variant="text"
-                    density="comfortable"
+                    variant="tonal"
+                    density="compact"
                     rounded="lg"
+                    size="small"
+                    class="ms-0!"
                     :disabled="isBusy"
                     aria-label="Remove file"
                     @click="handleRemoveFile(file.id)"
                   >
-                    <v-icon icon="lucide:x" size="16" />
+                    <v-icon
+                      icon="lucide:x"
+                      size="14"
+                      class="text-muted-foreground"
+                    />
                   </v-btn>
-                </template>
-              </v-list-item>
+                </div>
+              </div>
             </TransitionGroup>
           </div>
 
@@ -659,12 +665,10 @@ function fileStatusLabel(file: PendingReelFile): string {
   position: relative;
 }
 
-.upload-source-list :deep(.v-list-item__prepend) {
-  margin-inline-end: 0;
-}
-
-.upload-source-list :deep(.v-list-item__prepend > .v-list-item__spacer) {
-  width: 0;
+.upload-source-list :deep(.v-btn) {
+  min-width: 28px !important;
+  width: 28px;
+  height: 28px;
 }
 
 .upload-source-enter-active,

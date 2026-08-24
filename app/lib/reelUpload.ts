@@ -80,7 +80,7 @@ export function formatSourceMeta(file: PendingReelFile): string {
   const size = formatFileSize(file.file.size)
 
   if (file.durationSeconds != null) {
-    return `${formatTimestamp(file.durationSeconds)} • ${size}`
+    return `${formatTimestamp(file.durationSeconds)} · ${size}`
   }
 
   return size
