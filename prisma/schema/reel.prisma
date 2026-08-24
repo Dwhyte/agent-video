@@ -49,6 +49,11 @@ enum PinStatus {
   unmapped
 }
 
+enum SourceClipKind {
+  talking_head
+  broll
+}
+
 model Reel {
   id            String     @id @default(cuid())
   userId        String     @map("user_id")
@@ -62,13 +67,35 @@ model Reel {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   project  Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  versions Version[]
-  assets   Asset[]
-  runs     Run[]
+  versions    Version[]
+  assets      Asset[]
+  runs        Run[]
+  sourceClips SourceClip[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([projectId, createdAt(sort: Desc)])
   @@map("reels")
+}
+
+model SourceClip {
+  id               String         @id @default(cuid())
+  reelId           String         @map("reel_id")
+  storageKey       String         @map("storage_key")
+  originalFilename String         @map("original_filename")
+  mimeType         String         @map("mime_type")
+  sizeBytes        Int            @map("size_bytes")
+  kind             SourceClipKind
+  durationSeconds  Float?         @map("duration_seconds")
+  sort             Int
+  inCut            Boolean        @default(false) @map("in_cut")
+  rejectReason     String?        @map("reject_reason")
+  transcript       String?
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+
+  @@index([reelId, sort])
+  @@map("source_clips")
 }
 
 model Run {

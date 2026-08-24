@@ -41,8 +41,8 @@ export const reelsRouter = router({
       withTrpcError(async () => {
         const reel = await createReelFromUpload(
           ctx.userId,
-          input.storageKey,
           input.projectId,
+          input.sources,
           {
             name: input.name,
             prompt: input.prompt,

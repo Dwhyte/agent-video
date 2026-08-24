@@ -1,4 +1,12 @@
+import type { PendingReelFile } from '~/lib/reelUpload'
 import { cancelActiveUpload, uploadFileWithProgress } from '~/lib/uploadWithProgress'
+
+export type UploadReelOptions = {
+  name?: string
+  prompt?: string
+  autoRun?: boolean
+  onFileProgress?: (fileId: string, percent: number) => void
+}
 
 export function useReelUpload() {
   const { $trpc } = useNuxtApp()
@@ -31,11 +39,15 @@ export function useReelUpload() {
     progress.value = 0
   }
 
-  async function uploadSelectedFile(
-    file: File,
+  async function uploadSelectedFiles(
+    files: PendingReelFile[],
     projectId: string,
-    options?: { name?: string; prompt?: string; autoRun?: boolean },
+    options?: UploadReelOptions,
   ): Promise<void> {
+    if (files.length === 0) {
+      return
+    }
+
     assetError.value = null
     finalizeError.value = null
     isSubmitting.value = true
@@ -43,25 +55,50 @@ export function useReelUpload() {
 
     try {
       const slots = await $trpc.uploads.createPresignedUrls.mutate({
-        files: [
-          {
-            filename: file.name,
-            contentType: file.type || 'video/mp4',
-            size: file.size,
-          },
-        ],
+        files: files.map((entry) => ({
+          filename: entry.file.name,
+          contentType: entry.file.type || guessContentType(entry.file.name),
+          size: entry.file.size,
+        })),
       })
-      const slot = slots[0]
 
-      if (!slot) {
-        throw new Error('Upload slot was not returned.')
+      if (slots.length !== files.length) {
+        throw new Error('Upload slots did not match selected files.')
       }
 
       isUploadingAsset.value = true
 
-      await uploadFileWithProgress(slot, file, (value) => {
-        progress.value = value
-      })
+      const uploadedSources: Array<{
+        storageKey: string
+        originalFilename: string
+        mimeType: string
+        sizeBytes: number
+        durationSeconds: number | null
+      }> = []
+
+      for (let index = 0; index < files.length; index += 1) {
+        const entry = files[index]!
+        const slot = slots[index]!
+
+        options?.onFileProgress?.(entry.id, 0)
+
+        await uploadFileWithProgress(slot, entry.file, (value) => {
+          options?.onFileProgress?.(entry.id, value)
+          progress.value = Math.round(
+            ((index + value / 100) / files.length) * 100,
+          )
+        })
+
+        options?.onFileProgress?.(entry.id, 100)
+
+        uploadedSources.push({
+          storageKey: slot.storageKey,
+          originalFilename: entry.file.name,
+          mimeType: entry.file.type || guessContentType(entry.file.name),
+          sizeBytes: entry.file.size,
+          durationSeconds: entry.durationSeconds,
+        })
+      }
 
       isUploadingAsset.value = false
       isFinalizing.value = true
@@ -70,8 +107,7 @@ export function useReelUpload() {
       const trimmedName = options?.name?.trim()
 
       await $trpc.reels.createFromUpload.mutate({
-        storageKey: slot.storageKey,
-        originalFilename: file.name,
+        sources: uploadedSources,
         projectId,
         name: trimmedName || null,
         prompt: trimmedPrompt || null,
@@ -98,7 +134,25 @@ export function useReelUpload() {
     uploadError,
     fileInput,
     openUploadPicker,
-    uploadSelectedFile,
+    uploadSelectedFiles,
     cancelUpload,
+  }
+}
+
+function guessContentType(filename: string): string {
+  const extension = filename.split('.').pop()?.toLowerCase() ?? ''
+
+  switch (extension) {
+    case 'mov':
+      return 'video/quicktime'
+    case 'mp4':
+      return 'video/mp4'
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg'
+    case 'png':
+      return 'image/png'
+    default:
+      return 'application/octet-stream'
   }
 }

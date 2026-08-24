@@ -63,19 +63,42 @@ export async function getReelForUser(userId: string, reelId: string) {
   return reel
 }
 
+export type CreateReelSourceInput = {
+  storageKey: string
+  originalFilename: string
+  mimeType: string
+  sizeBytes: number
+  durationSeconds?: number | null
+}
+
+function sourceClipKindFromMime(mimeType: string): 'talking_head' | 'broll' {
+  return mimeType.startsWith('video/') ? 'talking_head' : 'broll'
+}
+
+function resolveRawFootageKey(sources: CreateReelSourceInput[]): string {
+  const firstVideo = sources.find((source) => source.mimeType.startsWith('video/'))
+
+  return firstVideo?.storageKey ?? sources[0]!.storageKey
+}
+
 export async function createReelFromUpload(
   userId: string,
-  rawFootageKey: string,
   projectId: string,
+  sources: CreateReelSourceInput[],
   options?: {
     name?: string | null
     prompt?: string | null
     autoRun?: boolean
   },
 ) {
+  if (sources.length === 0) {
+    throw new ServiceError('BAD_USER_INPUT', 'At least one source file is required.')
+  }
+
   await ensureUserWorkspace(userId)
   await getProjectForUser(userId, projectId)
 
+  const rawFootageKey = resolveRawFootageKey(sources)
   const autoRun = options?.autoRun !== false
   const normalizedName = options?.name?.trim() || null
   const normalizedPrompt = options?.prompt?.trim() || null
@@ -92,6 +115,17 @@ export async function createReelFromUpload(
         name: normalizedName,
         prompt: normalizedPrompt,
         status: reelStatus,
+        sourceClips: {
+          create: sources.map((source, index) => ({
+            storageKey: source.storageKey,
+            originalFilename: source.originalFilename,
+            mimeType: source.mimeType,
+            sizeBytes: source.sizeBytes,
+            kind: sourceClipKindFromMime(source.mimeType),
+            durationSeconds: source.durationSeconds ?? null,
+            sort: index,
+          })),
+        },
       },
     })
 

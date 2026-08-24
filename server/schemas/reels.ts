@@ -7,12 +7,19 @@ export const presignFileInputSchema = z.object({
 })
 
 export const createPresignedUrlsInputSchema = z.object({
-  files: z.array(presignFileInputSchema).min(1).max(10),
+  files: z.array(presignFileInputSchema).min(1).max(20),
+})
+
+export const createReelSourceInputSchema = z.object({
+  storageKey: z.string().min(1),
+  originalFilename: z.string().min(1).max(255),
+  mimeType: z.string().min(1).max(255),
+  sizeBytes: z.number().int().positive().max(500 * 1024 * 1024),
+  durationSeconds: z.number().min(0).nullable().optional(),
 })
 
 export const createReelInputSchema = z.object({
-  storageKey: z.string().min(1),
-  originalFilename: z.string().min(1).max(255),
+  sources: z.array(createReelSourceInputSchema).min(1).max(20),
   projectId: z.string().min(1),
   name: z.string().max(255).nullable().optional(),
   prompt: z.string().max(5000).nullable().optional(),

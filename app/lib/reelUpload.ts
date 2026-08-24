@@ -1,0 +1,124 @@
+import { formatTimestamp } from '~/lib/mediaUpload'
+
+export const MAX_REEL_SOURCES = 20
+
+export const REEL_UPLOAD_ACCEPT =
+  'video/mp4,video/quicktime,image/jpeg,image/png,.mov,.mp4,.jpg,.jpeg,.png'
+
+const ALLOWED_EXTENSIONS = new Set(['mov', 'mp4', 'jpg', 'jpeg', 'png'])
+
+export type PendingReelFile = {
+  id: string
+  file: File
+  previewUrl: string
+  durationSeconds: number | null
+  status: 'ready' | 'uploading' | 'done'
+  progress: number
+}
+
+export function isAllowedReelSource(file: File): boolean {
+  const type = file.type.toLowerCase()
+
+  if (type.startsWith('video/')) {
+    return true
+  }
+
+  if (type === 'image/jpeg' || type === 'image/png') {
+    return true
+  }
+
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+
+  return ALLOWED_EXTENSIONS.has(extension)
+}
+
+export function isVideoSource(file: File): boolean {
+  if (file.type.startsWith('video/')) {
+    return true
+  }
+
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+
+  return extension === 'mov' || extension === 'mp4'
+}
+
+export async function probeVideoDuration(file: File): Promise<number | null> {
+  if (!isVideoSource(file)) {
+    return null
+  }
+
+  return new Promise((resolve) => {
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+
+    video.onloadedmetadata = () => {
+      URL.revokeObjectURL(video.src)
+      resolve(Number.isFinite(video.duration) ? video.duration : null)
+    }
+
+    video.onerror = () => {
+      URL.revokeObjectURL(video.src)
+      resolve(null)
+    }
+
+    video.src = URL.createObjectURL(file)
+  })
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    const megabytes = bytes / (1024 * 1024)
+
+    return megabytes >= 100
+      ? `${Math.round(megabytes)} MB`
+      : `${megabytes.toFixed(1)} MB`
+  }
+
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+export function formatSourceMeta(file: PendingReelFile): string {
+  const size = formatFileSize(file.file.size)
+
+  if (file.durationSeconds != null) {
+    return `${formatTimestamp(file.durationSeconds)} · ${size}`
+  }
+
+  return size
+}
+
+export function summarizePendingFiles(files: PendingReelFile[]): string {
+  const clipCount = files.filter((entry) => isVideoSource(entry.file)).length
+  const stillCount = files.length - clipCount
+  const clipLabel = clipCount === 1 ? 'clip' : 'clips'
+  const stillLabel = stillCount === 1 ? 'still' : 'stills'
+
+  if (clipCount > 0 && stillCount > 0) {
+    return `${clipCount} ${clipLabel} + ${stillCount} ${stillLabel} → 1 reel`
+  }
+
+  if (clipCount > 0) {
+    return `${clipCount} ${clipLabel} → 1 reel`
+  }
+
+  return `${stillCount} ${stillLabel} → 1 reel`
+}
+
+export async function createPendingReelFile(file: File): Promise<PendingReelFile> {
+  const durationSeconds = await probeVideoDuration(file)
+
+  return {
+    id: crypto.randomUUID(),
+    file,
+    previewUrl: URL.createObjectURL(file),
+    durationSeconds,
+    status: 'ready',
+    progress: 0,
+  }
+}
+
+export function revokePendingReelFiles(files: PendingReelFile[]): void {
+  for (const entry of files) {
+    URL.revokeObjectURL(entry.previewUrl)
+  }
+}
