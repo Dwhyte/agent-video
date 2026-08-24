@@ -1,208 +1,244 @@
 # Agent Video - Agentic Reel Editing
 
-**Internal name:** Agent Video (repo: AgentVideo)  
-**Status:** draft, ready for engineering scoping · **Date:** 2026-08-19 · **Audience:** Darren (build in Cursor)
+**Internal name:** Agent Video (repo: `NodeApps/AgentVideo`)  
+**Status:** in build · locked product 2026-08-23 · **First draft:** 2026-08-19  
+**Audience:** Darren (build in Cursor)  
+**Stack:** Node — [stack.md](./stack.md)  
+**Locked spec:** [locked-product.md](./locked-product.md) *(read first)*  
+**Design brief:** [claude-design-brief.md](./claude-design-brief.md)
+
+The Aug 19 one-file / Clippo / VidIQ-as-editor PRD is **superseded**. Keep problem, SignatureBook, pins, metrics. Change ingest, runs, and the editor.
+
+---
+
+## User goal
+
+A creator who is not an editor directs an AI editor that already knows their taste, so a **session of takes** becomes one published reel in minutes — not hours in CapCut or Instagram Edits.
+
+The user is a **director**. The agent is the worker. Success is a new version that is actually edited.
+
+## Real-world session (Edits)
+
+People dump **many sources** (takes + stills) into **one** edit, find takes by **caption**, pick, assemble, dress, tap the preview to fix a word or move a title. They do not upload one long file as “the reel,” and they do not create seven posts to hold seven takes.
+
+**Reel owns the bin. Project = shelf of outputs.**
+
+## Agentic experience
+
+1. Multi-import into **one reel**. Optional prompt. **Run signature** (Judge).
+2. Stay on `/reels/{id}`. Theater on the 9:16: first beat is **pick take**. Right rail = beats. Unused bin cards show a **reason**.
+3. After v1: **bin** is the cut list (take out / bring in / reorder) → **Apply cut list** (Execute). Pins + notes → **Run** (Judge). Canvas tap → free geometry / typo.
+4. **Publish**. Bin stays for a recut.
+
+Batch jobs. UI still *plays* the edit. Spinner overlay is a placeholder to delete.
+
+---
+
+## Current vs intended
+
+| Surface | Now | Intended |
+|---|---|---|
+| Home `/` | Greeting + Recent | Keep. Card = watch. |
+| Nav | Reels `/queue` | Keep the name. Queue is a view. |
+| Reels | One card per uploaded **file** | One card per **output**. Many files already inside. |
+| Reel editor | Player + dock + spinner | Theater + bin + beats/Ask + canvas 11b |
+| Agent chrome | **AI Chat** stub | Kill. Rail = beats / Ask. |
+| Create | One file | Multi-select. “5 clips → 1 reel.” |
+| Compose | Stub MP4 + VidIQ map unused | JS engine (Creatomate or CE.SDK headless). VidIQ is not the editor. |
+| Assets / Discovery | Stubs | Out of this pass. |
 
 ---
 
 ## Problem Statement
 
-Solo creators and experts who have a product but no reliable way to reach buyers are blocked at the content-production step, specifically editing. Internal testing already surfaced this concretely: one reel took literal hours to edit by hand, with the founder concluding "I can't live my life like that" — the learning curve on tools like CapCut is too high for someone who isn't an editor. Agent Video exists to collapse that bottleneck: trust-building content only compounds if it actually gets made. If every reel costs hours, that lane never gets fed. This MVP is the first attempt to cut editing time from hours to minutes by letting a person direct an AI editor with pinned, timestamped feedback instead of operating an editing timeline directly.
+Solo creators and experts who have a product but no reliable way to reach buyers are blocked at editing. One reel took hours by hand — “I can't live my life like that.” CapCut / Edits are too much editor for someone who isn’t one. Agent Video collapses that: **direct an agent through a bin and a canvas**, not a timeline.
 
 ## Goals
 
-- Cut time-to-approved-reel from hours to minutes across the founders' first dozen internally-tested videos.
-- Prove the core mechanic: pinned, timestamped feedback on a draft drives an AI agent to actually execute the edit — not just hand back notes for a human to implement.
-- Start capturing a pin+edit log from day one, so a compounding taste profile (**SignatureBook**) can be built on this data later without a schema migration.
+- Cut time-to-published-reel from hours to minutes on the founders’ first dozen internally-tested **sessions** (multi-take, not one tape).
+- Prove: first pass **picks and assembles**; the human can **Apply** a cut list without the agent re-judging; canvas fixes don’t cost a Judge Run.
+- Log pins, cut-list applies, and layer overrides from day one for a later **SignatureBook** taste profile.
+- The two founders keep using it after the test.
 
 ### Product vocabulary
 
-| Old internal term | Product term |
-| --- | --- |
-| runbook / playbook | **SignatureBook** |
-| generate first pass | **Run signature** |
-| submit for revision | **Run** (with queued pins) |
-| approve as-is | **Publish** |
-| processing | **Running signature** |
-| ready + version N | **Last run · vN** |
+| Meaning | Term |
+|---|---|
+| House taste | **SignatureBook** |
+| First pass (Judge) | **Run signature** |
+| Judge with pins / notes | **Run** |
+| Assemble exactly this list | **Apply cut list** |
+| Approve | **Publish** |
+| In flight | **Running signature** |
+| Ready | **Last run · vN** |
 
-Reel override CTA: **Run with this reel's signature**.
-- Ship something the two founders will actually keep using past the test period (the real retention signal for whether this works).
-- Turn every screenshot/image uploaded during editing into a reusable, searchable personal asset — at zero extra effort — as a low-risk, high-compounding add-on.
+Live labels to align: **Run Video** → Run signature; **AI Chat** → gone.
+
+---
 
 ## Non-Goals (this version)
 
-- **Creator-clip taste-quiz onboarding** — rights/licensing for showing other creators' clips isn't solved yet, and it isn't needed to test whether the core pin→edit loop works.
-- **Multi-creator style library / creator licensing** — a public-beta concern, not relevant until this leaves internal testing.
-- **CapCut project-file ingestion from Fiverr editors** — a later input path for sourcing style once public beta needs external style examples; not needed while testing on the founders' own footage.
-- **Conversion mechanism / funnel-diagnostic tier** — confirmed as required, but explicitly scoped as a premium, later phase. Out of this PRD entirely.
-- **Live, real-time per-pin iteration** — v1 uses batch review-and-revise (submit all pins, get one new version back). Real-time is a candidate fast-follow if batch proves too coarse.
-- **Open-ended natural-language pin instructions** — v1 constrains pins to a fixed action vocabulary plus an optional note, traded deliberately for execution reliability over flexibility.
-- **Public users or multi-tenant accounts** — internal testing by the two founders only.
+- Timeline / magnetic NLE (even “optional”) — time surface is **transcript of the cut**, next.
+- Project as the edit session.
+- VidIQ / Opus / Reap as the compose backend (long→shorts is a later tool).
+- Creator-clip taste-quiz, multi-creator licensing, CapCut project ingest.
+- Conversion / funnel tier.
+- Live per-pin tooling (theater can still look live).
+- Open-ended pins as the only mechanic (notes optional; structure is the bin).
+- Public multi-tenant.
+- Credits dashboard.
+- Assets / Discovery / SignatureBook editor as products this week.
+
+---
 
 ## User Stories
 
-- As an internal tester, I want to upload raw footage from the **Plus → New → Upload footage** overlay and get a first-pass AI edit automatically, so I'm never starting from a blank timeline or hunting for a hidden upload button.
-- As an internal tester, I want to scrub a draft and pin a specific timestamp with a **playhead popover** action picker (trim, retime, caption edit, transition swap, add b-roll, remove b-roll) plus an optional note, so I can direct exactly what should change without a sidebar form.
-- As an internal tester, I want queued pin prompts to appear in an **Ask** rail beside the player, so I can review everything I'm about to send before I **Run**.
-- As an internal tester, I want to **Run** all my open pins at once and get back a revised version, so I'm not waiting on one-at-a-time processing.
-- As an internal tester, I want to review the new version in the reel editor and either **Publish** it or pin more feedback, so I can iterate until it's actually done.
-- As an internal tester, I want to maintain a **SignatureBook** (house taste) that applies to every reel unless I override it per reel or project, so my style compounds instead of resetting every upload.
-- As an internal tester, I want every screenshot or image I upload while working on a reel to automatically become part of a searchable personal library, so I stop re-sourcing the same kind of b-roll every single time.
-- As an internal tester, I want to see version history for a reel (v1, v2, v3…), so I can compare revisions or roll back if one made things worse.
-- As Darren, I want every pin and the edit it produced logged in a structured, queryable way, so the taste-profile feature can be built on this data later without re-architecting.
+- As a tester, I want to upload **several clips** into **one reel** so the agent has a real session, not one tape.
+- As a tester, I want each talking-head source labeled by **caption** so I can tell takes apart.
+- As a tester, I want to watch the first pass **pick takes on the frame**, with unused cards showing **why** they were left out.
+- As a tester, I want to **take out / bring in / reorder** the cut list and **Apply cut list** so the rebuild is exactly what I specified.
+- As a tester, I want pins + notes to **Run** (Judge) when I want the editor to choose.
+- As a tester, I want to tap a caption or clip on the 9:16 to move, resize, restyle, or fix a typo **without credits**.
+- As a tester, I want **Use other take** as a pin (paid), with the bin as the picker.
+- As a tester, I want **Publish** when it’s done, and the bin still there to recut.
+- As Darren, I want every Judge/Execute and override logged for SignatureBook later.
+
+---
 
 ## Requirements
 
-### P0 — Must-Have
+### P0 — this lock
 
-1. **Upload → first-pass edit.** Raw footage upload starts from **Plus → Upload footage** (not navigating to Queue). Upload triggers an initial AI-generated draft via the VidIQ pipeline (at minimum `vidiq_generate_clips` + `vidiq_compose`), using default parameters — no taste profile exists yet in v1.
-   - *Acceptance:* Given a user uploads via the create overlay, when processing completes, then a v1 draft appears in Recent / Queue with no manual step required.
+1. **Multi-source ingest.** Create overlay: multi-select → one `Reel` with many `SourceClip`s. Optional name, project, prompt, auto-run.
+   - *Acceptance:* Four files in, one Reels card, four sources on the reel.
 
-2. **Playhead action-tag picker.** Each pin gets one required action tag via a **playhead-anchored popover** (`PinActionMenu`) — Trim / Retime-Speed / Caption Edit / Transition Swap / Add B-roll / Remove B-roll — plus an optional freeform note. Queued pins mirror in the **Ask** rail before **Run**.
-   - *Acceptance:* Given a user pins at the playhead, when they pick an action, then it appears in Ask with exactly one action tag; pins without an action tag cannot be queued.
+2. **Source identity.** Talking-head clips get a transcript/caption (STT or labeled stub). Unused after first pass show a one-line **reason**.
+   - *Acceptance:* Takes can be distinguished without playing video.
 
-3. **Batch Run.** One **Run** action collects every open (unresolved) pin on the current version (from Ask + persisted pins) and kicks off execution.
-   - *Acceptance:* Given a version has 1+ open pins, when the user taps Run, then all open pins are sent for processing together and marked in-progress (not individually resolved yet).
+3. **Run signature (Judge).** Trigger first pass: pick takes, assemble, dress via composition JSON + engine. Theater + beat rail. No spinner-as-product.
+   - *Acceptance:* User stays on the reel; first visible beat is pick-take.
 
-4. **Pin → VidIQ mapping layer.** Translates each pin's action tag + note + timestamp into a specific VidIQ tool call with the right parameters. This is the core new engineering surface of this MVP — everything else is either existing infrastructure (VidIQ, Review Queue) or thin UI/data work around it.
-   - *Acceptance:* Given a resolved batch of pins, when the orchestrator runs, then each pin maps to exactly one VidIQ tool call attempt, and any pin that fails to map is flagged rather than silently dropped.
+4. **Bin as cut list.** In the cut (ordered) / Not used. Take out, bring in (tap = end), reorder, replace. Queue, then **Apply cut list** (Execute: no LLM re-pick).
+   - *Acceptance:* Apply rebuilds exactly the list. Row **diff** after. Named warning if captions will be rewritten.
 
-5. **Execution orchestrator.** Runs the mapped tool calls, assembles the result via `vidiq_compose`, and attaches it as a new version.
-   - *Acceptance:* Given a submitted batch, when execution finishes, then a new version (vN+1) appears in the queue linked to the pins that produced it.
+5. **Judge vs Execute.** One chrome slot. Structure-only → Apply cut list. Any note / Caption Edit rewrite / first pass → Run / Run signature.
+   - *Acceptance:* Execute never changes unused reasons or rewrites copy unprompted.
 
-6. **Version history.** Each reel shows all versions with which pins produced which version.
-   - *Acceptance:* Given a reel has 2+ versions, when a user opens it, then they can see and play each version and see which pins triggered the transition between any two adjacent versions.
+6. **Pins + Ask.** Playhead menu: existing six actions + **Use other take**. Queue in Ask. **Run** = Judge batch.
+   - *Acceptance:* Caption Edit subtitle states free canvas vs paid ask.
 
-7. **Publish.** Marks a version as final (was approve-as-is).
+7. **Canvas 11b.** Select layer: pause; dark toolbar; drag/resize; caption font/color/text; range as text + scrubber highlight. Save = render, no Judge. Overrides reapplied after Runs (style always; text unless footage/copy changed).
+   - *Acceptance:* Typo + nudge persist across Execute; a Caption Edit Run may replace words and warns first.
 
-8. **Pin + edit logging (taste-log).** Every pin (timestamp, action, note) and the resulting tool call + parameters is persisted, tied to the reel and version. No scoring, weighting, or UI is required in v1 — this is pure data capture for later use.
-   - *Acceptance:* Given any pin is processed (successfully or not), when execution completes, then a log entry exists recording the pin, the action taken, the exact tool call/params used, and success/failure.
+8. **Versions + Publish.** v1, vN+1 from Judge or Execute. Publish marks final.
 
-9. **Asset auto-bank.** Any image/screenshot uploaded during the flow is saved, auto-tagged (classification/captioning), and indexed for search. Each asset has a per-item exclude/delete option, defaulting to visible.
-   - *Acceptance:* Given a user uploads an image as part of editing a reel, when upload completes, then the image appears in a personal asset library with at least one auto-generated tag, and the user can exclude it from the library without deleting the original upload's use in the reel.
+9. **Logging.** Persist run kind (judge/execute), cut list, pins, tool/engine payload, overrides, success/fail.
 
-### P1 — Nice-to-Have (fast-follow candidates)
+### P1
 
-- Search/filter the asset bank by tag.
-- Edit or delete a pin before submitting a batch.
-- Per-pin status (open/resolved) visible directly on the timeline scrubber, not just in a list view.
+- Transcript of the **cut** as the time tool (delete sentence → shorten).
+- Edit/remove a queued chip before Run / Apply.
+- Stills / b-roll duration control (no fake transcript).
+- Searchable asset bank (old P0 #9 — demoted; bin ≠ `/assets`).
 
-### P2 — Future Considerations (not built now, but should inform architecture)
+### P2
 
-- Taste-profile scoring/weighting UI built on top of the pin+edit log.
-- Live, real-time per-pin iteration instead of batch.
-- Creator-clip rubric-quiz onboarding; multi-creator style library.
-- CapCut project-file ingestion as an alternate taste-learning input.
+- SignatureBook scoring UI.
+- Optional cut strip only if transcript fails stills.
+- Long-form → shorts via VidIQ/Opus (separate job).
+- Live per-pin; public beta; CapCut ingest.
 
-## Architecture & Data Model
+---
 
-Core entities:
-
-- **Reel** — `id`, `raw_footage_ref`, `created_at`, `status`
-- **Version** — `id`, `reel_id`, `version_number`, `source` (`initial_generate` | `revision`), `vidiq_refs` (which tool outputs composed it), `created_at`
-- **Pin** — `id`, `version_id`, `timestamp_start`, `timestamp_end` (nullable — point vs. range pin), `action_tag` (enum: trim / retime_speed / caption_edit / transition_swap / add_broll / remove_broll), `note` (text, optional), `status` (open/resolved), `created_at`
-- **Asset** — `id`, `source_reel_id` (nullable), `file_ref`, `tags` (array), `embedding_ref` (optional, if semantic search is used instead of/alongside fixed tags), `excluded_from_bank` (bool), `created_at`
-- **TasteLogEntry** — `id`, `pin_id`, `action_tag`, `resulting_vidiq_call` (tool name + params used), `version_before`, `version_after`, `success` (bool), `created_at`
-
-**Pin → VidIQ mapping table** (starting hypothesis — confirm against live MCP tool schemas):
-
-| Action tag | VidIQ tool(s) |
-|---|---|
-| Trim | `vidiq_edit_media` |
-| Retime / Speed | `vidiq_edit_media` |
-| Caption Edit | `vidiq_compose` (or a dedicated caption path if one exists in the tool set) |
-| Transition Swap | `vidiq_compose` |
-| Add B-roll | `vidiq_generate_broll` → `vidiq_compose` |
-| Remove B-roll | `vidiq_edit_media` / `vidiq_compose` |
-
-## App model hierarchy
+## Architecture & data model
 
 ```
 User
-  ├── SignatureBook              house taste (default for all projects/reels)
-  ├── Asset[]                    personal bank
-  └── Project[]
-        ├── SignatureBook?         optional; mode = supersede | addon
-        └── Reel[]                 talking-head videos
-              ├── SignatureBook?   "this reel" page; empty = inherit
-              ├── AskThread        agent surface for this reel
+  ├── SignatureBook
+  └── Project[]                 folder of outputs
+        └── Reel[]              one published cut
+              ├── SourceClip[]  the bin (takes + b-roll)
+              ├── LayerOverride[]  canvas geometry / style
+              ├── AskThread
+              ├── Run[]         kind: judge | execute
               └── Version[]
-                    └── Pin[]      queued until Run; also mirrored in Ask
+                    └── Pin[]
 ```
 
-**Signature resolution at Run time:**
+**Signature resolution (Judge):** reel book → project (supersede | addon) → house.
 
-1. Reel book with content → **wins**
-2. Else project book → **supersede** replaces house, **addon** merges on top
-3. Else house book
+**Queue** is a view. Opening a reel = editor.
 
-**Queue** is a view of runs, not a domain entity. Opening a reel = editor. Opening Signature = white card. Plus = New overlay.
+Core additions vs today:
 
-Future Prisma extensions (not required for v1 editor UX):
+- **SourceClip** — `reelId`, `storageKey`, `kind` (`talking_head` | `broll`), `transcript`, `duration`, `sort`, `inCut`, `rejectReason?`
+- **Run.kind** — `judge` | `execute` (map from today’s `initial_generate` / `revision` + a flag, or replace)
+- **LayerOverride** — reel-level transform/style keyed by layer role / caption id
+- Drop treating `rawFootageKey` as the only input (keep nullable for back-compat or migrate to sources)
 
-- **SignatureBook** — `ownerType` (`user` | `project` | `reel`), `ownerId`, `mode`, `blocks` (json)
-- **Project** — `userId`, `name`
-- **AskThread** — `reelId`, `messages` (json or normalized)
-- **Run** — `reelId`, `versionBefore`, `versionAfter`, `resolvedSignatureRef`, `status`, timestamps
+Compose: **Creatomate or CE.SDK** JSON, not VidIQ as the editor. Existing `mapPinToTool` may remain for a later optional path.
 
-Keep existing **Reel**, **Version**, **Pin**, **Asset**, **TasteLogEntry**; add `projectId` on Reel when projects land.
+---
 
 ## User flows
 
-### Flow A — Write once, run every reel
+### A — Session in
 
-1. User opens **SignatureBook** (header book icon) → edits house taste. Primary CTA: **Run signature**.
-2. Optional: **Plus** → **New** → **New project** (later) → optional project SignatureBook.
-3. **Plus** → **Upload footage** → first **Run signature** → v1 appears in Queue / Recent.
-4. Opening a reel card is **watch**, not create.
+1. Plus → Upload footage → multi-select → one reel.
+2. Run signature → theater + reasons on unused.
+3. v1 in Reels / Recent.
 
-### Flow B — Watch and direct (reel editor)
+### B — Architecture
 
-1. Click Recent reel card → `/reels/{id}` editor.
-2. Left: **Ask** rail (empty → composer + queued pin chips).
-3. Right: portrait player + scrubber (Clippo shape).
-4. Scrub → drop pin → **StageMenu** popover → structured prompt lands in Ask (status `open`, not executed).
-5. **Run** → overlay **Running signature** on player.
-6. New version → **Last run · vN** in header. Pin again or **Publish**.
+1. Open reel. Bin: In the cut / Not used.
+2. Take out / bring in / reorder. **Apply cut list.**
+3. Diff. Placement carried over.
 
-### Flow C — This reel override
+### C — Direct
 
-Optional SignatureBook scoped to the reel. Empty = inherit. CTA: **Run with this reel's signature**.
+1. Scrub, pin, Ask. **Run** if notes/judgment.
+2. Tap caption/clip. Free save.
+3. Publish.
+
+### D — Reel SignatureBook (later)
+
+Empty = inherit. CTA: **Run with this reel’s signature**.
+
+---
 
 ## UX surfaces
 
-| Surface | Feel | Implementation |
-| --- | --- | --- |
-| App chrome | Dark dock, thin header | `app/layouts/app.vue` |
-| Create (plus) | Full overlay / sheet, action rows | AdaptiveOverlay + CreateActionMenu |
-| SignatureBook | White floating document | SignatureBookDialog |
-| Reel editor | Light canvas, Ask left, portrait player right | `reels/[reelId].vue` |
-| Pin popover | Always-dark Cloud menu | StageMenu / PinActionMenu |
-| Job status | Quiet overlay, not chatty | Header + player overlay |
+| Surface | Feel | Where |
+|---|---|---|
+| Chrome | Light raised header, quiet | `app/layouts/app.vue` |
+| Create | Overlay, multi-file | `UploadFootageDialog` |
+| Bin | Caption cards + reasons | Reel page — one home |
+| Theater | 9:16 + beats | `reels/[reelId].vue` |
+| Object toolbar | Always-dark Cloud | Stage / pin language |
+| Ask | After run, same rail | Not AI Chat drawer |
+| SignatureBook | White paper | `SignatureBookDialog` |
 
-## Success Metrics
+---
 
-**Leading indicators:**
-- Time from upload to first AI draft (baseline unknown — measure on first reel, then track).
-- Time from first draft to approved version, across the first 12 internally-tested reels — target: a clear downward trend.
-- % of submitted pins that map successfully to a working tool call without manual fallback — target 90%+ for the six-action vocabulary.
+## Success metrics
 
-**Lagging indicators:**
-- Whether real per-reel editing time drops from "hours" to under 20 minutes by the end of the 12-reel test.
-- Whether the founders keep using the tool voluntarily after the formal test period ends.
+**Leading:** upload-session → v1 time; v1 → publish time (12 sessions); % Execute applies that match the requested list (target ~100%); % Judge pins that map to an engine op.
 
-## Open Questions
+**Lagging:** per-reel time under 20 minutes; founders still using it.
 
-- Where does composition/rendering actually execute — entirely inside VidIQ's hosted pipeline, or does anything need local/server-side processing?
-- Exact parameter schemas for the six VidIQ tools — blocking for building the mapping layer precisely.
-- Auth/scoping — even for two internal users, do we need basic account separation, or is single-tenant fine for this phase?
-- Is the six-item action vocabulary sufficient for the first dozen test reels?
-- Asset bank sensitive-content handling — auto-exclude anything with detected text/faces by default, or manual-exclude only?
+---
 
-## Timeline Considerations
+## Open questions
 
-1. Spike: pull and confirm real VidIQ tool param schemas.
-2. Build P0 flow end to end on a single test reel.
-3. Dogfood across the first dozen internal reels; track metrics.
-4. Evaluate before scoping P2 or public-beta work.
+- Creatomate vs CE.SDK headless — pick by Day 1 trial, hide timeline either way.
+- STT provider (Whisper vs Deepgram) once stubs lie.
+- Whether `RunKind` stays `initial_generate`/`revision` plus `judge`/`execute`, or one enum.
+- B-roll duration UX (P1).
+
+VidIQ tool schemas are **not** blocking first pass.
+
+---
+
+## Build order
+
+See [locked-product.md](./locked-product.md) five-day table. Spike the compose engine, not VidIQ.

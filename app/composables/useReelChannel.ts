@@ -1,5 +1,6 @@
 import type { Channel } from 'pusher-js'
-import type { ReelRealtimeEvent } from '~/types/realtime'
+
+import type { ReelRunBroadcastPayload, ReelRealtimeEvent } from '~/types/realtime'
 
 export function useReelChannel(
   reelId: MaybeRefOrGetter<string | null | undefined>,
@@ -11,8 +12,7 @@ export function useReelChannel(
 
   function unsubscribe(): void {
     if (channel && subscribedReelId) {
-      channel.unbind('ReelStatusUpdated')
-      channel.unbind('VersionReady')
+      channel.unbind('ReelRunUpdated')
       $pusher?.unsubscribe(`private-reels.${subscribedReelId}`)
     }
 
@@ -30,25 +30,12 @@ export function useReelChannel(
     subscribedReelId = nextReelId
     channel = $pusher.subscribe(`private-reels.${nextReelId}`)
 
-    channel.bind('ReelStatusUpdated', (payload: { reelId: string; status: string }) => {
+    channel.bind('ReelRunUpdated', (payload: ReelRunBroadcastPayload) => {
       onEvent({
-        type: 'ReelStatusUpdated',
-        reelId: payload.reelId,
-        status: payload.status,
+        type: 'ReelRunUpdated',
+        payload,
       })
     })
-
-    channel.bind(
-      'VersionReady',
-      (payload: { reelId: string; versionId: string; versionNumber: number }) => {
-        onEvent({
-          type: 'VersionReady',
-          reelId: payload.reelId,
-          versionId: payload.versionId,
-          versionNumber: payload.versionNumber,
-        })
-      },
-    )
   }
 
   watch(

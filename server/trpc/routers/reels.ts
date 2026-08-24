@@ -6,6 +6,7 @@ import {
   listReelsForUser,
   serializeReelDetail,
   serializeReelSummary,
+  startFirstPass,
   submitRevisionBatch,
 } from '../../services/reels/reelService'
 import {
@@ -42,10 +43,19 @@ export const reelsRouter = router({
           ctx.userId,
           input.storageKey,
           input.projectId,
+          {
+            name: input.name,
+            prompt: input.prompt,
+            autoRun: input.autoRun,
+          },
         )
         return { id: reel.id, status: reel.status }
       }),
     ),
+
+  startFirstPass: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => startFirstPass(ctx.userId, input.reelId)),
+  ),
 
   submitRevisionBatch: protectedProcedure
     .input(reelIdInputSchema)

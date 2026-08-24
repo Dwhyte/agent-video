@@ -1,18 +1,101 @@
 import { logger, task } from '@trigger.dev/sdk'
+import type { ReelStatus, Run, RunPhase, RunStatus } from '@prisma/client'
 import {
-  broadcastReelStatusUpdated,
-  broadcastVersionReady,
+  broadcastReelRunUpdated,
+  buildReelRunUpdatedPayload,
 } from '../lib/broadcast'
 import { prisma } from '../lib/prisma'
+import { runFirstPassAgentHeadline } from '../services/ai/firstPassAgent'
+import { resolveSignatureBook } from '../services/signature/resolveSignatureBook'
 import {
   callVidIqTool,
   isVidIqConfigured,
   mapPinToTool,
 } from '../services/vidiq/mapPinToTool'
+import { resolveMediaReadUrl } from '../services/uploads/mediaUploadService'
+
+const STUB_MEDIA_URL =
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+
+function pause(): Promise<void> {
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST) {
+    return Promise.resolve()
+  }
+
+  return new Promise((resolve) => {
+    setTimeout(resolve, 400)
+  })
+}
+
+async function advanceRun(input: {
+  run: Run
+  userId: string
+  status: RunStatus
+  phase: RunPhase
+  headline: string
+  signatureLabel: string | null
+  reelStatus?: ReelStatus
+}): Promise<Run> {
+  const reelStatus = input.reelStatus ?? 'processing'
+
+  const updatedRun = await prisma.run.update({
+    where: { id: input.run.id },
+    data: {
+      status: input.status,
+      phase: input.phase,
+      headline: input.headline,
+      startedAt: input.run.startedAt ?? new Date(),
+    },
+  })
+
+  await prisma.reel.update({
+    where: { id: input.run.reelId },
+    data: { status: reelStatus },
+  })
+
+  await broadcastReelRunUpdated(
+    input.userId,
+    input.run.reelId,
+    buildReelRunUpdatedPayload({
+      run: updatedRun,
+      userId: input.userId,
+      reelStatus,
+      signatureLabel: input.signatureLabel,
+    }),
+  )
+
+  return updatedRun
+}
+
+async function failRun(run: Run, userId: string): Promise<void> {
+  const updatedRun = await prisma.run.update({
+    where: { id: run.id },
+    data: {
+      status: 'failed',
+      headline: 'Run failed.',
+      finishedAt: new Date(),
+    },
+  })
+
+  await prisma.reel.update({
+    where: { id: run.reelId },
+    data: { status: 'failed' },
+  })
+
+  await broadcastReelRunUpdated(
+    userId,
+    run.reelId,
+    buildReelRunUpdatedPayload({
+      run: updatedRun,
+      userId,
+      reelStatus: 'failed',
+    }),
+  )
+}
 
 export const generateFirstPassTask = task({
   id: 'generate-first-pass',
-  run: async (payload: { reelId: string }) => {
+  run: async (payload: { reelId: string; runId: string }) => {
     const reel = await prisma.reel.findUnique({
       where: { id: payload.reelId },
     })
@@ -22,56 +105,155 @@ export const generateFirstPassTask = task({
       return { ok: false as const }
     }
 
-    const stubMode = !isVidIqConfigured()
-    let vidiqRefs: Record<string, unknown> = { stub: true }
+    let run = await prisma.run.findUnique({
+      where: { id: payload.runId },
+    })
 
-    if (!stubMode) {
-      const clips = await callVidIqTool('vidiq_generate_clips', {
-        sourceKey: reel.rawFootageKey,
-      })
-      const compose = await callVidIqTool('vidiq_compose', {
-        sourceKey: reel.rawFootageKey,
-        clips: clips.result,
-      })
-
-      vidiqRefs = {
-        generate_clips: clips.result,
-        compose: compose.result,
-      }
+    if (!run) {
+      logger.warn('Run not found for first pass', payload)
+      return { ok: false as const }
     }
 
-    const mediaKey = reel.rawFootageKey
+    let signatureLabel: string | null = null
 
-    const createdVersion = await prisma.$transaction(async (tx) => {
-      const version = await tx.version.create({
+    try {
+      run = await advanceRun({
+        run,
+        userId: reel.userId,
+        status: 'running',
+        phase: 'ingest',
+        headline: 'Ingesting footage…',
+        signatureLabel,
+      })
+      await pause()
+
+      const resolved = await resolveSignatureBook(reel)
+      signatureLabel = resolved.label
+
+      run = await prisma.run.update({
+        where: { id: run.id },
+        data: { resolvedSignatureId: resolved.book?.id ?? null },
+      })
+
+      run = await advanceRun({
+        run,
+        userId: reel.userId,
+        status: 'running',
+        phase: 'resolve_signature',
+        headline: `Reading ${resolved.label} signature…`,
+        signatureLabel,
+      })
+      await pause()
+
+      const agentHeadline = await runFirstPassAgentHeadline(reel, resolved.instructions)
+
+      if (agentHeadline) {
+        run = await advanceRun({
+          run,
+          userId: reel.userId,
+          status: 'running',
+          phase: 'resolve_signature',
+          headline: agentHeadline,
+          signatureLabel,
+        })
+        await pause()
+      }
+
+      run = await advanceRun({
+        run,
+        userId: reel.userId,
+        status: 'running',
+        phase: 'generate_clips',
+        headline: 'Generating clips…',
+        signatureLabel,
+      })
+      await pause()
+
+      run = await advanceRun({
+        run,
+        userId: reel.userId,
+        status: 'running',
+        phase: 'compose',
+        headline: 'Composing first pass…',
+        signatureLabel,
+      })
+      await pause()
+
+      const stubMode = !isVidIqConfigured()
+      let vidiqRefs: Record<string, unknown> = { stub: true }
+      let mediaKey = reel.rawFootageKey
+
+      if (!stubMode) {
+        const clips = await callVidIqTool('vidiq_generate_clips', {
+          sourceKey: reel.rawFootageKey,
+        })
+        const compose = await callVidIqTool('vidiq_compose', {
+          sourceKey: reel.rawFootageKey,
+          clips: clips.result,
+        })
+
+        vidiqRefs = {
+          generate_clips: clips.result,
+          compose: compose.result,
+        }
+      } else {
+        void STUB_MEDIA_URL
+      }
+
+      const createdVersion = await prisma.$transaction(async (tx) => {
+        const version = await tx.version.create({
+          data: {
+            reelId: reel.id,
+            versionNumber: 1,
+            source: 'initial_generate',
+            mediaKey,
+            vidiqRefs,
+            createdFromPinIds: [],
+          },
+        })
+
+        await tx.reel.update({
+          where: { id: reel.id },
+          data: { status: 'ready' },
+        })
+
+        return version
+      })
+
+      const mediaUrl = await resolveMediaReadUrl(createdVersion.mediaKey)
+
+      const finishedRun = await prisma.run.update({
+        where: { id: run.id },
         data: {
-          reelId: reel.id,
-          versionNumber: 1,
-          source: 'initial_generate',
-          mediaKey,
-          vidiqRefs,
-          createdFromPinIds: [],
+          status: 'succeeded',
+          phase: 'attach_version',
+          headline: 'First pass ready.',
+          versionAfterId: createdVersion.id,
+          finishedAt: new Date(),
         },
       })
 
-      await tx.reel.update({
-        where: { id: reel.id },
-        data: { status: stubMode ? 'ready' : 'ready' },
-      })
+      await broadcastReelRunUpdated(
+        reel.userId,
+        reel.id,
+        buildReelRunUpdatedPayload({
+          run: finishedRun,
+          userId: reel.userId,
+          reelStatus: 'ready',
+          signatureLabel,
+          versionNumber: createdVersion.versionNumber,
+          mediaUrl,
+        }),
+      )
 
-      return version
-    })
+      logger.info('First pass complete', { reelId: reel.id, stubMode })
 
-    await broadcastReelStatusUpdated(reel.id, 'ready')
-    await broadcastVersionReady(
-      reel.id,
-      createdVersion.id,
-      createdVersion.versionNumber,
-    )
-
-    logger.info('First pass complete', { reelId: reel.id, stubMode })
-
-    return { ok: true as const, reelId: reel.id, stubMode }
+      return { ok: true as const, reelId: reel.id, stubMode }
+    } catch (error) {
+      logger.error('First pass failed', { reelId: reel.id, error })
+      await failRun(run, reel.userId)
+      throw error
+    }
   },
 })
 
@@ -96,6 +278,29 @@ export const reviseFromPinsTask = task({
       logger.warn('Version not found for revision', payload)
       return { ok: false as const }
     }
+
+    const run = await prisma.run.create({
+      data: {
+        reelId: version.reelId,
+        kind: 'revision',
+        status: 'running',
+        phase: 'compose',
+        headline: 'Applying pin revisions…',
+        versionBeforeId: version.id,
+        startedAt: new Date(),
+      },
+    })
+
+    await broadcastReelRunUpdated(
+      version.reel.userId,
+      version.reelId,
+      buildReelRunUpdatedPayload({
+        run,
+        userId: version.reel.userId,
+        reelStatus: 'processing',
+        signatureLabel: null,
+      }),
+    )
 
     const stubMode = !isVidIqConfigured()
     const mappedCalls: Record<string, unknown>[] = []
@@ -204,11 +409,29 @@ export const reviseFromPinsTask = task({
       return created
     })
 
-    await broadcastReelStatusUpdated(version.reelId, 'ready')
-    await broadcastVersionReady(
+    const mediaUrl = await resolveMediaReadUrl(nextVersion.mediaKey)
+
+    const finishedRun = await prisma.run.update({
+      where: { id: run.id },
+      data: {
+        status: 'succeeded',
+        phase: 'attach_version',
+        headline: 'First pass ready.',
+        versionAfterId: nextVersion.id,
+        finishedAt: new Date(),
+      },
+    })
+
+    await broadcastReelRunUpdated(
+      version.reel.userId,
       version.reelId,
-      nextVersion.id,
-      nextVersion.versionNumber,
+      buildReelRunUpdatedPayload({
+        run: finishedRun,
+        userId: version.reel.userId,
+        reelStatus: 'ready',
+        versionNumber: nextVersion.versionNumber,
+        mediaUrl,
+      }),
     )
 
     logger.info('Revision complete', {

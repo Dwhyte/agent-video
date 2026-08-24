@@ -71,10 +71,16 @@ const viewportMargin = computed(() => (display.mdAndUp.value ? 20 : 12));
       </div>
 
       <footer
-        v-if="$slots.footer"
-        class="flex shrink-0 items-center justify-end gap-2 border-t border-[#ececec] px-5 py-4"
+        v-if="$slots.footer || $slots.footerStart"
+        class="flex shrink-0 items-center gap-2 border-t border-[#ececec] px-5 py-4"
+        :class="$slots.footerStart ? 'justify-between' : 'justify-end'"
       >
-        <slot name="footer" />
+        <div v-if="$slots.footerStart" class="flex min-w-0 items-center">
+          <slot name="footerStart" />
+        </div>
+        <div class="flex shrink-0 items-center justify-end gap-2">
+          <slot name="footer" />
+        </div>
       </footer>
     </div>
   </v-dialog>

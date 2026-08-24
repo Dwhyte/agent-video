@@ -5,6 +5,11 @@ import { uploadFile } from '~/lib/mediaUpload'
 definePageMeta({
   layout: 'app',
   middleware: ['auth'],
+  appHeaderMode: 'stack',
+  appHeaderBackTo: '/',
+  appHeaderLayout: 'breadcrumbs',
+  appHeaderHideDefaults: true,
+  appHeaderBottomBorder: true,
 })
 
 const { $trpc } = useNuxtApp()

@@ -56,6 +56,8 @@ export function useCreateSheet() {
     closeCreateSheet,
     openUploadDialog,
     closeUploadDialog,
+    openCreateUpload: openUploadDialog,
+    closeCreateUpload: closeUploadDialog,
     openProjectDialog,
     closeProjectDialog,
     setDestinationProjectId,

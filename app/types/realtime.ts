@@ -1,12 +1,8 @@
-export type ReelRealtimeEvent =
-  | {
-      type: 'ReelStatusUpdated'
-      reelId: string
-      status: string
-    }
-  | {
-      type: 'VersionReady'
-      reelId: string
-      versionId: string
-      versionNumber: number
-    }
+import type { ReelRunBroadcastPayload } from '~/types/reel'
+
+export type { ReelRunBroadcastPayload }
+
+export type ReelRealtimeEvent = {
+  type: 'ReelRunUpdated'
+  payload: ReelRunBroadcastPayload
+}

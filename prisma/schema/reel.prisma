@@ -1,9 +1,31 @@
 enum ReelStatus {
   uploading
+  uploaded
   processing
   ready
   approved
   failed
+}
+
+enum RunKind {
+  initial_generate
+  revision
+}
+
+enum RunStatus {
+  pending
+  queued
+  running
+  succeeded
+  failed
+}
+
+enum RunPhase {
+  ingest
+  resolve_signature
+  generate_clips
+  compose
+  attach_version
 }
 
 enum VersionSource {
@@ -32,6 +54,8 @@ model Reel {
   userId        String     @map("user_id")
   projectId     String     @map("project_id")
   rawFootageKey String     @map("raw_footage_key")
+  name          String?
+  prompt        String?
   status        ReelStatus @default(uploading)
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
@@ -40,10 +64,35 @@ model Reel {
   project  Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
   versions Version[]
   assets   Asset[]
+  runs     Run[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([projectId, createdAt(sort: Desc)])
   @@map("reels")
+}
+
+model Run {
+  id                  String    @id @default(cuid())
+  reelId              String    @map("reel_id")
+  kind                RunKind
+  status              RunStatus
+  phase               RunPhase?
+  headline            String?
+  resolvedSignatureId String?   @map("resolved_signature_id")
+  versionBeforeId     String?   @map("version_before_id")
+  versionAfterId      String?   @map("version_after_id")
+  startedAt           DateTime? @map("started_at")
+  finishedAt          DateTime? @map("finished_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  reel              Reel           @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  resolvedSignature SignatureBook? @relation(fields: [resolvedSignatureId], references: [id], onDelete: SetNull)
+  versionBefore     Version?       @relation("RunVersionBefore", fields: [versionBeforeId], references: [id], onDelete: SetNull)
+  versionAfter      Version?       @relation("RunVersionAfter", fields: [versionAfterId], references: [id], onDelete: SetNull)
+
+  @@index([reelId, createdAt(sort: Desc)])
+  @@map("runs")
 }
 
 model Version {
@@ -56,10 +105,12 @@ model Version {
   createdFromPinIds String[]      @default([]) @map("created_from_pin_ids")
   createdAt         DateTime      @default(now()) @map("created_at")
 
-  reel           Reel            @relation(fields: [reelId], references: [id], onDelete: Cascade)
-  pins           Pin[]
-  tasteLogsAfter TasteLogEntry[] @relation("VersionAfter")
+  reel            Reel            @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  pins            Pin[]
+  tasteLogsAfter  TasteLogEntry[] @relation("VersionAfter")
   tasteLogsBefore TasteLogEntry[] @relation("VersionBefore")
+  runsBefore      Run[]           @relation("RunVersionBefore")
+  runsAfter       Run[]           @relation("RunVersionAfter")
 
   @@unique([reelId, versionNumber])
   @@index([reelId])

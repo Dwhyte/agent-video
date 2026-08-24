@@ -2,17 +2,19 @@ import { existsSync, readFileSync } from 'node:fs'
 import https from 'node:https'
 import { join } from 'node:path'
 import Pusher from 'pusher'
-import type { ReelStatus } from '@prisma/client'
+import type { ReelStatus, Run } from '@prisma/client'
 
-export type ReelStatusUpdatedPayload = {
+export type ReelRunUpdatedPayload = {
   reelId: string
-  status: ReelStatus
-}
-
-export type VersionReadyPayload = {
-  reelId: string
-  versionId: string
-  versionNumber: number
+  runId: string
+  status: string
+  phase: string | null
+  headline: string | null
+  signatureLabel: string | null
+  versionNumber: number | null
+  reelStatus: string
+  mediaUrl: string | null
+  updatedAt: string
 }
 
 function readEnv(name: string): string {
@@ -45,11 +47,6 @@ function readLocalTlsCa(): Buffer | undefined {
   return undefined
 }
 
-/**
- * Node does not use the macOS/Windows trust store, so mkcert-issued Soketi
- * certs fail with UNABLE_TO_VERIFY_LEAF_SIGNATURE. Trust the local CA when
- * present; otherwise skip verification only for loopback HTTPS.
- */
 function pusherTlsAgent(scheme: string, host: string): https.Agent | undefined {
   if (scheme !== 'https' || !isLoopbackHost(host)) {
     return undefined
@@ -118,23 +115,46 @@ export async function broadcast(
   }
 }
 
-export async function broadcastReelStatusUpdated(
-  reelId: string,
-  status: ReelStatus,
+export async function broadcastToChannels(
+  channels: string[],
+  event: string,
+  payload: Record<string, unknown>,
 ): Promise<void> {
-  await broadcast(reelChannel(reelId), 'ReelStatusUpdated', { reelId, status })
+  await Promise.all(channels.map((channel) => broadcast(channel, event, payload)))
 }
 
-export async function broadcastVersionReady(
+export function buildReelRunUpdatedPayload(input: {
+  run: Run
+  userId: string
+  reelStatus: ReelStatus
+  signatureLabel?: string | null
+  versionNumber?: number | null
+  mediaUrl?: string | null
+}): ReelRunUpdatedPayload {
+  return {
+    reelId: input.run.reelId,
+    runId: input.run.id,
+    status: input.run.status,
+    phase: input.run.phase,
+    headline: input.run.headline,
+    signatureLabel: input.signatureLabel ?? null,
+    versionNumber: input.versionNumber ?? null,
+    reelStatus: input.reelStatus,
+    mediaUrl: input.mediaUrl ?? null,
+    updatedAt: input.run.updatedAt.toISOString(),
+  }
+}
+
+export async function broadcastReelRunUpdated(
+  userId: string,
   reelId: string,
-  versionId: string,
-  versionNumber: number,
+  payload: ReelRunUpdatedPayload,
 ): Promise<void> {
-  await broadcast(reelChannel(reelId), 'VersionReady', {
-    reelId,
-    versionId,
-    versionNumber,
-  })
+  await broadcastToChannels(
+    [userChannel(userId), reelChannel(reelId)],
+    'ReelRunUpdated',
+    payload as unknown as Record<string, unknown>,
+  )
 }
 
 export function authorizePrivateChannel(

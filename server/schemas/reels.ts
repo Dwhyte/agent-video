@@ -14,6 +14,9 @@ export const createReelInputSchema = z.object({
   storageKey: z.string().min(1),
   originalFilename: z.string().min(1).max(255),
   projectId: z.string().min(1),
+  name: z.string().max(255).nullable().optional(),
+  prompt: z.string().max(5000).nullable().optional(),
+  autoRun: z.boolean().optional(),
 })
 
 export const reelIdInputSchema = z.object({

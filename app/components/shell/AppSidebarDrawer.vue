@@ -211,28 +211,6 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     <template #append>
       <v-divider />
       <div class="flex flex-col gap-1 pb-2">
-        <v-tooltip location="end" content-class="app-ui-tooltip" :open-delay="350">
-          <template #activator="{ props: tooltipProps }">
-            <v-btn
-              v-bind="tooltipProps"
-              icon
-              :variant="activityPanelOpen ? 'tonal' : 'text'"
-              :color="activityPanelOpen ? 'primary' : undefined"
-              density="comfortable"
-              rounded="lg"
-              :class="activityPanelOpen ? '' : 'text-on-surface/55'"
-              aria-label="AI Chat"
-              @click="activityPanel.toggle()"
-            >
-              <v-icon
-                icon="lucide:message-circle"
-                size="16"
-                :color="activityPanelOpen ? 'primary' : undefined"
-              />
-            </v-btn>
-          </template>
-          AI Chat
-        </v-tooltip>
         <AppUserMenu />
       </div>
     </template>

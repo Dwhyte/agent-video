@@ -1,0 +1,52 @@
+import { defineStore } from 'pinia'
+
+import type { ReelRunBroadcastPayload, ReelRunOverlay, ReelSummary } from '~/types/reel'
+
+export const useWorkspaceRunsStore = defineStore('workspaceRuns', () => {
+  const overlays = ref<Record<string, ReelRunOverlay>>({})
+
+  function applyBroadcast(payload: ReelRunBroadcastPayload): void {
+    overlays.value[payload.reelId] = {
+      status: payload.reelStatus,
+      agentHeadline: payload.headline,
+      signatureLabel: payload.signatureLabel,
+      latestVersionNumber: payload.versionNumber,
+      mediaUrl: payload.mediaUrl,
+      updatedAt: payload.updatedAt,
+    }
+  }
+
+  function mergeReel(reel: ReelSummary): ReelSummary {
+    const overlay = overlays.value[reel.id]
+
+    if (!overlay) {
+      return reel
+    }
+
+    return {
+      ...reel,
+      status: overlay.status ?? reel.status,
+      agentHeadline: overlay.agentHeadline ?? reel.agentHeadline,
+      signatureLabel: overlay.signatureLabel ?? reel.signatureLabel,
+      latestVersionNumber: overlay.latestVersionNumber ?? reel.latestVersionNumber,
+      mediaUrl: overlay.mediaUrl ?? reel.mediaUrl,
+      updatedAt: overlay.updatedAt ?? reel.updatedAt,
+    }
+  }
+
+  function mergeReels(reels: ReelSummary[]): ReelSummary[] {
+    return reels.map((reel) => mergeReel(reel))
+  }
+
+  function reset(): void {
+    overlays.value = {}
+  }
+
+  return {
+    overlays,
+    applyBroadcast,
+    mergeReel,
+    mergeReels,
+    reset,
+  }
+})

@@ -177,12 +177,12 @@ onBeforeRouteLeave(() => {
 });
 
 useReelChannel(reelId, (event) => {
-  if (event.reelId !== reelId.value) {
-    return;
+  if (event.payload.reelId !== reelId.value) {
+    return
   }
 
-  void loadReel();
-});
+  void loadReel()
+})
 
 onBeforeUnmount(() => {
   resetAppHeader();

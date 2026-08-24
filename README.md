@@ -71,4 +71,11 @@ Agent guidance: [`.cursor/skills/soketi-realtime/SKILL.md`](.cursor/skills/soket
 
 ## Docs
 
-Product requirements: [`Documentation/prd.md`](Documentation/prd.md)
+Start at [`Documentation/README.md`](Documentation/README.md).
+
+| Doc | Use |
+| --- | --- |
+| [`Documentation/locked-product.md`](Documentation/locked-product.md) | Locked spec (2026-08-23) — read first |
+| [`Documentation/claude-design-brief.md`](Documentation/claude-design-brief.md) | Claude Design paste |
+| [`Documentation/prd.md`](Documentation/prd.md) | Engineering PRD |
+| [`Documentation/stack.md`](Documentation/stack.md) | Why this repo, not Laravel |

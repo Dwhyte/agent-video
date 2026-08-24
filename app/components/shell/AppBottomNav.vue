@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { useDisplay } from 'vuetify'
 
-import { appNavItems } from '~/constants/appNav'
+import { appNavItems, isAppNavPathActive } from '~/constants/appNav'
+import { useActivityPanelStore } from '~/stores/activityPanel'
 
 const emit = defineEmits<{
   openNav: []
@@ -10,21 +12,23 @@ const emit = defineEmits<{
 
 const display = useDisplay()
 const route = useRoute()
+const activityPanel = useActivityPanelStore()
+const { isOpen: activityPanelOpen } = storeToRefs(activityPanel)
 
 const isDesktop = computed(() => display.mdAndUp.value)
 
 type BottomNavAction =
-  | { id: string; label: string; icon: string; kind: 'menu' | 'create' }
+  | { id: string; label: string; icon: string; kind: 'menu' | 'create' | 'chat' }
   | { id: string; label: string; icon: string; kind: 'link' | 'home'; to: string }
 
 const actions = computed<BottomNavAction[]>(() => {
   const firstAction: BottomNavAction = isDesktop.value
     ? {
         id: 'home',
-        label: 'Reels',
-        icon: 'lucide:clapperboard',
+        label: 'Home',
+        icon: 'streamline-plump:home-1-remix',
         kind: 'home',
-        to: '/queue',
+        to: '/',
       }
     : { id: 'menu', label: 'Menu', icon: 'lucide:menu', kind: 'menu' }
 
@@ -40,6 +44,7 @@ const actions = computed<BottomNavAction[]>(() => {
         to: item.to!,
       })),
     { id: 'new', label: 'Upload', icon: 'lucide:plus', kind: 'create' },
+    { id: 'chat', label: 'AI Chat', icon: 'lucide:message-circle', kind: 'chat' },
   ]
 })
 
@@ -61,6 +66,11 @@ function onAction(action: BottomNavAction): void {
 
   if (action.kind === 'create') {
     emit('openCreate')
+    return
+  }
+
+  if (action.kind === 'chat') {
+    activityPanel.toggle()
   }
 }
 </script>
@@ -94,7 +104,7 @@ function onAction(action: BottomNavAction): void {
                 density="comfortable"
                 :class="actionClasses()"
                 :aria-label="action.label"
-                :active="route.path === action.to || route.path.startsWith(`${action.to}/`)"
+                :active="isAppNavPathActive(route.path, action.to)"
               />
 
               <v-btn
@@ -106,6 +116,7 @@ function onAction(action: BottomNavAction): void {
                 density="comfortable"
                 :class="actionClasses()"
                 :aria-label="action.label"
+                :aria-pressed="action.kind === 'chat' ? activityPanelOpen : undefined"
                 @click="onAction(action)"
               />
             </template>

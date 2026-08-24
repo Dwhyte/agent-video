@@ -796,4 +796,34 @@
   .app-desktop-header--bordered {
     box-shadow: none !important;
   }
+
+  .app-header-filter-field {
+    flex: 0 0 auto;
+  }
+
+  .app-header-filter-field .v-field {
+    min-height: 36px !important;
+    background-color: var(--muted) !important;
+    box-shadow: none !important;
+  }
+
+  .app-header-filter-field .v-field__input {
+    min-height: 36px;
+    padding-block: 0;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .app-header-filter-field .v-field__prepend-inner {
+    padding-inline-start: 4px;
+  }
+
+  .queue-reel-table.v-table thead th {
+    height: 36px !important;
+    padding-block: 0 !important;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--muted-foreground);
+  }
 }

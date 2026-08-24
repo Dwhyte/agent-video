@@ -1,6 +1,5 @@
 import { tasks } from '@trigger.dev/sdk'
 import type { PinActionTag, ReelStatus } from '@prisma/client'
-import { broadcastReelStatusUpdated } from '../../lib/broadcast'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import {
@@ -8,6 +7,7 @@ import {
   getProjectForUser,
 } from '../projects/projectService'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
+import { signatureLabelForReel } from '../signature/resolveSignatureBook'
 
 const reelInclude = {
   versions: {
@@ -17,6 +17,18 @@ const reelInclude = {
         orderBy: { createdAt: 'asc' as const },
       },
     },
+  },
+}
+
+const listReelInclude = {
+  project: true,
+  versions: {
+    orderBy: { versionNumber: 'desc' as const },
+    take: 1,
+  },
+  runs: {
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
   },
 }
 
@@ -34,13 +46,7 @@ export async function listReelsForUser(
       ...(projectId ? { projectId } : {}),
     },
     orderBy: { createdAt: 'desc' },
-    include: {
-      project: true,
-      versions: {
-        orderBy: { versionNumber: 'desc' },
-        take: 1,
-      },
-    },
+    include: listReelInclude,
   })
 }
 
@@ -61,22 +67,109 @@ export async function createReelFromUpload(
   userId: string,
   rawFootageKey: string,
   projectId: string,
+  options?: {
+    name?: string | null
+    prompt?: string | null
+    autoRun?: boolean
+  },
 ) {
   await ensureUserWorkspace(userId)
   await getProjectForUser(userId, projectId)
 
-  const reel = await prisma.reel.create({
-    data: {
-      userId,
-      projectId,
-      rawFootageKey,
-      status: 'processing',
+  const autoRun = options?.autoRun !== false
+  const normalizedName = options?.name?.trim() || null
+  const normalizedPrompt = options?.prompt?.trim() || null
+  const reelStatus = autoRun ? 'processing' : 'uploaded'
+  const runStatus = autoRun ? 'queued' : 'pending'
+  const runHeadline = autoRun ? 'Queued…' : 'Ready to run'
+
+  const reel = await prisma.$transaction(async (tx) => {
+    const created = await tx.reel.create({
+      data: {
+        userId,
+        projectId,
+        rawFootageKey,
+        name: normalizedName,
+        prompt: normalizedPrompt,
+        status: reelStatus,
+      },
+    })
+
+    await tx.run.create({
+      data: {
+        reelId: created.id,
+        kind: 'initial_generate',
+        status: runStatus,
+        phase: 'ingest',
+        headline: runHeadline,
+      },
+    })
+
+    return created
+  })
+
+  const run = await prisma.run.findFirst({
+    where: { reelId: reel.id },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  if (autoRun && run) {
+    await tasks.trigger(
+      'generate-first-pass',
+      { reelId: reel.id, runId: run.id },
+      { idempotencyKey: `first-pass:${reel.id}` },
+    )
+  }
+
+  return reel
+}
+
+export async function startFirstPass(userId: string, reelId: string) {
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, userId },
+    include: {
+      runs: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+      },
     },
   })
 
-  await tasks.trigger('generate-first-pass', { reelId: reel.id })
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+  }
 
-  return reel
+  if (reel.status !== 'uploaded') {
+    throw new ServiceError('FAILED_PRECONDITION', 'This reel is not ready to run.')
+  }
+
+  const run = reel.runs[0]
+
+  if (!run || run.status !== 'pending') {
+    throw new ServiceError('FAILED_PRECONDITION', 'No pending run found for this reel.')
+  }
+
+  await prisma.reel.update({
+    where: { id: reelId },
+    data: { status: 'processing' },
+  })
+
+  const updatedRun = await prisma.run.update({
+    where: { id: run.id },
+    data: {
+      status: 'queued',
+      phase: 'ingest',
+      headline: 'Queued…',
+    },
+  })
+
+  await tasks.trigger(
+    'generate-first-pass',
+    { reelId: reel.id, runId: updatedRun.id },
+    { idempotencyKey: `first-pass:${reel.id}` },
+  )
+
+  return { id: reel.id, status: 'processing' as const }
 }
 
 export async function approveReel(userId: string, reelId: string) {
@@ -123,8 +216,6 @@ export async function submitRevisionBatch(userId: string, reelId: string) {
     where: { id: reelId },
     data: { status: 'processing' },
   })
-
-  await broadcastReelStatusUpdated(reelId, 'processing')
 
   await tasks.trigger('revise-from-pins', {
     reelId,
@@ -173,11 +264,15 @@ export async function serializeReelSummary(
   reel: Awaited<ReturnType<typeof listReelsForUser>>[number],
 ) {
   const latestVersion = reel.versions[0]
+  const latestRun = reel.runs[0]
+  const signatureLabel = await signatureLabelForReel(reel, latestRun ?? null)
 
   return {
     id: reel.id,
+    name: reel.name,
     status: reel.status as ReelStatus,
-    createdAt: reel.createdAt,
+    createdAt: reel.createdAt.toISOString(),
+    updatedAt: (latestRun?.updatedAt ?? reel.updatedAt).toISOString(),
     projectId: reel.projectId,
     projectName: reel.project.name,
     projectIsSystem: reel.project.isSystem,
@@ -185,6 +280,8 @@ export async function serializeReelSummary(
     mediaUrl: latestVersion
       ? await resolveMediaReadUrl(latestVersion.mediaKey)
       : null,
+    agentHeadline: latestRun?.headline ?? null,
+    signatureLabel,
   }
 }
 
@@ -216,6 +313,7 @@ export async function serializeReelDetail(
     id: reel.id,
     status: reel.status,
     rawFootageKey: reel.rawFootageKey,
+    prompt: reel.prompt,
     createdAt: reel.createdAt,
     updatedAt: reel.updatedAt,
     versions,

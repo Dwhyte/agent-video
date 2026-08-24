@@ -12,11 +12,13 @@ import AppDesktopHeader from '~/components/shell/AppDesktopHeader.vue'
 import AppSidebarDrawer from '~/components/shell/AppSidebarDrawer.vue'
 import SignatureBookDialog from '~/components/shell/SignatureBookDialog.vue'
 import { useCreateSheet } from '~/composables/useCreateSheet'
+import { useAppRealtime } from '~/composables/useAppRealtime'
 import { useMe } from '~/features/auth/queries'
 import { canUseViewTransitions } from '~/lib/viewTransitions'
 import { useActivityPanelStore } from '~/stores/activityPanel'
 
 useMe()
+useAppRealtime()
 
 const PAGE_CHROME_MS = 180
 const ACTIVITY_PANEL_WIDTH = 320

@@ -1,22 +1,45 @@
-import { uploadFile } from '~/lib/mediaUpload'
+import { cancelActiveUpload, uploadFileWithProgress } from '~/lib/uploadWithProgress'
 
 export function useReelUpload() {
   const { $trpc } = useNuxtApp()
 
-  const isUploading = ref(false)
-  const uploadError = ref<string | null>(null)
+  const isUploadingAsset = ref(false)
+  const isFinalizing = ref(false)
+  const isSubmitting = ref(false)
+  const progress = ref(0)
+  const assetError = ref<string | null>(null)
+  const finalizeError = ref<string | null>(null)
   const fileInput = ref<HTMLInputElement | null>(null)
+
+  const isBusy = computed(() => isSubmitting.value)
+  const canCancelUpload = computed(() => isUploadingAsset.value && !isFinalizing.value)
+  const displayProgress = computed(() => (isFinalizing.value ? 100 : progress.value))
+  const uploadError = computed(() => finalizeError.value ?? assetError.value)
 
   function openUploadPicker(): void {
     fileInput.value?.click()
   }
 
+  function cancelUpload(): void {
+    if (!canCancelUpload.value) {
+      return
+    }
+
+    cancelActiveUpload()
+    isUploadingAsset.value = false
+    isSubmitting.value = false
+    progress.value = 0
+  }
+
   async function uploadSelectedFile(
     file: File,
     projectId: string,
-  ): Promise<string> {
-    uploadError.value = null
-    isUploading.value = true
+    options?: { name?: string; prompt?: string; autoRun?: boolean },
+  ): Promise<void> {
+    assetError.value = null
+    finalizeError.value = null
+    isSubmitting.value = true
+    progress.value = 0
 
     try {
       const slots = await $trpc.uploads.createPresignedUrls.mutate({
@@ -34,29 +57,48 @@ export function useReelUpload() {
         throw new Error('Upload slot was not returned.')
       }
 
-      await uploadFile(slot, file)
+      isUploadingAsset.value = true
 
-      const created = await $trpc.reels.createFromUpload.mutate({
+      await uploadFileWithProgress(slot, file, (value) => {
+        progress.value = value
+      })
+
+      isUploadingAsset.value = false
+      isFinalizing.value = true
+
+      const trimmedPrompt = options?.prompt?.trim()
+      const trimmedName = options?.name?.trim()
+
+      await $trpc.reels.createFromUpload.mutate({
         storageKey: slot.storageKey,
         originalFilename: file.name,
         projectId,
+        name: trimmedName || null,
+        prompt: trimmedPrompt || null,
+        autoRun: options?.autoRun === false ? false : true,
       })
-
-      return created.id
     } catch (error) {
-      uploadError.value =
-        error instanceof Error ? error.message : 'Upload failed.'
+      if (!finalizeError.value) {
+        assetError.value =
+          error instanceof Error ? error.message : 'Upload failed.'
+      }
       throw error
     } finally {
-      isUploading.value = false
+      isFinalizing.value = false
+      isSubmitting.value = false
+      isUploadingAsset.value = false
     }
   }
 
   return {
-    isUploading,
+    isBusy,
+    isFinalizing,
+    canCancelUpload,
+    displayProgress,
     uploadError,
     fileInput,
     openUploadPicker,
     uploadSelectedFile,
+    cancelUpload,
   }
 }

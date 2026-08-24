@@ -28,24 +28,11 @@ export type AppSideNavGroup = {
 
 export const appNavItems: AppNavItem[] = [
   {
-    key: "queue",
-    label: "Reels",
-    icon: "lucide:clapperboard",
-    to: "/queue",
-  },
-  {
     key: "assets",
     label: "Assets",
     icon: "lucide:images",
     to: "/assets",
   },
-  {
-    key: "settings",
-    label: "Settings",
-    icon: "lucide:settings",
-    to: "/settings",
-  },
-  { key: "menu", label: "Menu", icon: "codex:menu", action: "open-menu" },
 ];
 
 export const appSideNavGroups: readonly AppSideNavGroup[] = [
@@ -138,4 +125,15 @@ export function resolveAppSideNavKey(path: string): string | null {
   }
 
   return bestKey;
+}
+
+export function isAppNavPathActive(currentPath: string, to: string): boolean {
+  const current = currentPath.replace(/\/+$/, "") || "/";
+  const target = to.replace(/\/+$/, "") || "/";
+
+  if (target === "/") {
+    return current === "/";
+  }
+
+  return current === target || current.startsWith(`${target}/`);
 }
