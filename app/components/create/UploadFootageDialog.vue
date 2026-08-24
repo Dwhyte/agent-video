@@ -653,18 +653,19 @@ async function handleOpenReel(): Promise<void> {
             </div>
           </div>
 
-          <div
+          <v-alert
             v-if="phase === 'ready'"
-            class="bg-success/10 flex items-start gap-2 rounded-xl px-3 py-2.5"
+            type="success"
+            variant="tonal"
+            density="compact"
+            rounded="lg"
+            icon="lucide:check"
           >
-            <v-icon icon="lucide:check" size="16" class="text-success mt-0.5" />
-            <p class="text-success text-body-sm leading-snug">
-              {{ pendingFiles.length }}
-              {{ pendingFiles.length === 1 ? "source" : "sources" }} on one
-              reel, each captioned so you can find the take later. Unused ones
-              stay in the bin.
-            </p>
-          </div>
+            {{ pendingFiles.length }}
+            {{ pendingFiles.length === 1 ? "source" : "sources" }} on one reel,
+            each captioned so you can find the take later. Unused ones stay in
+            the bin.
+          </v-alert>
 
           <template v-if="phase === 'pick'">
             <div class="grid gap-3 sm:grid-cols-[1fr_180px]">

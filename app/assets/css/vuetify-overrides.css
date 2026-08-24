@@ -852,6 +852,11 @@
     font-size: var(--app-field-font-size);
   }
 
+  .v-application:not(.auth-layout):not(.onboarding-layout) .v-alert .v-alert__content,
+  .v-overlay__content .v-alert .v-alert__content {
+    font-size: var(--app-field-font-size);
+  }
+
   /* Special surfaces — restore after dense defaults */
   .reel-ask-composer .v-field {
     min-height: 44px !important;
