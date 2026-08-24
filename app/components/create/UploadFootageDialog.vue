@@ -366,9 +366,6 @@ function fileStatusLabel(file: PendingReelFile): string {
     title="Add Video"
     :subtitle="ADD_VIDEO_SUBTITLE"
     :max-width="650"
-    :min-height="
-      hasPendingFiles ? 'min(720px, calc(100dvh - 40px))' : undefined
-    "
   >
     <div class="flex flex-col gap-4">
       <Transition name="upload-phase" mode="out-in">
@@ -424,7 +421,7 @@ function fileStatusLabel(file: PendingReelFile): string {
 
           <div
             ref="sourceListEl"
-            class="upload-source-list max-h-[min(22rem,42vh)] overflow-y-auto pr-0.5"
+            class="upload-source-list max-h-[min(28rem,50vh)] overflow-y-auto pr-0.5"
           >
             <TransitionGroup
               name="upload-source"
@@ -515,7 +512,9 @@ function fileStatusLabel(file: PendingReelFile): string {
               <AppSelector
                 :model-value="selectedProjectId"
                 :items="projectItems"
-                placeholder="Select project"
+                :placeholder="
+                  pickerMode === 'new' ? 'New project...' : 'Select project'
+                "
                 :disabled="isBusy"
                 :loading="isLoadingProjects"
                 :searchable="showProjectSearch"
@@ -524,7 +523,19 @@ function fileStatusLabel(file: PendingReelFile): string {
               >
                 <template #footer>
                   <v-list-item rounded="lg" @click="handleNewProject">
-                    <v-list-item-title>New project…</v-list-item-title>
+                    <v-list-item-title class="flex min-w-0 items-center gap-2">
+                      <div class="rounded bg-success/10 p-1">
+                        <v-icon
+                          icon="lucide:plus"
+                          class="shrink-0"
+                          color="success"
+                        />
+                      </div>
+
+                      <span class="block truncate tracking-tight">
+                        New project
+                      </span>
+                    </v-list-item-title>
                   </v-list-item>
                 </template>
               </AppSelector>
