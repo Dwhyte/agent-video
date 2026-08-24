@@ -4,6 +4,7 @@ declare module 'vue-router' {
     appHeaderLayout?: import('~/types/app-shell').AppHeaderLayout
     appHeaderHideDefaults?: boolean
     appHeaderBottomBorder?: boolean
+    appHeaderBackButton?: boolean
     hideBottomNav?: boolean
     appHeaderBackTo?: string
     hideAppHeader?: boolean

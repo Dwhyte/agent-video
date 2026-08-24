@@ -1,48 +1,50 @@
 <script setup lang="ts">
-import ReelPosterGrid from '~/components/reels/ReelPosterGrid.vue'
-import { useCreateSheet } from '~/composables/useCreateSheet'
-import { useFirstName } from '~/composables/useFirstName'
-import { useGreeting } from '~/composables/useGreeting'
-import { useMe } from '~/features/auth/queries'
-import { useWorkspaceRunsStore } from '~/stores/workspaceRuns'
-import type { ReelSummary } from '~/types/reel'
+import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
+import { useCreateSheet } from "~/composables/useCreateSheet";
+import { useFirstName } from "~/composables/useFirstName";
+import { useGreeting } from "~/composables/useGreeting";
+import { useMe } from "~/features/auth/queries";
+import { useWorkspaceRunsStore } from "~/stores/workspaceRuns";
+import type { ReelSummary } from "~/types/reel";
 
 definePageMeta({
-  layout: 'app',
-  middleware: ['auth'],
-  appHeaderMode: 'hub',
-})
+  layout: "app",
+  middleware: ["auth"],
+  appHeaderMode: "stack",
+  appHeaderBottomBorder: true,
+  appHeaderBackButton: false,
+});
 
-const { $trpc } = useNuxtApp()
-const { data: user } = useMe()
-const firstName = useFirstName(user)
-const { greeting, greetingIcon, greetingColor } = useGreeting()
-const { projectOpen } = useCreateSheet()
-const workspaceRuns = useWorkspaceRunsStore()
+const { $trpc } = useNuxtApp();
+const { data: user } = useMe();
+const firstName = useFirstName(user);
+const { greeting, greetingIcon, greetingColor } = useGreeting();
+const { projectOpen } = useCreateSheet();
+const workspaceRuns = useWorkspaceRunsStore();
 
-const reels = ref<ReelSummary[]>([])
-const isLoadingReels = ref(true)
+const reels = ref<ReelSummary[]>([]);
+const isLoadingReels = ref(true);
 
-const mergedReels = computed(() => workspaceRuns.mergeReels(reels.value))
+const mergedReels = computed(() => workspaceRuns.mergeReels(reels.value));
 
 async function loadReels(): Promise<void> {
-  isLoadingReels.value = true
+  isLoadingReels.value = true;
   try {
-    reels.value = await $trpc.reels.list.query()
+    reels.value = await $trpc.reels.list.query();
   } finally {
-    isLoadingReels.value = false
+    isLoadingReels.value = false;
   }
 }
 
 onMounted(() => {
-  void loadReels()
-})
+  void loadReels();
+});
 
 watch(projectOpen, (open, wasOpen) => {
   if (wasOpen && !open) {
-    void loadReels()
+    void loadReels();
   }
-})
+});
 </script>
 
 <template>
@@ -55,7 +57,11 @@ watch(projectOpen, (open, wasOpen) => {
     <section v-if="isLoadingReels || mergedReels.length > 0" class="mt-8">
       <div class="mb-3 flex items-center gap-1.5">
         <h2 class="app-section-heading">Recent</h2>
-        <v-icon icon="lucide:chevron-right" size="16" class="text-muted-foreground" />
+        <v-icon
+          icon="lucide:chevron-right"
+          size="16"
+          class="text-muted-foreground"
+        />
       </div>
 
       <div v-if="isLoadingReels" class="flex justify-center py-10">

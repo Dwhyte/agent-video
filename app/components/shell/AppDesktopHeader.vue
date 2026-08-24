@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { showBarTitleFromRoute } from "~/composables/useAppHeader";
+import { showBackFromRoute, showBarTitleFromRoute } from "~/composables/useAppHeader";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useSignatureBook } from "~/composables/useSignatureBook";
@@ -35,6 +35,9 @@ const headerLayout = computed((): AppHeaderLayout => {
 });
 
 const showBarTitle = computed(() => showBarTitleFromRoute(route.meta));
+const showBackButton = computed(() =>
+  showBackFromRoute(route.path, route.meta),
+);
 const displayTitle = computed(() => title.value ?? navTitle.value);
 const displaySubtitle = computed(() => subtitle.value);
 const showDefaultActions = computed(
@@ -74,15 +77,15 @@ function openCreate(): void {
 <template>
   <v-app-bar
     flat
-    density="comfortable"
-    order="2"
+    density="compact"
+    order="1"
     color="white"
     class="surface-chrome-header app-desktop-header"
     :class="headerBarClass"
     elevation="0"
   >
     <div class="flex h-[3.25rem] w-full items-center gap-2 px-6">
-      <div class="flex shrink-0 items-center gap-2">
+      <div v-if="showBackButton" class="flex shrink-0 items-center gap-2">
         <v-btn
           icon
           variant="text"

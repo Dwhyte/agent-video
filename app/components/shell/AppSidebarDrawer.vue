@@ -118,7 +118,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
 <template>
   <v-navigation-drawer
     v-model="drawerOpen"
-    order="0"
+    order="1"
     class="surface-chrome-sidebar"
     :width="DRAWER_WIDTH"
     :temporary="!isDesktop"

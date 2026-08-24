@@ -17,6 +17,14 @@ function pathDepthFor(path: string): number {
 }
 
 export function showBackFromRoute(path: string, meta: RouteMeta): boolean {
+  if (meta.appHeaderBackButton === false) {
+    return false
+  }
+
+  if (meta.appHeaderBackButton === true) {
+    return true
+  }
+
   const mode = resolveAppHeaderMode(meta)
 
   if (mode === 'stack') {
