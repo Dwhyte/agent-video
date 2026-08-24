@@ -941,3 +941,20 @@
   }
 
 }
+
+/* Unlayered so this beats Vuetify theme `background` (vuetify/styles loads last). */
+.v-application.app-layout {
+  background-color: var(--elevation-canvas, #fcfcfd);
+  background-image: radial-gradient(
+    circle,
+    var(--canvas-dot, rgb(15 23 42 / 0.07)) 1px,
+    transparent 1px
+  );
+  background-size: var(--canvas-grid, 8px) var(--canvas-grid, 8px);
+}
+
+.v-application.app-layout .v-main,
+.v-application.app-layout .app-main-canvas {
+  background-color: transparent;
+  background-image: none;
+}
