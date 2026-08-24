@@ -25,7 +25,7 @@ const viewLabel = computed(() => (view.value === 'grid' ? 'Grid' : 'List'))
     <v-text-field
       v-model="query"
       class="app-header-filter-field w-[184px]"
-      placeholder="Filter reels"
+      placeholder="Search reels"
       variant="solo-filled"
       flat
       density="compact"

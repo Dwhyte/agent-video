@@ -940,12 +940,4 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent) !important;
   }
 
-  .queue-reel-table.v-table thead th {
-    height: 36px !important;
-    padding-block: 0 !important;
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    color: var(--muted-foreground);
-  }
 }

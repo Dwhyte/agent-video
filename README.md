@@ -63,7 +63,7 @@ Agent guidance: [`.cursor/skills/soketi-realtime/SKILL.md`](.cursor/skills/soket
 
 - `/` — home + recent reels
 - `/projects` — project folders
-- `/queue` — reels list + upload
+- `/reels` — reels list + upload (`/queue` redirects here)
 - `/reels/[reelId]` — editor (Ask rail, player, Run, Publish)
 - `/assets` — personal asset bank
 - `/discover` — discovery (stub)

@@ -56,6 +56,32 @@ export function reelAgentLabel(reel: ReelSummary): string {
   return '—'
 }
 
+export function reelListSubtitle(reel: ReelSummary): string {
+  const headline = reel.agentHeadline?.trim()
+
+  if (headline) {
+    return headline
+  }
+
+  if (reel.status === 'processing') {
+    return 'Running signature'
+  }
+
+  if (reel.status === 'uploading') {
+    return 'Uploading footage'
+  }
+
+  if (reel.status === 'failed') {
+    return 'Run failed'
+  }
+
+  if (reel.status === 'uploaded') {
+    return reel.projectName ? `${reel.projectName} · Ready to run` : 'Ready to run'
+  }
+
+  return reel.projectName
+}
+
 export function reelIsActive(reel: ReelSummary): boolean {
   return reel.status === 'uploading' || reel.status === 'processing'
 }

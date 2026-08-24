@@ -56,10 +56,10 @@ export const appSideNavGroups: readonly AppSideNavGroup[] = [
     label: "Workspace",
     items: [
       {
-        key: "queue",
+        key: "reels",
         label: "Reels",
         icon: "lucide:clapperboard",
-        to: "/queue",
+        to: "/reels",
       },
       {
         key: "assets",

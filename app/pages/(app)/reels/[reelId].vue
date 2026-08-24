@@ -14,7 +14,7 @@ definePageMeta({
   middleware: ["auth"],
   hideBottomNav: true,
   appHeaderMode: "stack",
-  appHeaderBackTo: "/",
+  appHeaderBackTo: "/reels",
   appHeaderLayout: "breadcrumbs",
   appHeaderHideDefaults: true,
   appHeaderBottomBorder: true,

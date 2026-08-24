@@ -99,6 +99,8 @@ export default defineNuxtConfig({
   routeRules: {
     "/dashboard": { redirect: "/" },
     "/example": { redirect: "/" },
+    "/queue": { redirect: "/reels" },
+    "/queue/**": { redirect: "/reels/**" },
     "/**": {
       headers: {
         "Accept-CH": "Sec-CH-Prefers-Color-Scheme",

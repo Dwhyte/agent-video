@@ -826,7 +826,7 @@ async function handleOpenReel(): Promise<void> {
           Cancel
         </v-btn>
         <v-btn
-          variant="tonal"
+          variant="flat"
           :color="phase === 'uploading' ? undefined : 'primary'"
           rounded="lg"
           :disabled="phase === 'uploading' || !canUpload"
