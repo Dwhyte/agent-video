@@ -10,7 +10,7 @@ const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();
 const { openBook } = useSignatureBook();
-const { openCreateSheet } = useCreateSheet();
+const { openUploadDialog } = useCreateSheet();
 const { title, subtitle, breadcrumbs, backDisabled, hasPageActions } =
   useAppHeaderContext();
 
@@ -67,7 +67,7 @@ function handleBack(): void {
 }
 
 function openCreate(): void {
-  openCreateSheet();
+  openUploadDialog();
 }
 </script>
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import AppPaperDialog from "~/components/adaptive/AppPaperDialog.vue";
+import AppSelector from "~/components/adaptive/AppSelector.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelUpload } from "~/composables/useReelUpload";
-import { NEW_PROJECT_OPTION_VALUE } from "~/constants/projects";
 import {
   createPendingReelFile,
   formatSourceMeta,
@@ -58,25 +58,14 @@ const pendingFiles = ref<PendingReelFile[]>([]);
 const fileLimitError = ref<string | null>(null);
 const isDragOver = ref(false);
 
-const projectSelectItems = computed(() => {
-  const items = projects.value.map((project) => ({
+const projectItems = computed(() =>
+  projects.value.map((project) => ({
     title: project.name,
     value: project.id,
-  }));
-
-  items.push({
-    title: "New project…",
-    value: NEW_PROJECT_OPTION_VALUE,
-  });
-
-  return items;
-});
-
-const selectedProjectValue = computed(() =>
-  pickerMode.value === "new"
-    ? NEW_PROJECT_OPTION_VALUE
-    : selectedProjectId.value,
+  })),
 );
+
+const showProjectSearch = computed(() => projects.value.length >= 8);
 
 const isApplePlatform = computed(
   () =>
@@ -89,6 +78,12 @@ const submitShortcutLabel = computed(() =>
 );
 
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
+
+const SOURCE_STAGGER_MS = 60;
+
+function staggerDelay(index: number, stepMs = SOURCE_STAGGER_MS): string {
+  return `${index * stepMs}ms`;
+}
 
 const uploadButtonLabel = computed(() =>
   runSignatureNow.value ? "Upload and run" : "Upload",
@@ -148,9 +143,7 @@ function handleWindowKeydown(event: KeyboardEvent): void {
 }
 
 function handleProjectPick(value: string | null): void {
-  if (value === NEW_PROJECT_OPTION_VALUE) {
-    pickerMode.value = "new";
-    selectedProjectId.value = null;
+  if (!value) {
     return;
   }
 
@@ -158,10 +151,12 @@ function handleProjectPick(value: string | null): void {
   selectedProjectId.value = value;
   inlineProjectName.value = "";
   inlineProjectError.value = null;
+  setDestinationProjectId(value);
+}
 
-  if (value) {
-    setDestinationProjectId(value);
-  }
+function handleNewProject(): void {
+  pickerMode.value = "new";
+  selectedProjectId.value = null;
 }
 
 async function loadProjects(): Promise<void> {
@@ -369,173 +364,201 @@ function fileStatusLabel(file: PendingReelFile): string {
     :max-width="650"
   >
     <div class="flex flex-col gap-4">
-      <div
-        v-if="!hasPendingFiles"
-        class="border-border flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-10 text-center transition-colors"
-        :class="isDragOver ? 'border-primary bg-primary/5' : 'bg-muted/30'"
-        @dragover="handleDragOver"
-        @dragleave="handleDragLeave"
-        @drop="handleDrop"
-      >
-        <v-icon icon="system-uicons:upload" size="28" class="text-primary" />
-        <div class="space-y-1">
-          <p class="text-base font-semibold text-[#111111]">
-            Drop your clips and stills
-          </p>
-          <p class="text-muted-foreground text-body-sm leading-snug">
-            Take after take, screen recordings, photos — everything <br />for
-            one reel goes in together.
-          </p>
-        </div>
-        <v-btn
-          variant="flat"
-          color="primary"
-          rounded="lg"
-          :disabled="isBusy"
-          @click="handleChooseFile"
+      <Transition name="upload-phase" mode="out-in">
+        <div
+          v-if="!hasPendingFiles"
+          key="dropzone"
+          class="border-border flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-10 text-center transition-colors"
+          :class="isDragOver ? 'border-primary bg-primary/5' : 'bg-muted/30'"
+          @dragover="handleDragOver"
+          @dragleave="handleDragLeave"
+          @drop="handleDrop"
         >
-          Choose files
-        </v-btn>
-        <p class="text-muted-foreground text-xs">
-          MOV, MP4, JPG, PNG · up to {{ MAX_REEL_SOURCES }} per reel
-        </p>
-      </div>
-
-      <template v-else>
-        <div class="flex items-center justify-between gap-3">
-          <p class="text-body-sm font-medium text-[#111111]">
-            {{ summarizePendingFiles(pendingFiles) }}
-          </p>
+          <v-icon icon="system-uicons:upload" size="28" class="text-primary" />
+          <div class="space-y-1">
+            <p class="text-base font-semibold text-[#111111]">
+              Drop your clips and stills
+            </p>
+            <p class="text-muted-foreground text-body-sm leading-snug">
+              Take after take, screen recordings, photos — everything <br />for
+              one reel goes in together.
+            </p>
+          </div>
           <v-btn
-            variant="outlined"
+            variant="flat"
+            color="primary"
             rounded="lg"
-            size="small"
-            :disabled="isBusy || pendingFiles.length >= MAX_REEL_SOURCES"
+            :disabled="isBusy"
             @click="handleChooseFile"
           >
-            Add more
+            Choose files
           </v-btn>
+          <p class="text-muted-foreground text-xs">
+            MOV, MP4, JPG, PNG · up to {{ MAX_REEL_SOURCES }} per reel
+          </p>
         </div>
 
-        <div
-          class="border-border divide-border max-h-56 divide-y overflow-y-auto rounded-2xl border"
-        >
-          <div
-            v-for="file in pendingFiles"
-            :key="file.id"
-            class="flex items-center gap-3 px-3 py-2.5"
-          >
-            <div class="bg-muted h-10 w-10 shrink-0 overflow-hidden rounded-lg">
-              <img
-                v-if="file.file.type.startsWith('image/')"
-                :src="file.previewUrl"
-                :alt="file.file.name"
-                class="h-full w-full object-cover"
-              />
-              <video
-                v-else
-                :src="file.previewUrl"
-                class="h-full w-full object-cover"
-                muted
-                playsinline
-                preload="metadata"
-              />
-            </div>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-body-sm font-medium text-[#111111]">
-                {{ file.file.name }}
-              </p>
-              <p class="text-muted-foreground text-xs">
-                {{ formatSourceMeta(file) }}
-              </p>
-            </div>
-            <p class="text-muted-foreground shrink-0 text-xs">
-              {{ fileStatusLabel(file) }}
+        <div v-else key="form" class="flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-body-sm font-medium text-[#111111]">
+              {{ summarizePendingFiles(pendingFiles) }}
             </p>
             <v-btn
-              icon
-              variant="text"
-              density="comfortable"
+              variant="outlined"
               rounded="lg"
-              :disabled="isBusy"
-              aria-label="Remove file"
-              @click="handleRemoveFile(file.id)"
+              size="small"
+              :disabled="isBusy || pendingFiles.length >= MAX_REEL_SOURCES"
+              @click="handleChooseFile"
             >
-              <v-icon icon="lucide:x" size="16" />
+              Add more
             </v-btn>
           </div>
-        </div>
 
-        <div class="grid gap-3 sm:grid-cols-[1fr_180px]">
-          <v-text-field
-            v-model="reelName"
-            label="Reel name"
-            placeholder="The editing bottleneck"
-            variant="solo-filled"
-            flat
-            rounded="lg"
-            density="comfortable"
-            hide-details="auto"
-            maxlength="255"
-            :disabled="isBusy"
-            aria-label="Reel name"
-          />
-          <v-select
-            :model-value="selectedProjectValue"
-            :items="projectSelectItems"
-            item-title="title"
-            item-value="value"
-            label="Project"
-            variant="solo-filled"
-            flat
-            rounded="lg"
-            density="comfortable"
-            hide-details="auto"
-            :disabled="isBusy || isLoadingProjects"
-            :loading="isLoadingProjects"
-            aria-label="Project"
-            @update:model-value="handleProjectPick"
-          />
-        </div>
-
-        <div class="space-y-1">
-          <p class="text-body-sm font-medium text-[#111111]">
-            Direction for this reel
-            <span class="text-muted-foreground font-normal"
-              >— optional, on top of your house SignatureBook</span
+          <div class="upload-source-list max-h-56 overflow-y-auto">
+            <TransitionGroup
+              name="upload-source"
+              tag="div"
+              class="relative flex flex-col gap-2"
+              appear
             >
-          </p>
-          <v-textarea
-            v-model="prompt"
-            placeholder="Lead with the objection, keep it under 25 seconds..."
-            variant="solo-filled"
-            flat
-            rounded="lg"
-            density="comfortable"
-            hide-details="auto"
-            auto-grow
-            no-resize
-            rows="3"
-            max-rows="8"
-            :disabled="isBusy"
-            aria-label="Direction for this reel"
-          />
-        </div>
-      </template>
+              <v-list-item
+                v-for="(file, index) in pendingFiles"
+                :key="file.id"
+                class="upload-source-item upload-source-stagger border-border rounded-xl border px-2"
+                :style="{ '--stagger-delay': staggerDelay(index) }"
+                density="compact"
+                lines="one"
+                rounded="lg"
+              >
+                <template #prepend>
+                  <div
+                    class="bg-muted me-3 h-10 w-10 shrink-0 overflow-hidden rounded-lg"
+                  >
+                    <img
+                      v-if="file.file.type.startsWith('image/')"
+                      :src="file.previewUrl"
+                      :alt="file.file.name"
+                      class="h-full w-full object-cover"
+                    />
+                    <video
+                      v-else
+                      :src="file.previewUrl"
+                      class="h-full w-full object-cover"
+                      muted
+                      playsinline
+                      preload="metadata"
+                    />
+                  </div>
+                </template>
 
-      <v-text-field
-        v-if="pickerMode === 'new'"
-        v-model="inlineProjectName"
-        placeholder="Enter project name"
-        variant="solo-filled"
-        flat
-        rounded="lg"
-        density="comfortable"
-        hide-details="auto"
-        :error-messages="inlineProjectError ? [inlineProjectError] : []"
-        autofocus
-        @keyup.enter="handleUpload"
-      />
+                <v-list-item-title
+                  class="text-body-sm truncate font-medium text-[#111111]"
+                >
+                  {{ file.file.name }}
+                </v-list-item-title>
+
+                <template #append>
+                  <span
+                    class="text-muted-foreground me-3 shrink-0 text-body-sm tabular-nums"
+                  >
+                    {{ formatSourceMeta(file) }}
+                  </span>
+                  <span
+                    class="text-muted-foreground me-1 shrink-0 text-body-sm"
+                  >
+                    {{ fileStatusLabel(file) }}
+                  </span>
+                  <v-btn
+                    icon
+                    variant="text"
+                    density="comfortable"
+                    rounded="lg"
+                    :disabled="isBusy"
+                    aria-label="Remove file"
+                    @click="handleRemoveFile(file.id)"
+                  >
+                    <v-icon icon="lucide:x" size="16" />
+                  </v-btn>
+                </template>
+              </v-list-item>
+            </TransitionGroup>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-[1fr_180px]">
+            <div class="flex flex-col gap-1">
+              <label
+                for="reelName"
+                class="text-body-sm font-medium text-[#111111]"
+                >Reel name</label
+              >
+
+              <v-text-field
+                v-model="reelName"
+                placeholder="Reel name"
+                maxlength="255"
+                :disabled="isBusy"
+                aria-label="Reel name"
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label
+                for="project"
+                class="text-body-sm font-medium text-[#111111]"
+                >Reel Destination
+              </label>
+              <AppSelector
+                :model-value="selectedProjectId"
+                :items="projectItems"
+                placeholder="Select project"
+                :disabled="isBusy"
+                :loading="isLoadingProjects"
+                :searchable="showProjectSearch"
+                aria-label="Project"
+                @update:model-value="handleProjectPick"
+              >
+                <template #footer>
+                  <v-list-item rounded="lg" @click="handleNewProject">
+                    <v-list-item-title>New project…</v-list-item-title>
+                  </v-list-item>
+                </template>
+              </AppSelector>
+            </div>
+          </div>
+          <div v-if="pickerMode === 'new'" class="flex flex-col gap-3">
+            <label
+              for="inlineProjectName"
+              class="text-body-sm font-medium text-[#111111]"
+            >
+              Project name
+            </label>
+            <v-text-field
+              v-model="inlineProjectName"
+              placeholder="Enter project name"
+              :error-messages="inlineProjectError ? [inlineProjectError] : []"
+              autofocus
+              @keyup.enter="handleUpload"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-body-sm font-medium text-[#111111]">
+              Direction for this reel
+              <span class="text-muted-foreground font-normal"
+                >— optional, on top of your house SignatureBook</span
+              >
+            </label>
+            <v-textarea
+              v-model="prompt"
+              placeholder="Lead with the objection, keep it under 25 seconds..."
+              auto-grow
+              no-resize
+              rows="1"
+              max-rows="1"
+              :disabled="isBusy"
+              aria-label="Direction for this reel"
+            />
+          </div>
+        </div>
+      </Transition>
 
       <v-progress-linear
         v-if="isBusy"
@@ -560,7 +583,7 @@ function fileStatusLabel(file: PendingReelFile): string {
     </div>
 
     <template #footerStart>
-      <div class="flex min-w-0 gap-2 items-center">
+      <div class="flex min-w-0 items-center gap-2">
         <v-switch
           v-model="runSignatureNow"
           true-icon="lucide:check"
@@ -599,7 +622,7 @@ function fileStatusLabel(file: PendingReelFile): string {
         :loading="isBusy"
         @click="handleUpload"
       >
-        Upload
+        {{ uploadButtonLabel }}
       </v-btn>
     </template>
 
@@ -613,3 +636,79 @@ function fileStatusLabel(file: PendingReelFile): string {
     />
   </AppPaperDialog>
 </template>
+
+<style scoped>
+.upload-phase-enter-active,
+.upload-phase-leave-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+
+.upload-phase-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.upload-phase-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.upload-source-list {
+  position: relative;
+}
+
+.upload-source-list :deep(.v-list-item__prepend) {
+  margin-inline-end: 0;
+}
+
+.upload-source-list :deep(.v-list-item__prepend > .v-list-item__spacer) {
+  width: 0;
+}
+
+.upload-source-enter-active,
+.upload-source-leave-active {
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.upload-source-enter-active.upload-source-stagger {
+  transition-delay: var(--stagger-delay, 0ms);
+}
+
+.upload-source-leave-active {
+  position: absolute;
+  z-index: 0;
+  width: 100%;
+  pointer-events: none;
+  transition-delay: 0ms;
+}
+
+.upload-source-enter-from {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.upload-source-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.upload-source-move {
+  transition: transform 0.3s ease;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-phase-enter-active,
+  .upload-phase-leave-active,
+  .upload-source-enter-active,
+  .upload-source-leave-active,
+  .upload-source-move {
+    transition: none !important;
+    transition-delay: 0ms !important;
+  }
+}
+</style>

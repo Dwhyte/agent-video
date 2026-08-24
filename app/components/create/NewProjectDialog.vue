@@ -53,11 +53,6 @@ async function handleSave(): Promise<void> {
     <v-text-field
       v-model="projectName"
       placeholder="Enter project name"
-      variant="solo-filled"
-      flat
-      rounded="lg"
-      density="comfortable"
-      hide-details="auto"
       :error-messages="saveError ? [saveError] : []"
       autofocus
       @keyup.enter="handleSave"

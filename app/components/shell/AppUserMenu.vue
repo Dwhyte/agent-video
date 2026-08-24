@@ -37,7 +37,6 @@ async function handleLogout(): Promise<void> {
     :close-on-content-click="true"
     location="bottom end"
     offset="6"
-    attach="#app"
   >
     <template #activator="{ props: activatorProps }">
       <v-btn

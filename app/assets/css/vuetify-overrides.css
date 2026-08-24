@@ -723,76 +723,6 @@
     border-radius: inherit;
   }
 
-  /**
-   * Plus origin — centered action list on a frosted scrim.
-   * Opacity is forced on the scrim so backdrop-filter is not washed out.
-   */
-  .v-overlay.create-action-overlay > .v-overlay__scrim {
-    background: rgb(255 255 255 / 0.48) !important;
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    opacity: 1 !important;
-  }
-
-  .v-dialog.create-action-overlay {
-    align-items: flex-end;
-    justify-content: center;
-  }
-
-  .v-overlay__content.create-action-dialog {
-    width: max-content !important;
-    min-width: 300px !important;
-    max-width: calc(100vw - 32px) !important;
-    margin: 0 auto 32px !important;
-    padding: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  .create-action-list.v-list {
-    padding: 0 !important;
-    background: transparent !important;
-  }
-
-  .create-action-item.v-list-item {
-    min-height: 60px;
-    padding-inline: 10px !important;
-    opacity: 0;
-    animation: create-action-in 260ms ease forwards;
-  }
-
-  .create-action-item.v-list-item .v-list-item__spacer {
-    width: 16px !important;
-  }
-
-  .create-action-item .create-action-label.v-list-item-title {
-    font-size: 17px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    color: var(--foreground);
-  }
-
-  .create-action-item--disabled.v-list-item {
-    opacity: 1 !important;
-  }
-
-  .create-action-item--disabled .create-action-label.v-list-item-title {
-    color: var(--muted-foreground);
-  }
-
-  @keyframes create-action-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
   .app-desktop-header--bordered {
     box-shadow: none !important;
   }
@@ -816,6 +746,193 @@
 
   .app-header-filter-field .v-field__prepend-inner {
     padding-inline-start: 4px;
+  }
+
+  /**
+   * Dense form controls — 13px + 32px height.
+   * Must cover teleported overlays (dialogs/menus live outside .app-layout).
+   * Auth/onboarding keep their own .auth-field rules (15px / 52px).
+   *
+   * Vuetify compact outlined uses asymmetric padding:
+   *   padding-top  = --v-input-padding-top (8px)
+   *   padding-bottom = --v-field-padding-bottom (8px)
+   * Shrinking font-size without zeroing those vars drops the text.
+   */
+  .v-application:not(.auth-layout):not(.onboarding-layout) .v-input--density-compact,
+  .v-overlay__content .v-input--density-compact {
+    --v-input-control-height: var(--app-field-min-height);
+    --v-input-padding-top: 0px;
+    --v-field-padding-top: 0px;
+    --v-field-padding-bottom: 0px;
+    --v-field-input-padding-top: 0px;
+    --v-field-input-padding-bottom: 0px;
+    font-size: var(--app-field-font-size);
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout) .v-input--density-compact .v-field,
+  .v-overlay__content .v-input--density-compact .v-field {
+    --v-field-padding-top: 0px;
+    --v-field-padding-bottom: 0px;
+    --v-field-input-padding-top: 0px;
+    --v-field-input-padding-bottom: 0px;
+    min-height: var(--app-field-min-height) !important;
+    font-size: var(--app-field-font-size);
+  }
+
+  /**
+   * Vuetify 4 puts .v-field__input on the <input>/<textarea> itself.
+   * display:flex + align-items on a native input mis-centers small type —
+   * force block + height-matched line-height.
+   */
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-text-field
+    input.v-field__input,
+  .v-overlay__content .v-text-field input.v-field__input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--app-field-min-height);
+    height: var(--app-field-min-height);
+    padding-block: 0 !important;
+    font-size: var(--app-field-font-size) !important;
+    letter-spacing: -0.01em;
+    line-height: var(--app-field-min-height);
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-textarea
+    textarea.v-field__input,
+  .v-overlay__content .v-textarea textarea.v-field__input {
+    display: block !important;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--app-field-min-height) !important;
+    padding-top: 7px !important;
+    padding-bottom: 7px !important;
+    font-size: var(--app-field-font-size) !important;
+    letter-spacing: -0.01em;
+    line-height: var(--text-body-sm--line-height, 1.35);
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout) .v-textarea .v-textarea__sizer,
+  .v-overlay__content .v-textarea .v-textarea__sizer {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    height: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0;
+    overflow: hidden;
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-input
+    .v-field__input::placeholder,
+  .v-overlay__content .v-input .v-field__input::placeholder {
+    font-size: var(--app-field-font-size);
+    opacity: 1;
+    color: var(--muted-foreground);
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-input--density-compact
+    .v-field__prepend-inner,
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-input--density-compact
+    .v-field__append-inner,
+  .v-overlay__content .v-input--density-compact .v-field__prepend-inner,
+  .v-overlay__content .v-input--density-compact .v-field__append-inner {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout) .v-input .v-label,
+  .v-overlay__content .v-input .v-label {
+    font-size: var(--app-field-font-size);
+  }
+
+  /* Special surfaces — restore after dense defaults */
+  .reel-ask-composer .v-field {
+    min-height: 44px !important;
+  }
+
+  .reel-ask-composer .v-field__input {
+    display: flex;
+    min-height: 44px !important;
+    height: auto !important;
+    padding-block: 11px !important;
+    padding-inline: 16px 8px;
+    line-height: 1.25;
+    font-size: 13px !important;
+  }
+
+  .app-header-filter-field .v-field {
+    min-height: 36px !important;
+  }
+
+  .app-header-filter-field input.v-field__input {
+    min-height: 36px;
+    height: 36px;
+    line-height: 36px;
+    font-size: 13px !important;
+  }
+
+  .v-overlay__content.app-field-menu .v-list,
+  .v-overlay__content.app-selector-menu .v-list {
+    padding: 4px !important;
+  }
+
+  .v-overlay__content.app-field-menu .v-list-item,
+  .v-overlay__content.app-selector-menu .v-list-item {
+    min-height: var(--app-field-menu-item-min-height) !important;
+    padding-inline: 10px !important;
+    border-radius: 8px;
+  }
+
+  .v-overlay__content.app-field-menu .v-list-item-title,
+  .v-overlay__content.app-selector-menu .v-list-item-title {
+    font-size: var(--app-field-font-size) !important;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+
+  .v-overlay__content.app-field-menu .v-list-item--active,
+  .v-overlay__content.app-selector-menu .v-list-item--active {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  }
+
+  .v-overlay__content.app-field-menu .v-list-item:hover:not(.v-list-item--disabled),
+  .v-overlay__content.app-selector-menu .v-list-item:hover:not(.v-list-item--disabled) {
+    background: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
+  }
+
+  .app-selector-activator.v-btn {
+    min-height: var(--app-field-min-height) !important;
+    height: auto !important;
+    padding-inline: 10px !important;
+    box-shadow: none !important;
+    letter-spacing: -0.01em;
+    text-transform: none;
+  }
+
+  .app-selector-activator.v-btn .v-btn__overlay {
+    opacity: 0;
+  }
+
+  .app-selector-activator.v-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--foreground) 6%, var(--muted)) !important;
+  }
+
+  .app-selector-activator.v-btn .v-btn__content {
+    width: 100%;
+  }
+
+  .app-selector-activator.v-btn:focus-visible,
+  .app-selector-activator.v-btn.app-selector-activator--open {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent) !important;
   }
 
   .queue-reel-table.v-table thead th {

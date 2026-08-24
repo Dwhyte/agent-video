@@ -40,7 +40,7 @@ const viewLabel = computed(() => (view.value === 'grid' ? 'Grid' : 'List'))
       </template>
     </v-text-field>
 
-    <v-menu location="bottom end" offset="6" :close-on-content-click="true" attach="#app">
+    <v-menu location="bottom end" offset="6" :close-on-content-click="true">
       <template #activator="{ props: activatorProps }">
         <v-btn
           v-bind="activatorProps"
@@ -70,7 +70,7 @@ const viewLabel = computed(() => (view.value === 'grid' ? 'Grid' : 'List'))
       </v-card>
     </v-menu>
 
-    <v-menu location="bottom end" offset="6" :close-on-content-click="true" attach="#app">
+    <v-menu location="bottom end" offset="6" :close-on-content-click="true">
       <template #activator="{ props: activatorProps }">
         <v-btn
           v-bind="activatorProps"

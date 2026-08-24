@@ -4,6 +4,22 @@ import iconify from '~/lib/vuetify-icons'
 import { readVuetifyThemeColors, vuetifyDarkThemeColors, vuetifyLightThemeColors } from '~/theme/tokens'
 import type { ResolvedAppearance } from '~/lib/appearanceResolve'
 
+const fieldMenuDefaults = {
+  VMenu: {
+    contentClass: 'app-field-menu',
+    VList: {
+      density: 'compact' as const,
+    },
+  },
+}
+
+const appFieldDefaults = {
+  density: 'compact' as const,
+  rounded: 'lg' as const,
+  variant: 'outlined' as const,
+  hideDetails: 'auto' as const,
+}
+
 export function createAppVuetify(initialTheme: ResolvedAppearance) {
   const lightColors = import.meta.server ? vuetifyLightThemeColors() : readVuetifyThemeColors('light')
   const darkColors = import.meta.server ? vuetifyDarkThemeColors() : readVuetifyThemeColors('dark')
@@ -17,6 +33,20 @@ export function createAppVuetify(initialTheme: ResolvedAppearance) {
       VCard: {
         rounded: 'lg',
         variant: 'flat',
+      },
+      VTextField: appFieldDefaults,
+      VTextarea: appFieldDefaults,
+      VSelect: {
+        ...appFieldDefaults,
+        ...fieldMenuDefaults,
+      },
+      VAutocomplete: {
+        ...appFieldDefaults,
+        ...fieldMenuDefaults,
+      },
+      VCombobox: {
+        ...appFieldDefaults,
+        ...fieldMenuDefaults,
       },
     },
     icons: {

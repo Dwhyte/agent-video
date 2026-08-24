@@ -2,7 +2,6 @@
 import { storeToRefs } from 'pinia'
 import { useDisplay } from 'vuetify'
 
-import CreateOverlay from '~/components/create/CreateOverlay.vue'
 import NewProjectDialog from '~/components/create/NewProjectDialog.vue'
 import UploadFootageDialog from '~/components/create/UploadFootageDialog.vue'
 import MobileBottomSheet from '~/components/adaptive/MobileBottomSheet.vue'
@@ -27,7 +26,7 @@ const drawerOpen = ref(false)
 const route = useRoute()
 const display = useDisplay()
 const { open: sheetOpen } = useAppBottomSheet()
-const { openCreateSheet } = useCreateSheet()
+const { openUploadDialog } = useCreateSheet()
 const activityPanel = useActivityPanelStore()
 const { isOpen: activityPanelOpen } = storeToRefs(activityPanel)
 
@@ -81,7 +80,7 @@ function openNav(): void {
 </script>
 
 <template>
-  <v-app class="app-layout h-svh overflow-hidden">
+  <v-app id="app" class="app-layout h-svh overflow-hidden">
     <AppDesktopHeader v-if="isDesktop" />
     <AppSidebarDrawer v-model="drawerOpen" />
     <v-navigation-drawer
@@ -105,10 +104,9 @@ function openNav(): void {
     <AppBottomNav
       v-if="!hideBottomNav"
       @open-nav="openNav"
-      @open-create="openCreateSheet"
+      @open-create="openUploadDialog"
     />
 
-    <CreateOverlay />
     <UploadFootageDialog />
     <NewProjectDialog />
     <MobileBottomSheet v-if="!isDesktop" v-model:open="sheetOpen" />

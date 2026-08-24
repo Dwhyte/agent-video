@@ -1,3 +1,4 @@
+import { filesize } from 'filesize'
 import { formatTimestamp } from '~/lib/mediaUpload'
 
 export const MAX_REEL_SOURCES = 20
@@ -66,22 +67,20 @@ export async function probeVideoDuration(file: File): Promise<number | null> {
 }
 
 export function formatFileSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    const megabytes = bytes / (1024 * 1024)
-
-    return megabytes >= 100
-      ? `${Math.round(megabytes)} MB`
-      : `${megabytes.toFixed(1)} MB`
-  }
-
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return String(
+    filesize(bytes, {
+      base: 2,
+      standard: 'jedec',
+      round: 1,
+    }),
+  )
 }
 
 export function formatSourceMeta(file: PendingReelFile): string {
   const size = formatFileSize(file.file.size)
 
   if (file.durationSeconds != null) {
-    return `${formatTimestamp(file.durationSeconds)} · ${size}`
+    return `${formatTimestamp(file.durationSeconds)} • ${size}`
   }
 
   return size

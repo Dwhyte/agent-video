@@ -42,6 +42,7 @@
     "@trpc/client": "^11.17.0",
     "@trpc/server": "^11.17.0",
     "better-auth": "^1.2.8",
+    "filesize": "^11.0.13",
     "js-cookie": "^3.0.5",
     "nuxt": "^4.4.8",
     "pinia": "^4.0.2",
