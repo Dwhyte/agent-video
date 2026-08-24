@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDisplay } from "vuetify";
+
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useFirstName } from "~/composables/useFirstName";
@@ -13,13 +15,17 @@ definePageMeta({
   appHeaderMode: "stack",
   appHeaderBottomBorder: true,
   appHeaderBackButton: false,
+  appHeaderHideDefaults: true,
+  appHeaderShowTitle: false,
 });
 
+const display = useDisplay();
+const isDesktop = computed(() => display.mdAndUp.value);
 const { $trpc } = useNuxtApp();
 const { data: user } = useMe();
 const firstName = useFirstName(user);
 const { greeting, greetingIcon, greetingColor } = useGreeting();
-const { projectOpen } = useCreateSheet();
+const { projectOpen, openUploadDialog } = useCreateSheet();
 const workspaceRuns = useWorkspaceRunsStore();
 
 const reels = ref<ReelSummary[]>([]);
@@ -49,6 +55,19 @@ watch(projectOpen, (open, wasOpen) => {
 
 <template>
   <div class="app-page-shell">
+    <Teleport v-if="isDesktop" defer to="#app-header-actions">
+      <v-btn
+        variant="tonal"
+        rounded="lg"
+        density="compact"
+        aria-label="New reel"
+        class="bg-black text-white"
+        @click="openUploadDialog"
+      >
+        New reel
+      </v-btn>
+    </Teleport>
+
     <h1 class="app-page-title flex items-center gap-2.5">
       <v-icon :icon="greetingIcon" :class="greetingColor" size="28" />
       <span>{{ greeting }}, {{ firstName }}</span>

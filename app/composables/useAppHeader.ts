@@ -35,5 +35,17 @@ export function showBackFromRoute(path: string, meta: RouteMeta): boolean {
 }
 
 export function showBarTitleFromRoute(meta: RouteMeta): boolean {
+  if (meta.appHeaderShowTitle === false) {
+    return false
+  }
+
+  if (meta.appHeaderShowTitle === true) {
+    return true
+  }
+
+  if (meta.hideAppHeaderTitle === true) {
+    return false
+  }
+
   return resolveAppHeaderMode(meta) !== 'hub'
 }

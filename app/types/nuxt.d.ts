@@ -5,6 +5,7 @@ declare module 'vue-router' {
     appHeaderHideDefaults?: boolean
     appHeaderBottomBorder?: boolean
     appHeaderBackButton?: boolean
+    appHeaderShowTitle?: boolean
     hideBottomNav?: boolean
     appHeaderBackTo?: string
     hideAppHeader?: boolean
