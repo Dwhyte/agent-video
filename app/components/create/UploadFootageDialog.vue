@@ -33,8 +33,7 @@ const ADD_VIDEO_SUBTITLE =
 const UPLOADING_SUBTITLE =
   "Every file lands on the same reel. You will not get six reel cards.";
 
-const READY_SUBTITLE =
-  "Opening the reel — the editor starts on picking takes.";
+const READY_SUBTITLE = "Opening the reel — the editor starts on picking takes.";
 
 const { $trpc } = useNuxtApp();
 const router = useRouter();
@@ -129,7 +128,7 @@ const listSummary = computed(() => {
 
 const listSummaryClass = computed(() =>
   phase.value === "ready"
-    ? "text-success font-semibold"
+    ? "text-success font-semibold text-sm"
     : "text-body-sm font-medium text-[#111111]",
 );
 
@@ -436,7 +435,9 @@ async function confirmCancelUpload(): Promise<void> {
 
     if (projectId) {
       await $trpc.projects.deleteIfUnused.mutate({ projectId });
-      projects.value = projects.value.filter((project) => project.id !== projectId);
+      projects.value = projects.value.filter(
+        (project) => project.id !== projectId,
+      );
 
       if (selectedProjectId.value === projectId) {
         selectedProjectId.value =
@@ -460,9 +461,7 @@ async function confirmCancelUpload(): Promise<void> {
 
 function markFileQueued(fileId: string): void {
   pendingFiles.value = pendingFiles.value.map((file) =>
-    file.id === fileId
-      ? { ...file, status: "uploading", progress: 0 }
-      : file,
+    file.id === fileId ? { ...file, status: "uploading", progress: 0 } : file,
   );
 }
 
@@ -624,7 +623,6 @@ async function handleOpenReel(): Promise<void> {
           <div
             ref="sourceListEl"
             class="upload-source-list max-h-[min(28rem,50vh)] overflow-y-auto pr-0.5"
-            :class="phase !== 'pick' ? 'border-border rounded-xl border px-3' : ''"
           >
             <TransitionGroup
               v-if="phase === 'pick'"
@@ -645,7 +643,7 @@ async function handleOpenReel(): Promise<void> {
               />
             </TransitionGroup>
 
-            <div v-else class="flex flex-col">
+            <div v-else class="flex flex-col gap-1.5">
               <UploadSourceProgressRow
                 v-for="file in pendingFiles"
                 :key="file.id"
@@ -662,9 +660,9 @@ async function handleOpenReel(): Promise<void> {
             <v-icon icon="lucide:check" size="16" class="text-success mt-0.5" />
             <p class="text-success text-body-sm leading-snug">
               {{ pendingFiles.length }}
-              {{ pendingFiles.length === 1 ? "source" : "sources" }} on one reel,
-              each captioned so you can find the take later. Unused ones stay in
-              the bin.
+              {{ pendingFiles.length === 1 ? "source" : "sources" }} on one
+              reel, each captioned so you can find the take later. Unused ones
+              stay in the bin.
             </p>
           </div>
 
@@ -705,7 +703,9 @@ async function handleOpenReel(): Promise<void> {
                 >
                   <template #footer>
                     <v-list-item rounded="lg" @click="handleNewProject">
-                      <v-list-item-title class="flex min-w-0 items-center gap-2">
+                      <v-list-item-title
+                        class="flex min-w-0 items-center gap-2"
+                      >
                         <div class="rounded bg-success/10 p-1">
                           <v-icon
                             icon="lucide:plus"
@@ -803,7 +803,12 @@ async function handleOpenReel(): Promise<void> {
         <v-btn variant="tonal" rounded="lg" @click="handleStayHere">
           Stay here
         </v-btn>
-        <v-btn variant="flat" color="primary" rounded="lg" @click="handleOpenReel">
+        <v-btn
+          variant="flat"
+          color="primary"
+          rounded="lg"
+          @click="handleOpenReel"
+        >
           Open reel
         </v-btn>
       </template>
@@ -812,17 +817,23 @@ async function handleOpenReel(): Promise<void> {
         <v-btn
           variant="tonal"
           rounded="lg"
-          :disabled="isFinalizing || (phase === 'uploading' && !canCancelUpload)"
+          :disabled="
+            isFinalizing || (phase === 'uploading' && !canCancelUpload)
+          "
           @click="handleCancel"
         >
           Cancel
         </v-btn>
         <v-btn
           variant="tonal"
+          :color="phase === 'uploading' ? undefined : 'primary'"
           rounded="lg"
           :disabled="phase === 'uploading' || !canUpload"
           :loading="isBusy && phase === 'pick'"
           @click="handleUpload"
+          :append-icon="
+            phase === 'uploading' ? undefined : 'lucide:arrow-right'
+          "
         >
           {{ uploadButtonLabel }}
         </v-btn>

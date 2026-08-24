@@ -42,6 +42,10 @@ const statusLabel = computed(() => {
     return "Captioned";
   }
 
+  if (props.variant === "pick") {
+    return "Ready";
+  }
+
   if (props.file.status === "done") {
     return "Done";
   }
@@ -54,7 +58,11 @@ const statusLabel = computed(() => {
 });
 
 const statusClass = computed(() => {
-  if (props.variant === "ready" || props.file.status === "done") {
+  if (props.variant === "ready") {
+    return "text-success font-semibold";
+  }
+
+  if (props.file.status === "done") {
     return "text-success font-semibold";
   }
 
@@ -72,62 +80,21 @@ const barClass = computed(() => {
 
   return "bg-primary";
 });
+
+const displayName = computed(() =>
+  props.variant === "ready"
+    ? sourceDisplayTitle(props.file.file.name)
+    : props.file.file.name,
+);
 </script>
 
 <template>
   <div
-    v-if="variant === 'pick'"
-    class="upload-source-item upload-source-stagger border-border flex min-h-11 items-center gap-3 rounded-lg border bg-[#fafafa] p-2.5"
-  >
-    <div class="bg-muted h-9 w-7 shrink-0 overflow-hidden rounded-md">
-      <img
-        v-if="isImage"
-        :src="file.previewUrl"
-        :alt="file.file.name"
-        class="h-full w-full object-cover"
-      />
-      <video
-        v-else
-        :src="file.previewUrl"
-        class="h-full w-full object-cover"
-        muted
-        playsinline
-        preload="metadata"
-      />
-    </div>
-
-    <p class="text-body-sm min-w-0 flex-1 truncate font-medium text-[#3f3f46]">
-      {{ file.file.name }}
-    </p>
-
-    <div
-      class="text-muted-foreground flex shrink-0 items-center gap-3 text-body-sm"
-    >
-      <span class="tabular-nums">{{ formatSourceMeta(file) }}</span>
-      <span>Ready</span>
-      <v-btn
-        icon
-        variant="tonal"
-        density="compact"
-        rounded="lg"
-        size="small"
-        class="ms-0!"
-        :disabled="disabled"
-        aria-label="Remove file"
-        @click="emit('remove')"
-      >
-        <v-icon icon="lucide:x" size="14" class="text-muted-foreground" />
-      </v-btn>
-    </div>
-  </div>
-
-  <div
-    v-else-if="variant === 'uploading'"
-    class="upload-theater-row border-border flex items-center gap-3 border-b py-2.5 last:border-b-0"
+    class="upload-source-item border-border flex min-h-11 items-center gap-3 rounded-lg border bg-[#fafafa] p-2.5"
   >
     <div
       class="h-9 w-7 shrink-0 overflow-hidden rounded-md"
-      :class="thumbMuted ? 'bg-muted' : 'bg-[#111111]'"
+      :class="thumbMuted ? 'bg-muted' : 'bg-muted'"
     >
       <img
         v-if="isImage"
@@ -148,15 +115,63 @@ const barClass = computed(() => {
     </div>
 
     <div class="min-w-0 flex-1">
-      <div class="flex min-w-0 items-baseline gap-2">
-        <p class="text-body-sm min-w-0 truncate font-medium text-[#3f3f46]">
-          {{ file.file.name }}
+      <div class="flex min-w-0 items-center gap-2">
+        <p class="text-body-sm min-w-0 flex-1 truncate font-medium text-[#3f3f46]">
+          {{ displayName }}
         </p>
-        <span class="text-muted-foreground shrink-0 text-body-sm tabular-nums">
-          {{ formatSourceMeta(file) }}
-        </span>
+
+        <template v-if="variant === 'pick'">
+          <div
+            class="text-muted-foreground flex shrink-0 items-center gap-3 text-body-sm"
+          >
+            <span class="tabular-nums">{{ formatSourceMeta(file) }}</span>
+            <span>{{ statusLabel }}</span>
+            <v-btn
+              icon
+              variant="tonal"
+              density="compact"
+              rounded="lg"
+              size="small"
+              class="ms-0!"
+              :disabled="disabled"
+              aria-label="Remove file"
+              @click="emit('remove')"
+            >
+              <v-icon icon="lucide:x" size="14" class="text-muted-foreground" />
+            </v-btn>
+          </div>
+        </template>
+
+        <template v-else-if="variant === 'uploading'">
+          <span
+            class="text-muted-foreground me-2 shrink-0 text-body-sm tabular-nums"
+          >
+            {{ formatSourceMeta(file) }}
+          </span>
+          <span
+            class="shrink-0 text-body-sm tabular-nums"
+            :class="statusClass"
+          >
+            {{ statusLabel }}
+          </span>
+        </template>
+
+        <template v-else>
+          <span
+            class="text-muted-foreground shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium"
+          >
+            {{ sourceKindLabel(file) }}
+          </span>
+          <span class="shrink-0 text-body-sm" :class="statusClass">
+            {{ statusLabel }}
+          </span>
+        </template>
       </div>
-      <div class="bg-muted mt-2 h-0.5 overflow-hidden rounded-full">
+
+      <div
+        v-if="variant === 'uploading'"
+        class="bg-muted mt-2 h-0.5 overflow-hidden rounded-full"
+      >
         <div
           class="h-full rounded-full transition-[width] duration-200 ease-out"
           :class="barClass"
@@ -164,45 +179,5 @@ const barClass = computed(() => {
         />
       </div>
     </div>
-
-    <span class="shrink-0 text-body-sm tabular-nums" :class="statusClass">
-      {{ statusLabel }}
-    </span>
-  </div>
-
-  <div
-    v-else
-    class="upload-theater-row border-border flex items-center gap-3 border-b py-2.5 last:border-b-0"
-  >
-    <div class="bg-[#111111] h-9 w-7 shrink-0 overflow-hidden rounded-md">
-      <img
-        v-if="isImage"
-        :src="file.previewUrl"
-        :alt="file.file.name"
-        class="h-full w-full object-cover"
-      />
-      <video
-        v-else
-        :src="file.previewUrl"
-        class="h-full w-full object-cover"
-        muted
-        playsinline
-        preload="metadata"
-      />
-    </div>
-
-    <p class="text-body-sm min-w-0 flex-1 truncate font-medium text-[#3f3f46]">
-      {{ sourceDisplayTitle(file.file.name) }}
-    </p>
-
-    <span
-      class="text-muted-foreground shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium"
-    >
-      {{ sourceKindLabel(file) }}
-    </span>
-
-    <span class="text-success shrink-0 text-body-sm font-semibold">
-      {{ statusLabel }}
-    </span>
   </div>
 </template>
