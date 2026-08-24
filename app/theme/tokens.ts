@@ -99,7 +99,7 @@ export const CSS_VAR_FALLBACKS: Record<ThemeMode, Record<string, string>> = {
     '--error-soft': '#fbe9e9',
     '--error-edge': '#f5d5d5',
     '--error-strong': '#c43d3d',
-    '--success': '#1f9d63',
+    '--success': '#14814e',
     '--success-soft': '#e4f5ec',
     '--success-edge': '#d0e8dc',
     '--success-strong': '#1f7a3d',
