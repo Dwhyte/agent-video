@@ -1,8 +1,10 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
+import { unlink } from 'node:fs/promises'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -161,4 +163,46 @@ export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
 
 export function localUploadPath(storageKey: string): string {
   return join(LOCAL_UPLOAD_ROOT, storageKey)
+}
+
+const UPLOAD_KEY_PATTERN = /^uploads\/[a-zA-Z0-9._-]+$/
+
+export function isSafeUploadStorageKey(storageKey: string): boolean {
+  return UPLOAD_KEY_PATTERN.test(storageKey)
+}
+
+export async function deleteUploadObject(storageKey: string): Promise<void> {
+  if (!isSafeUploadStorageKey(storageKey)) {
+    return
+  }
+
+  if (isR2Configured()) {
+    const client = getS3Client()
+    const bucket = getR2Config().bucket
+
+    try {
+      await client.send(
+        new DeleteObjectCommand({
+          Bucket: bucket,
+          Key: storageKey,
+        }),
+      )
+    } catch {
+      // Best-effort discard — ignore missing or permission errors.
+    }
+
+    return
+  }
+
+  try {
+    await unlink(localUploadPath(storageKey))
+  } catch {
+    // Best-effort discard — ignore missing files.
+  }
+}
+
+export async function deleteUploadObjects(storageKeys: string[]): Promise<void> {
+  const uniqueKeys = [...new Set(storageKeys.filter(isSafeUploadStorageKey))]
+
+  await Promise.all(uniqueKeys.map((key) => deleteUploadObject(key)))
 }

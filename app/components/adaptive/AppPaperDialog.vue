@@ -9,12 +9,16 @@ const props = withDefaults(
     maxWidth?: number;
     /** Soft floor for dialog body height (desktop). */
     minHeight?: number | string;
+    persistent?: boolean;
+    closeDisabled?: boolean;
   }>(),
   {
     title: "",
     subtitle: "",
     maxWidth: 480,
     minHeight: undefined,
+    persistent: false,
+    closeDisabled: false,
   },
 );
 
@@ -50,6 +54,7 @@ const paperStyle = computed(() => {
     v-model="open"
     :max-width="maxWidth"
     :viewport-margin="viewportMargin"
+    :persistent="persistent"
     scrim="#111111"
     opacity="0.4"
     scrollable
@@ -88,6 +93,7 @@ const paperStyle = computed(() => {
             rounded="lg"
             density="compact"
             aria-label="Close dialog"
+            :disabled="closeDisabled"
             @click="open = false"
           >
             <v-icon color="muted-foreground" icon="lucide:x" size="16" />

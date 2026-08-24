@@ -1,5 +1,12 @@
 import type { UploadSlot } from '~/lib/mediaUpload'
 
+export class UploadCancelledError extends Error {
+  constructor(message = 'Upload cancelled.') {
+    super(message)
+    this.name = 'UploadCancelledError'
+  }
+}
+
 export type UploadProgressHandler = (percent: number) => void
 
 let activeAbort: AbortController | null = null
@@ -44,7 +51,7 @@ export async function uploadFileWithProgress(
       }
 
       xhr.onerror = () => reject(new Error('Upload failed.'))
-      xhr.onabort = () => reject(new Error('Upload cancelled.'))
+      xhr.onabort = () => reject(new UploadCancelledError())
 
       activeAbort?.signal.addEventListener('abort', () => xhr.abort())
 

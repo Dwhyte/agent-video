@@ -1,11 +1,22 @@
 import type { PendingReelFile } from '~/lib/reelUpload'
-import { cancelActiveUpload, uploadFileWithProgress } from '~/lib/uploadWithProgress'
+import {
+  cancelActiveUpload,
+  UploadCancelledError,
+  uploadFileWithProgress,
+} from '~/lib/uploadWithProgress'
+
+export type UploadReelResult = {
+  id: string
+  status: string
+}
 
 export type UploadReelOptions = {
   name?: string
   prompt?: string
   autoRun?: boolean
   onFileProgress?: (fileId: string, percent: number) => void
+  onFileUploaded?: (fileId: string, storageKey: string) => void
+  onFileQueued?: (fileId: string) => void
 }
 
 export function useReelUpload() {
@@ -18,6 +29,7 @@ export function useReelUpload() {
   const assetError = ref<string | null>(null)
   const finalizeError = ref<string | null>(null)
   const fileInput = ref<HTMLInputElement | null>(null)
+  const cancelRequested = ref(false)
 
   const isBusy = computed(() => isSubmitting.value)
   const canCancelUpload = computed(() => isUploadingAsset.value && !isFinalizing.value)
@@ -33,23 +45,29 @@ export function useReelUpload() {
       return
     }
 
+    cancelRequested.value = true
     cancelActiveUpload()
     isUploadingAsset.value = false
     isSubmitting.value = false
     progress.value = 0
   }
 
+  function resetCancelState(): void {
+    cancelRequested.value = false
+  }
+
   async function uploadSelectedFiles(
     files: PendingReelFile[],
     projectId: string,
     options?: UploadReelOptions,
-  ): Promise<void> {
+  ): Promise<UploadReelResult> {
     if (files.length === 0) {
-      return
+      throw new Error('No files selected.')
     }
 
     assetError.value = null
     finalizeError.value = null
+    cancelRequested.value = false
     isSubmitting.value = true
     progress.value = 0
 
@@ -77,19 +95,33 @@ export function useReelUpload() {
       }> = []
 
       for (let index = 0; index < files.length; index += 1) {
+        if (cancelRequested.value) {
+          throw new UploadCancelledError()
+        }
+
         const entry = files[index]!
         const slot = slots[index]!
 
+        options?.onFileQueued?.(entry.id)
         options?.onFileProgress?.(entry.id, 0)
 
-        await uploadFileWithProgress(slot, entry.file, (value) => {
-          options?.onFileProgress?.(entry.id, value)
-          progress.value = Math.round(
-            ((index + value / 100) / files.length) * 100,
-          )
-        })
+        try {
+          await uploadFileWithProgress(slot, entry.file, (value) => {
+            options?.onFileProgress?.(entry.id, value)
+            progress.value = Math.round(
+              ((index + value / 100) / files.length) * 100,
+            )
+          })
+        } catch (error) {
+          if (error instanceof UploadCancelledError || cancelRequested.value) {
+            throw new UploadCancelledError()
+          }
+
+          throw error
+        }
 
         options?.onFileProgress?.(entry.id, 100)
+        options?.onFileUploaded?.(entry.id, slot.storageKey)
 
         uploadedSources.push({
           storageKey: slot.storageKey,
@@ -100,24 +132,35 @@ export function useReelUpload() {
         })
       }
 
+      if (cancelRequested.value) {
+        throw new UploadCancelledError()
+      }
+
       isUploadingAsset.value = false
       isFinalizing.value = true
 
       const trimmedPrompt = options?.prompt?.trim()
       const trimmedName = options?.name?.trim()
 
-      await $trpc.reels.createFromUpload.mutate({
+      const reel = await $trpc.reels.createFromUpload.mutate({
         sources: uploadedSources,
         projectId,
         name: trimmedName || null,
         prompt: trimmedPrompt || null,
         autoRun: options?.autoRun === false ? false : true,
       })
+
+      return reel
     } catch (error) {
+      if (error instanceof UploadCancelledError || cancelRequested.value) {
+        throw new UploadCancelledError()
+      }
+
       if (!finalizeError.value) {
         assetError.value =
           error instanceof Error ? error.message : 'Upload failed.'
       }
+
       throw error
     } finally {
       isFinalizing.value = false
@@ -136,6 +179,7 @@ export function useReelUpload() {
     openUploadPicker,
     uploadSelectedFiles,
     cancelUpload,
+    resetCancelState,
   }
 }
 
@@ -156,3 +200,5 @@ function guessContentType(filename: string): string {
       return 'application/octet-stream'
   }
 }
+
+export { UploadCancelledError }

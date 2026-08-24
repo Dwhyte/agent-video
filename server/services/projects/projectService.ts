@@ -83,6 +83,35 @@ export async function getProjectForUser(userId: string, projectId: string) {
   return project
 }
 
+export async function deleteProjectIfUnused(userId: string, projectId: string) {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, userId },
+    include: {
+      _count: {
+        select: { reels: true },
+      },
+    },
+  })
+
+  if (!project) {
+    return { deleted: false as const, reason: 'not_found' as const }
+  }
+
+  if (project.isSystem) {
+    return { deleted: false as const, reason: 'system_project' as const }
+  }
+
+  if (project._count.reels > 0) {
+    return { deleted: false as const, reason: 'has_reels' as const }
+  }
+
+  await prisma.project.delete({
+    where: { id: project.id },
+  })
+
+  return { deleted: true as const }
+}
+
 export function serializeProject(
   project: Awaited<ReturnType<typeof listProjectsForUser>>[number],
 ) {

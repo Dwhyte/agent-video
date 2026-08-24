@@ -1,5 +1,6 @@
 import {
   createProjectForUser,
+  deleteProjectIfUnused,
   getProjectForUser,
   listProjectsForUser,
   serializeProject,
@@ -34,6 +35,14 @@ export const projectsRouter = router({
       return serializeProject(project)
     }),
   ),
+
+  deleteIfUnused: protectedProcedure
+    .input(projectIdInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () =>
+        deleteProjectIfUnused(ctx.userId, input.projectId),
+      ),
+    ),
 })
 
 export type ProjectsRouter = typeof projectsRouter

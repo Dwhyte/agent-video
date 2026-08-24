@@ -8,12 +8,19 @@ export const REEL_UPLOAD_ACCEPT =
 
 const ALLOWED_EXTENSIONS = new Set(['mov', 'mp4', 'jpg', 'jpeg', 'png'])
 
+export type PendingReelFileStatus =
+  | 'ready'
+  | 'queued'
+  | 'uploading'
+  | 'done'
+  | 'captioned'
+
 export type PendingReelFile = {
   id: string
   file: File
   previewUrl: string
   durationSeconds: number | null
-  status: 'ready' | 'uploading' | 'done'
+  status: PendingReelFileStatus
   progress: number
 }
 
@@ -101,6 +108,23 @@ export function summarizePendingFiles(files: PendingReelFile[]): string {
   }
 
   return `${stillCount} ${stillLabel} → 1 reel`
+}
+
+export function sourceDisplayTitle(filename: string): string {
+  const base = filename.replace(/\.[^.]+$/, '').trim()
+
+  return base || filename
+}
+
+export function sourceKindLabel(file: PendingReelFile): 'Take' | 'Still' {
+  return isVideoSource(file.file) ? 'Take' : 'Still'
+}
+
+export function summarizeCaptionedSources(files: PendingReelFile[]): string {
+  const count = files.length
+  const label = count === 1 ? 'source' : 'sources'
+
+  return `${count} ${label} captioned · 1 reel`
 }
 
 export async function createPendingReelFile(file: File): Promise<PendingReelFile> {
