@@ -3,6 +3,8 @@ import {
   formatReelRelativeTime,
   reelActionVerb,
   reelIsActive,
+  reelRunProgress,
+  reelRunProgressWidth,
   reelStateLine,
   reelStateMeta,
   reelTitle,
@@ -142,6 +144,20 @@ function actionButtonClass(reel: ReelSummary): string {
                   }}</span>
                 </template>
               </p>
+              <div
+                v-if="reelRunProgress(reel)"
+                class="bg-muted mt-2 h-1 overflow-hidden rounded-full"
+                role="progressbar"
+                :aria-valuenow="reelRunProgress(reel)!.current"
+                :aria-valuemin="1"
+                :aria-valuemax="reelRunProgress(reel)!.total"
+                :aria-label="reelStateLine(reel)"
+              >
+                <div
+                  class="bg-primary h-full rounded-full transition-[width] duration-300 ease-out"
+                  :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+                />
+              </div>
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
@@ -173,6 +189,10 @@ function actionButtonClass(reel: ReelSummary): string {
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none;
+  }
+
+  .bg-primary.h-full.rounded-full {
+    transition: none;
   }
 }
 </style>

@@ -203,6 +203,47 @@ export function reelIsActive(reel: ReelSummary): boolean {
   return reel.status === 'uploading' || reel.status === 'processing'
 }
 
+const RUN_PHASES = [
+  'ingest',
+  'resolve_signature',
+  'generate_clips',
+  'compose',
+  'attach_version',
+] as const
+
+export type ReelRunProgress = {
+  current: number
+  total: number
+}
+
+export function reelRunProgress(reel: ReelSummary): ReelRunProgress | null {
+  if (reel.status !== 'uploading' && reel.status !== 'processing') {
+    return null
+  }
+
+  const total = RUN_PHASES.length
+  const phase = reel.runPhase
+
+  if (!phase) {
+    return { current: 1, total }
+  }
+
+  const index = RUN_PHASES.indexOf(phase as (typeof RUN_PHASES)[number])
+  const current = index >= 0 ? index + 1 : 1
+
+  return { current, total }
+}
+
+export function reelRunProgressWidth(reel: ReelSummary): string | null {
+  const progress = reelRunProgress(reel)
+
+  if (!progress) {
+    return null
+  }
+
+  return `${(progress.current / progress.total) * 100}%`
+}
+
 export function reelCanOpenEditor(reel: ReelSummary): boolean {
   return reel.status !== 'uploaded'
 }

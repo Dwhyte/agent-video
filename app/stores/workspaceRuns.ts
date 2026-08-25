@@ -13,6 +13,7 @@ export const useWorkspaceRunsStore = defineStore('workspaceRuns', () => {
       latestVersionNumber: payload.versionNumber,
       mediaUrl: payload.mediaUrl,
       updatedAt: payload.updatedAt,
+      runPhase: payload.phase,
     }
   }
 
@@ -31,6 +32,7 @@ export const useWorkspaceRunsStore = defineStore('workspaceRuns', () => {
       latestVersionNumber: overlay.latestVersionNumber ?? reel.latestVersionNumber,
       mediaUrl: overlay.mediaUrl ?? reel.mediaUrl,
       updatedAt: overlay.updatedAt ?? reel.updatedAt,
+      runPhase: overlay.runPhase ?? reel.runPhase,
     }
   }
 

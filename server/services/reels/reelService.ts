@@ -1,5 +1,9 @@
 import { tasks } from '@trigger.dev/sdk'
 import type { PinActionTag, ReelStatus } from '@prisma/client'
+import {
+  broadcastReelRunUpdated,
+  buildReelRunUpdatedPayload,
+} from '../../lib/broadcast'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import {
@@ -151,6 +155,16 @@ export async function createReelFromUpload(
   })
 
   if (autoRun && run) {
+    await broadcastReelRunUpdated(
+      userId,
+      reel.id,
+      buildReelRunUpdatedPayload({
+        run,
+        userId,
+        reelStatus: 'processing',
+      }),
+    )
+
     await tasks.trigger(
       'generate-first-pass',
       { reelId: reel.id, runId: run.id },
@@ -199,6 +213,16 @@ export async function startFirstPass(userId: string, reelId: string) {
       headline: 'Queued…',
     },
   })
+
+  await broadcastReelRunUpdated(
+    userId,
+    reel.id,
+    buildReelRunUpdatedPayload({
+      run: updatedRun,
+      userId,
+      reelStatus: 'processing',
+    }),
+  )
 
   await tasks.trigger(
     'generate-first-pass',
@@ -320,6 +344,7 @@ export async function serializeReelSummary(
     agentHeadline: latestRun?.headline ?? null,
     signatureLabel,
     sourceCount: reel._count.sourceClips,
+    runPhase: latestRun?.phase ?? null,
   }
 }
 

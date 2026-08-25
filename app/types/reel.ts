@@ -12,6 +12,7 @@ export type ReelSummary = {
   agentHeadline: string | null
   signatureLabel: string | null
   sourceCount: number
+  runPhase: string | null
 }
 
 export type ReelRunOverlay = {
@@ -21,6 +22,7 @@ export type ReelRunOverlay = {
   latestVersionNumber?: number | null
   mediaUrl?: string | null
   updatedAt?: string
+  runPhase?: string | null
 }
 
 export type ReelRunBroadcastPayload = {

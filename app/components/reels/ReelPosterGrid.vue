@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { reelCanOpenEditor, reelRunLabel, reelTitle } from '~/lib/reel-labels'
+import {
+  reelCanOpenEditor,
+  reelIsActive,
+  reelRunLabel,
+  reelRunProgressWidth,
+  reelTitle,
+} from '~/lib/reel-labels'
 import type { ReelSummary } from '~/types/reel'
 
 withDefaults(
@@ -56,6 +62,15 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
                 {{ reelRunLabel(reel) }}
               </p>
             </div>
+            <div
+              v-if="reelIsActive(reel) && reelRunProgressWidth(reel)"
+              class="bg-white/20 absolute inset-x-0 bottom-0 h-[3px]"
+            >
+              <div
+                class="bg-primary h-full"
+                :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+              />
+            </div>
           </div>
         </div>
       </NuxtLink>
@@ -77,6 +92,15 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
               <p class="mt-0.5 truncate text-xs text-white/70">
                 {{ reelRunLabel(reel) }}
               </p>
+            </div>
+            <div
+              v-if="reelIsActive(reel) && reelRunProgressWidth(reel)"
+              class="bg-white/20 absolute inset-x-0 bottom-0 h-[3px]"
+            >
+              <div
+                class="bg-primary h-full"
+                :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+              />
             </div>
             <div class="absolute inset-0 flex items-center justify-center">
               <v-btn
