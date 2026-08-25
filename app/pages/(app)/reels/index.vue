@@ -2,7 +2,6 @@
 import { useDisplay } from "vuetify";
 
 import AppActionButton from "~/components/AppActionButton.vue";
-import ReelDropZone from "~/components/reels/ReelDropZone.vue";
 import ReelFilterChips from "~/components/reels/ReelFilterChips.vue";
 import ReelList from "~/components/reels/ReelList.vue";
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
@@ -253,25 +252,31 @@ async function startRun(reelId: string): Promise<void> {
 <template>
   <div class="flex min-h-full flex-1 flex-col">
     <Teleport v-if="isDesktop" defer to="#app-header-actions">
-      <div class="flex items-center gap-1.5">
-        <AppHeaderQueueActions
-          v-model:query="filterQuery"
-          v-model:view="viewMode"
-          v-model:status="statusFilter"
+      <div class="flex min-w-0 w-full items-center gap-4">
+        <ReelFilterChips
+          v-model="statusFilter"
+          class="min-w-0 flex-1"
+          :reels="scopedReels"
         />
-        <v-btn
-          variant="flat"
-          rounded="lg"
-          density="comfortable"
-          class="bg-foreground text-background shrink-0"
-          aria-label="New reel"
-          @click="handleNewReel"
-        >
-          <template #prepend>
-            <v-icon icon="lucide:plus" size="18" />
-          </template>
-          New reel
-        </v-btn>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <AppHeaderQueueActions
+            v-model:query="filterQuery"
+            v-model:view="viewMode"
+          />
+          <v-btn
+            variant="tonal"
+            rounded="lg"
+            color="primary"
+            density="comfortable"
+            aria-label="New reel"
+            @click="handleNewReel"
+          >
+            <!-- <template #append>
+              <v-icon icon="lucide:plus" size="18" />
+            </template> -->
+            New reel
+          </v-btn>
+        </div>
       </div>
     </Teleport>
 
@@ -310,17 +315,20 @@ async function startRun(reelId: string): Promise<void> {
       <v-progress-circular indeterminate color="primary" size="32" />
     </div>
 
-    <div v-else class="flex w-full flex-1 flex-col gap-4 px-4 py-4 md:px-6 md:py-6">
-      <ReelDropZone />
-
-      <div class="flex flex-col gap-2">
-        <ReelFilterChips v-model="statusFilter" :reels="scopedReels" />
-        <p
-          class="text-muted-foreground text-[11px] font-medium tracking-wide uppercase"
-        >
-          Newest first
-        </p>
-      </div>
+    <div
+      v-else
+      class="flex w-full flex-1 flex-col gap-4 px-4 py-4 md:px-6 md:py-6"
+    >
+      <ReelFilterChips
+        v-if="!isDesktop"
+        v-model="statusFilter"
+        :reels="scopedReels"
+      />
+      <p
+        class="text-muted-foreground text-[11px] font-medium tracking-wide uppercase"
+      >
+        Newest first
+      </p>
 
       <ReelList
         v-if="viewMode === 'list'"

@@ -76,7 +76,6 @@ async function handleSave(): Promise<void> {
         variant="tonal"
         rounded="lg"
         :disabled="isSaving"
-        size="large"
         @click="closeProjectDialog"
       >
         Cancel
@@ -87,7 +86,6 @@ async function handleSave(): Promise<void> {
         :loading="isSaving"
         @click="handleSave"
         color="primary"
-        size="large"
       >
         Save
       </v-btn>

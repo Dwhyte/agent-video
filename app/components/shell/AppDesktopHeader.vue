@@ -100,7 +100,7 @@ function openCreate(): void {
         </v-btn>
       </div>
 
-      <div class="flex min-w-0 flex-1 items-center overflow-hidden">
+      <div class="flex min-w-0 max-w-[40%] items-center overflow-hidden">
         <nav
           v-if="showBarTitle && headerLayout === 'breadcrumbs' && breadcrumbs"
           aria-label="Breadcrumb"
@@ -172,8 +172,11 @@ function openCreate(): void {
         </nav>
       </div>
 
-      <div class="flex shrink-0 items-center gap-1.5">
-        <div id="app-header-actions" class="flex items-center gap-1.5" />
+      <div class="ml-3 flex min-w-0 flex-1 items-center justify-end gap-1.5">
+        <div
+          id="app-header-actions"
+          class="flex min-w-0 w-full items-center justify-end gap-3"
+        />
 
         <template v-if="showDefaultActions">
           <v-btn

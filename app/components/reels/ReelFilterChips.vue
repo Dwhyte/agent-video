@@ -67,34 +67,44 @@ function selectChip(filter: StatusFilter): void {
 </script>
 
 <template>
-  <div class="scrollbar-thin flex min-w-0 gap-1.5 overflow-x-auto pb-0.5">
-      <v-chip
-        v-for="chip in chips"
-        :key="String(chip.filter)"
-        :variant="isActive(chip.filter) ? 'flat' : 'tonal'"
-        size="small"
-        label
-        :ripple="false"
-        class="shrink-0 font-medium whitespace-nowrap"
-        :class="
-          isActive(chip.filter)
-            ? 'bg-foreground! text-background!'
-            : 'bg-muted/60 text-muted-foreground'
-        "
-        @click="selectChip(chip.filter)"
-      >
-        <span
-          v-if="chip.filter === 'working' && chipCount('working') > 0"
-          class="bg-primary mr-1.5 inline-block size-1.5 animate-pulse rounded-full"
-          aria-hidden="true"
-        />
-        {{ chipLabel(chip.filter) }}
-        <span class="ml-1 tabular-nums opacity-70">({{ chipCount(chip.filter) }})</span>
-      </v-chip>
-    </div>
+  <div class="scrollbar-thin flex min-w-0 gap-1.5 overflow-x-auto">
+    <v-btn
+      v-for="chip in chips"
+      :key="String(chip.filter)"
+      variant="outlined"
+      rounded="lg"
+      density="comfortable"
+      class="reel-filter-btn shrink-0"
+      :class="{ 'reel-filter-btn--active': isActive(chip.filter) }"
+      :aria-pressed="isActive(chip.filter)"
+      @click="selectChip(chip.filter)"
+    >
+      <span
+        v-if="chip.filter === 'working' && chipCount('working') > 0"
+        class="bg-primary mr-1.5 inline-block size-1.5 animate-pulse rounded-full"
+        aria-hidden="true"
+      />
+      {{ chipLabel(chip.filter) }}
+      <span class="ml-1 tabular-nums opacity-70">({{ chipCount(chip.filter) }})</span>
+    </v-btn>
+  </div>
 </template>
 
 <style scoped>
+.reel-filter-btn {
+  color: var(--muted-foreground);
+}
+
+.reel-filter-btn--active {
+  background-color: var(--foreground) !important;
+  border-color: var(--foreground) !important;
+  color: var(--background) !important;
+}
+
+.reel-filter-btn--active :deep(.v-btn__overlay) {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none;

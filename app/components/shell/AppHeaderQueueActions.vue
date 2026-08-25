@@ -1,27 +1,17 @@
 <script setup lang="ts">
-const query = defineModel<string>('query', { default: '' })
-const view = defineModel<'list' | 'grid'>('view', { default: 'list' })
-const status = defineModel<string | null>('status', { default: null })
+const query = defineModel<string>("query", { default: "" });
+const view = defineModel<"list" | "grid">("view", { default: "list" });
 
 const viewOptions = [
-  { title: 'List', value: 'list' },
-  { title: 'Grid', value: 'grid' },
-] as const
+  { title: "List", value: "list" },
+  { title: "Grid", value: "grid" },
+] as const;
 
-const statusOptions = [
-  { title: 'All statuses', value: null },
-  { title: 'Working', value: 'working' },
-  { title: 'Done', value: 'ready' },
-  { title: 'Ready to run', value: 'uploaded' },
-  { title: 'Published', value: 'approved' },
-  { title: 'Failed', value: 'failed' },
-] as const
-
-const viewLabel = computed(() => (view.value === 'grid' ? 'Grid' : 'List'))
+const viewLabel = computed(() => (view.value === "grid" ? "Grid" : "List"));
 </script>
 
 <template>
-  <div class="flex items-center gap-1.5">
+  <div class="flex shrink-0 items-center gap-1.5">
     <v-text-field
       v-model="query"
       class="app-header-filter-field w-[184px]"
@@ -44,36 +34,6 @@ const viewLabel = computed(() => (view.value === 'grid' ? 'Grid' : 'List'))
       <template #activator="{ props: activatorProps }">
         <v-btn
           v-bind="activatorProps"
-          icon
-          variant="text"
-          rounded="lg"
-          density="comfortable"
-          aria-label="Filter by status"
-        >
-          <v-icon icon="lucide:list-filter" size="18" />
-        </v-btn>
-      </template>
-
-      <v-card flat rounded="lg" min-width="220" class="overflow-hidden">
-        <v-list class="bg-transparent p-0!" density="compact" color="primary" nav :lines="false">
-          <v-list-item
-            v-for="option in statusOptions"
-            :key="option.title"
-            rounded="lg"
-            class="mx-1 my-0.5"
-            :active="status === option.value"
-            @click="status = option.value"
-          >
-            <v-list-item-title>{{ option.title }}</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-card>
-    </v-menu>
-
-    <v-menu location="bottom end" offset="6" :close-on-content-click="true">
-      <template #activator="{ props: activatorProps }">
-        <v-btn
-          v-bind="activatorProps"
           variant="outlined"
           rounded="lg"
           density="comfortable"
@@ -88,7 +48,13 @@ const viewLabel = computed(() => (view.value === 'grid' ? 'Grid' : 'List'))
       </template>
 
       <v-card flat rounded="lg" min-width="220" class="overflow-hidden">
-        <v-list class="bg-transparent p-0!" density="compact" color="primary" nav :lines="false">
+        <v-list
+          class="bg-transparent p-0!"
+          density="compact"
+          color="primary"
+          nav
+          :lines="false"
+        >
           <v-list-item
             v-for="option in viewOptions"
             :key="option.value"
