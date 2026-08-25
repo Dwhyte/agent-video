@@ -30,16 +30,22 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 </script>
 
 <template>
-  <div
-    class="reel-poster-grid flex gap-4"
+  <TransitionGroup
+    name="reel-poster"
+    tag="div"
+    class="reel-poster-grid relative flex gap-4"
     :class="layout === 'scroll' ? 'reel-poster-grid--scroll overflow-x-auto pb-2' : 'flex-wrap'"
   >
-    <template v-for="reel in reels" :key="reel.id">
+    <div
+      v-for="reel in reels"
+      :key="reel.id"
+      class="reel-poster-card group"
+      :class="{ 'shrink-0': layout === 'scroll' }"
+    >
       <NuxtLink
         v-if="reelCanOpenEditor(reel)"
         :to="`/reels/${reel.id}`"
-        class="reel-poster-card group no-underline"
-        :class="{ 'shrink-0': layout === 'scroll' }"
+        class="block no-underline"
       >
         <div class="reel-poster-card__frame overflow-hidden rounded-2xl bg-shell-ink">
           <div class="relative aspect-9/16 w-[148px] md:w-[168px]">
@@ -75,11 +81,7 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
         </div>
       </NuxtLink>
 
-      <div
-        v-else
-        class="reel-poster-card group"
-        :class="{ 'shrink-0': layout === 'scroll' }"
-      >
+      <div v-else>
         <div class="reel-poster-card__frame overflow-hidden rounded-2xl bg-shell-ink">
           <div class="relative aspect-9/16 w-[148px] md:w-[168px]">
             <div class="flex size-full items-center justify-center bg-[#17171e]">
@@ -117,8 +119,8 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
           </div>
         </div>
       </div>
-    </template>
-  </div>
+    </div>
+  </TransitionGroup>
 </template>
 
 <style scoped>
@@ -129,6 +131,35 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 
 .reel-poster-card {
   scroll-snap-align: start;
+}
+
+.reel-poster-enter-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.reel-poster-leave-active {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.reel-poster-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.reel-poster-leave-to {
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+.reel-poster-move {
+  transition: transform 180ms ease;
 }
 
 .reel-poster-card__frame {
@@ -149,6 +180,12 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 
   .reel-poster-card:hover .reel-poster-card__frame {
     transform: none;
+  }
+
+  .reel-poster-enter-active,
+  .reel-poster-leave-active,
+  .reel-poster-move {
+    transition: none;
   }
 }
 </style>

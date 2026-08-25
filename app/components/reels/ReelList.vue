@@ -65,21 +65,37 @@ function actionButtonClass(reel: ReelSummary): string {
 </script>
 
 <template>
-  <div v-if="groups.length === 0" class="py-10 text-center">
-    <p class="text-muted-foreground text-sm">{{ emptyMessage }}</p>
-  </div>
+  <Transition name="reel-list-empty" mode="out-in">
+    <p
+      v-if="groups.length === 0"
+      key="empty"
+      class="text-muted-foreground py-10 text-center text-sm"
+    >
+      {{ emptyMessage }}
+    </p>
 
-  <div v-else class="flex flex-col gap-6">
-    <section v-for="group in groups" :key="group.key">
-      <h2
-        class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
-      >
-        {{ group.label }}
-        <span class="tabular-nums">{{ group.count }}</span>
-      </h2>
+    <TransitionGroup
+      v-else
+      key="groups"
+      name="reel-list-group"
+      tag="div"
+      class="flex flex-col gap-6"
+    >
+      <section v-for="group in groups" :key="group.key">
+        <h2
+          class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
+        >
+          {{ group.label }}
+          <span class="tabular-nums">{{ group.count }}</span>
+        </h2>
 
-      <ul class="flex flex-col gap-2" role="list">
-        <li v-for="reel in group.reels" :key="reel.id">
+        <TransitionGroup
+          name="reel-list-row"
+          tag="ul"
+          class="relative flex flex-col gap-2"
+          role="list"
+        >
+          <li v-for="reel in group.reels" :key="reel.id">
           <article
             class="border-border bg-card hover:bg-muted/20 flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
             :class="{
@@ -180,18 +196,78 @@ function actionButtonClass(reel: ReelSummary): string {
             </div>
           </article>
         </li>
-      </ul>
-    </section>
-  </div>
+        </TransitionGroup>
+      </section>
+    </TransitionGroup>
+  </Transition>
 </template>
 
 <style scoped>
+.reel-list-empty-enter-active,
+.reel-list-empty-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.reel-list-empty-enter-from,
+.reel-list-empty-leave-to {
+  opacity: 0;
+}
+
+.reel-list-group-enter-active,
+.reel-list-row-enter-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.reel-list-group-leave-active,
+.reel-list-row-leave-active {
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.reel-list-row-leave-active {
+  position: absolute;
+  z-index: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.reel-list-group-enter-from,
+.reel-list-row-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.reel-list-group-leave-to,
+.reel-list-row-leave-to {
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+.reel-list-group-move,
+.reel-list-row-move {
+  transition: transform 180ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none;
   }
 
   .bg-primary.h-full.rounded-full {
+    transition: none;
+  }
+
+  .reel-list-empty-enter-active,
+  .reel-list-empty-leave-active,
+  .reel-list-group-enter-active,
+  .reel-list-group-leave-active,
+  .reel-list-group-move,
+  .reel-list-row-enter-active,
+  .reel-list-row-leave-active,
+  .reel-list-row-move {
     transition: none;
   }
 }

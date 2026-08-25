@@ -339,25 +339,79 @@ async function startRun(reelId: string): Promise<void> {
         @open="handleOpenReel"
       />
 
-      <div v-else-if="reelGroups.length === 0" class="py-10 text-center">
-        <p class="text-muted-foreground text-sm">{{ emptyMessage }}</p>
-      </div>
+      <Transition v-else name="reel-grid-empty" mode="out-in">
+        <p
+          v-if="reelGroups.length === 0"
+          key="empty"
+          class="text-muted-foreground py-10 text-center text-sm"
+        >
+          {{ emptyMessage }}
+        </p>
 
-      <div v-else class="flex flex-col gap-6">
-        <section v-for="group in reelGroups" :key="group.key">
-          <h2
-            class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
-          >
-            {{ group.label }}
-            <span class="tabular-nums">{{ group.count }}</span>
-          </h2>
-          <ReelPosterGrid
-            :reels="group.reels"
-            :starting-run-ids="startingRunIds"
-            @run="startRun"
-          />
-        </section>
-      </div>
+        <TransitionGroup
+          v-else
+          key="groups"
+          name="reel-grid-group"
+          tag="div"
+          class="flex flex-col gap-6"
+        >
+          <section v-for="group in reelGroups" :key="group.key">
+            <h2
+              class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
+            >
+              {{ group.label }}
+              <span class="tabular-nums">{{ group.count }}</span>
+            </h2>
+            <ReelPosterGrid
+              :reels="group.reels"
+              :starting-run-ids="startingRunIds"
+              @run="startRun"
+            />
+          </section>
+        </TransitionGroup>
+      </Transition>
     </div>
   </div>
 </template>
+
+<style scoped>
+.reel-grid-empty-enter-active,
+.reel-grid-empty-leave-active,
+.reel-grid-group-enter-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.reel-grid-group-leave-active {
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.reel-grid-empty-enter-from,
+.reel-grid-empty-leave-to,
+.reel-grid-group-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.reel-grid-group-leave-to {
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+.reel-grid-group-move {
+  transition: transform 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-grid-empty-enter-active,
+  .reel-grid-empty-leave-active,
+  .reel-grid-group-enter-active,
+  .reel-grid-group-leave-active,
+  .reel-grid-group-move {
+    transition: none;
+  }
+}
+</style>
