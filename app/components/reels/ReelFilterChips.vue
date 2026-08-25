@@ -71,7 +71,7 @@ function selectChip(filter: StatusFilter): void {
     <v-btn
       v-for="chip in chips"
       :key="String(chip.filter)"
-      variant="outlined"
+      variant="tonal"
       rounded="lg"
       density="compact"
       class="reel-filter-btn shrink-0"

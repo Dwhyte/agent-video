@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReelRowOverflowMenu from "~/components/reels/ReelRowOverflowMenu.vue";
 import {
   formatReelRelativeTime,
   reelActionVerb,
@@ -172,18 +173,21 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                 formatReelRelativeTime(reel.updatedAt)
               }}</span>
 
-              <v-btn
-                v-if="reelActionVerb(reel)"
-                variant="outlined"
-                rounded="lg"
-                density="comfortable"
-                class="reel-row-btn"
-                :class="{ 'reel-row-btn--open': reel.status === 'ready' }"
-                :loading="isStartingRun(reel.id, startingRunIds)"
-                @click="handleAction(reel, $event)"
-              >
-                {{ reelActionVerb(reel) }}
-              </v-btn>
+              <div class="flex shrink-0 items-center gap-1">
+                <v-btn
+                  v-if="reelActionVerb(reel)"
+                  variant="outlined"
+                  rounded="lg"
+                  density="comfortable"
+                  class="reel-row-btn"
+                  :class="{ 'reel-row-btn--open': reel.status === 'ready' }"
+                  :loading="isStartingRun(reel.id, startingRunIds)"
+                  @click="handleAction(reel, $event)"
+                >
+                  {{ reelActionVerb(reel) }}
+                </v-btn>
+                <ReelRowOverflowMenu />
+              </div>
             </div>
           </article>
         </li>

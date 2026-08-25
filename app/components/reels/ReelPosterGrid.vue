@@ -31,16 +31,21 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 
 <template>
   <TransitionGroup
+    appear
     name="reel-poster"
     tag="div"
     class="reel-poster-grid relative flex gap-4"
     :class="layout === 'scroll' ? 'reel-poster-grid--scroll overflow-x-auto pb-2' : 'flex-wrap'"
   >
     <div
-      v-for="reel in reels"
+      v-for="(reel, index) in reels"
       :key="reel.id"
       class="reel-poster-card group"
-      :class="{ 'shrink-0': layout === 'scroll' }"
+      :class="{
+        'reel-poster-card--lead': index === 0,
+        'shrink-0': layout === 'scroll',
+      }"
+      :style="{ '--stagger-index': index }"
     >
       <NuxtLink
         v-if="reelCanOpenEditor(reel)"
@@ -133,10 +138,12 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   scroll-snap-align: start;
 }
 
-.reel-poster-enter-active {
+.reel-poster-enter-active,
+.reel-poster-appear-active {
   transition:
-    opacity 180ms ease,
-    transform 180ms ease;
+    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--stagger-index, 0) * 95ms);
 }
 
 .reel-poster-leave-active {
@@ -144,13 +151,20 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   z-index: 0;
   pointer-events: none;
   transition:
-    opacity 120ms ease,
-    transform 120ms ease;
+    opacity 160ms ease,
+    transform 160ms ease;
+  transition-delay: 0ms;
 }
 
-.reel-poster-enter-from {
+.reel-poster-enter-from,
+.reel-poster-appear-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateX(-16px);
+}
+
+.reel-poster-card--lead.reel-poster-enter-from,
+.reel-poster-card--lead.reel-poster-appear-from {
+  transform: none;
 }
 
 .reel-poster-leave-to {
@@ -159,7 +173,7 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 }
 
 .reel-poster-move {
-  transition: transform 180ms ease;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reel-poster-card__frame {
@@ -183,6 +197,7 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   }
 
   .reel-poster-enter-active,
+  .reel-poster-appear-active,
   .reel-poster-leave-active,
   .reel-poster-move {
     transition: none;
