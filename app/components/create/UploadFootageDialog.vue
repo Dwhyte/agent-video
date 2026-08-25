@@ -76,6 +76,7 @@ const sessionCreatedProjectId = ref<string | null>(null);
 const uploadedStorageKeys = ref<string[]>([]);
 const createdReelId = ref<string | null>(null);
 const cancelConfirmOpen = ref(false);
+const discardConfirmOpen = ref(false);
 const isCancelling = ref(false);
 
 const projectItems = computed(() =>
@@ -88,6 +89,14 @@ const projectItems = computed(() =>
 const showProjectSearch = computed(() => projects.value.length >= 8);
 
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
+
+const hasDraftWork = computed(
+  () =>
+    pendingFiles.value.length > 0 ||
+    reelName.value.trim() !== "" ||
+    prompt.value.trim() !== "" ||
+    pickerMode.value === "new",
+);
 
 const SOURCE_STAGGER_MS = 60;
 
@@ -230,6 +239,7 @@ function resetDialogState(): void {
   uploadedStorageKeys.value = [];
   createdReelId.value = null;
   cancelConfirmOpen.value = false;
+  discardConfirmOpen.value = false;
   isCancelling.value = false;
   resetCancelState();
 }
@@ -411,7 +421,15 @@ function resetFilesToReady(): void {
   }));
 }
 
-function handleCancel(): void {
+function onUploadOpenChange(value: boolean): void {
+  if (value) {
+    return;
+  }
+
+  requestClose();
+}
+
+function requestClose(): void {
   if (phase.value === "uploading" && canCancelUpload.value) {
     cancelConfirmOpen.value = true;
     return;
@@ -422,9 +440,25 @@ function handleCancel(): void {
     return;
   }
 
-  if (!isBusy.value) {
-    closeCreateUpload();
+  if (isBusy.value) {
+    return;
   }
+
+  if (hasDraftWork.value) {
+    discardConfirmOpen.value = true;
+    return;
+  }
+
+  closeCreateUpload();
+}
+
+function confirmDiscardDraft(): void {
+  discardConfirmOpen.value = false;
+  closeCreateUpload();
+}
+
+function handleCancel(): void {
+  requestClose();
 }
 
 async function confirmCancelUpload(): Promise<void> {
@@ -567,12 +601,13 @@ async function handleOpenReel(): Promise<void> {
 
 <template>
   <AppPaperDialog
-    v-model="uploadOpen"
+    :model-value="uploadOpen"
     :title="dialogTitle"
     :subtitle="dialogSubtitle"
     :max-width="650"
     persistent
     :close-disabled="dialogCloseDisabled"
+    @update:model-value="onUploadOpenChange"
   >
     <div class="flex flex-col gap-4">
       <Transition name="upload-phase" mode="out-in">
@@ -891,6 +926,42 @@ async function handleOpenReel(): Promise<void> {
           @click="confirmCancelUpload"
         >
           Cancel upload
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog
+    v-model="discardConfirmOpen"
+    max-width="400"
+    persistent
+    scrim="rgba(0, 0, 0, 0.45)"
+  >
+    <v-card class="rounded-2xl bg-white">
+      <v-card-text class="px-5 pt-5 pb-2">
+        <p class="text-lg font-semibold tracking-tight text-[#111111]">
+          Are you sure?
+        </p>
+        <p class="text-muted-foreground text-body-sm mt-2 leading-relaxed">
+          You'll lose the files and details you've added for this reel.
+        </p>
+      </v-card-text>
+      <v-card-actions class="px-5 pt-2 pb-5">
+        <v-btn
+          variant="tonal"
+          rounded="lg"
+          @click="discardConfirmOpen = false"
+        >
+          Keep editing
+        </v-btn>
+        <v-spacer />
+        <v-btn
+          color="error"
+          variant="flat"
+          rounded="lg"
+          @click="confirmDiscardDraft"
+        >
+          Discard
         </v-btn>
       </v-card-actions>
     </v-card>

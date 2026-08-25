@@ -50,18 +50,6 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
     emit("open", reel.id);
   }
 }
-
-function actionButtonClass(reel: ReelSummary): string {
-  if (reel.status === "ready") {
-    return "bg-foreground text-background";
-  }
-
-  if (reel.status === "failed") {
-    return "";
-  }
-
-  return "";
-}
 </script>
 
 <template>
@@ -82,12 +70,15 @@ function actionButtonClass(reel: ReelSummary): string {
       class="flex flex-col gap-6"
     >
       <section v-for="group in groups" :key="group.key">
-        <h2
-          class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
-        >
-          {{ group.label }}
-          <span class="tabular-nums">{{ group.count }}</span>
-        </h2>
+        <div class="mb-2 flex items-center gap-3">
+          <h2
+            class="text-muted-foreground shrink-0 text-[11px] font-semibold tracking-wide uppercase"
+          >
+            {{ group.label }}
+            <span class="tabular-nums">{{ group.count }}</span>
+          </h2>
+          <div class="bg-border h-px min-w-0 flex-1" aria-hidden="true" />
+        </div>
 
         <TransitionGroup
           name="reel-list-row"
@@ -176,18 +167,18 @@ function actionButtonClass(reel: ReelSummary): string {
               </div>
             </div>
 
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="flex shrink-0 items-center gap-3">
               <span class="text-muted-foreground hidden text-xs sm:inline">{{
                 formatReelRelativeTime(reel.updatedAt)
               }}</span>
 
               <v-btn
                 v-if="reelActionVerb(reel)"
-                variant="flat"
-                :color="reel.status === 'failed' ? 'error' : undefined"
-                size="small"
+                variant="outlined"
                 rounded="lg"
-                :class="actionButtonClass(reel)"
+                density="comfortable"
+                class="reel-row-btn"
+                :class="{ 'reel-row-btn--open': reel.status === 'ready' }"
                 :loading="isStartingRun(reel.id, startingRunIds)"
                 @click="handleAction(reel, $event)"
               >
@@ -203,6 +194,20 @@ function actionButtonClass(reel: ReelSummary): string {
 </template>
 
 <style scoped>
+.reel-row-btn {
+  min-width: 4.5rem;
+}
+
+.reel-row-btn--open {
+  background-color: var(--foreground) !important;
+  border-color: var(--foreground) !important;
+  color: var(--background) !important;
+}
+
+.reel-row-btn--open :deep(.v-btn__overlay) {
+  opacity: 0;
+}
+
 .reel-list-empty-enter-active,
 .reel-list-empty-leave-active {
   transition: opacity 180ms ease;

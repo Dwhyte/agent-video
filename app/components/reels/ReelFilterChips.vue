@@ -73,7 +73,7 @@ function selectChip(filter: StatusFilter): void {
       :key="String(chip.filter)"
       variant="outlined"
       rounded="lg"
-      density="comfortable"
+      density="compact"
       class="reel-filter-btn shrink-0"
       :class="{ 'reel-filter-btn--active': isActive(chip.filter) }"
       :aria-pressed="isActive(chip.filter)"
@@ -85,7 +85,9 @@ function selectChip(filter: StatusFilter): void {
         aria-hidden="true"
       />
       {{ chipLabel(chip.filter) }}
-      <span class="ml-1 tabular-nums opacity-70">({{ chipCount(chip.filter) }})</span>
+      <span class="ml-1 tabular-nums opacity-70"
+        >({{ chipCount(chip.filter) }})</span
+      >
     </v-btn>
   </div>
 </template>

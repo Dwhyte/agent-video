@@ -356,12 +356,15 @@ async function startRun(reelId: string): Promise<void> {
           class="flex flex-col gap-6"
         >
           <section v-for="group in reelGroups" :key="group.key">
-            <h2
-              class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
-            >
-              {{ group.label }}
-              <span class="tabular-nums">{{ group.count }}</span>
-            </h2>
+            <div class="mb-2 flex items-center gap-3">
+              <h2
+                class="text-muted-foreground shrink-0 text-[11px] font-semibold tracking-wide uppercase"
+              >
+                {{ group.label }}
+                <span class="tabular-nums">{{ group.count }}</span>
+              </h2>
+              <div class="bg-border h-px min-w-0 flex-1" aria-hidden="true" />
+            </div>
             <ReelPosterGrid
               :reels="group.reels"
               :starting-run-ids="startingRunIds"
