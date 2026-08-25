@@ -10,9 +10,9 @@ const viewOptions = [
 
 const statusOptions = [
   { title: 'All statuses', value: null },
+  { title: 'Working', value: 'working' },
+  { title: 'Done', value: 'ready' },
   { title: 'Ready to run', value: 'uploaded' },
-  { title: 'Ready', value: 'ready' },
-  { title: 'Processing', value: 'processing' },
   { title: 'Published', value: 'approved' },
   { title: 'Failed', value: 'failed' },
 ] as const

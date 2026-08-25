@@ -1,5 +1,81 @@
 import type { ReelSummary } from '~/types/reel'
 
+export type ReelBucket =
+  | 'working'
+  | 'done'
+  | 'published'
+  | 'ready_to_run'
+  | 'failed'
+
+export type ReelActionVerb = 'Watch' | 'Open' | 'View' | 'Run' | null
+
+const BUCKET_ORDER: ReelBucket[] = [
+  'working',
+  'done',
+  'failed',
+  'ready_to_run',
+  'published',
+]
+
+export function reelBucket(status: string): ReelBucket {
+  if (status === 'uploading' || status === 'processing') {
+    return 'working'
+  }
+
+  if (status === 'ready') {
+    return 'done'
+  }
+
+  if (status === 'approved') {
+    return 'published'
+  }
+
+  if (status === 'uploaded') {
+    return 'ready_to_run'
+  }
+
+  return 'failed'
+}
+
+export function reelBucketLabel(bucket: ReelBucket): string {
+  switch (bucket) {
+    case 'working':
+      return 'Working'
+    case 'done':
+      return 'Done'
+    case 'published':
+      return 'Published'
+    case 'ready_to_run':
+      return 'Ready to run'
+    case 'failed':
+      return 'Failed'
+  }
+}
+
+export function reelBucketOrder(): readonly ReelBucket[] {
+  return BUCKET_ORDER
+}
+
+/** Map header status filter values to bucket checks. */
+export function reelMatchesStatusFilter(
+  reel: ReelSummary,
+  statusFilter: string | null,
+): boolean {
+  if (statusFilter === null) {
+    return true
+  }
+
+  if (statusFilter === 'working') {
+    return reelBucket(reel.status) === 'working'
+  }
+
+  if (statusFilter === 'uploaded') {
+    return reel.status === 'uploaded'
+  }
+
+  return reel.status === statusFilter
+}
+
 export function reelTitle(reel: Pick<ReelSummary, 'id' | 'name'>): string {
   const trimmedName = reel.name?.trim()
 
@@ -10,7 +86,47 @@ export function reelTitle(reel: Pick<ReelSummary, 'id' | 'name'>): string {
   return `Reel ${reel.id.slice(0, 8)}`
 }
 
-export function reelRunLabel(reel: ReelSummary): string {
+export function reelVersionTag(reel: ReelSummary): string | null {
+  if (reelBucket(reel.status) === 'working') {
+    return null
+  }
+
+  if (reel.status === 'uploaded') {
+    return 'no run yet'
+  }
+
+  const version = reel.latestVersionNumber
+
+  if (version === null) {
+    return null
+  }
+
+  return `v${version}`
+}
+
+export function reelStateLine(reel: ReelSummary): string {
+  const headline = reel.agentHeadline?.trim()
+
+  if (reel.status === 'uploading') {
+    return headline ? `Uploading · ${headline}` : 'Uploading'
+  }
+
+  if (reel.status === 'processing') {
+    return headline
+      ? `Running signature · ${headline}`
+      : 'Running signature'
+  }
+
+  if (reel.status === 'ready') {
+    const version = reel.latestVersionNumber
+
+    if (version === null || version <= 1) {
+      return 'Done · first cut'
+    }
+
+    return `Done · v${version}`
+  }
+
   if (reel.status === 'approved') {
     return 'Published'
   }
@@ -19,67 +135,68 @@ export function reelRunLabel(reel: ReelSummary): string {
     return 'Ready to run'
   }
 
-  if (reel.status === 'processing') {
-    return 'Running signature'
-  }
-
-  if (reel.status === 'uploading') {
-    return 'Uploading…'
-  }
-
-  if (reel.status === 'failed') {
-    return 'Run failed'
-  }
-
-  const version = reel.latestVersionNumber ?? 1
-
-  return `Last run · v${version}`
+  return 'Run failed'
 }
 
-export function reelAgentLabel(reel: ReelSummary): string {
-  if (reel.status === 'uploading') {
-    return 'Uploading footage…'
+export function reelStateMeta(reel: ReelSummary): string {
+  const count = reel.sourceCount ?? 0
+  const sourceLabel =
+    count === 1 ? '1 source' : `${count} sources`
+  const clipLabel =
+    count === 1 ? '1 clip' : `${count} clips`
+
+  if (reel.status === 'uploading' || reel.status === 'processing') {
+    return `${sourceLabel} in`
   }
 
   if (reel.status === 'uploaded') {
-    return '—'
-  }
-
-  if (reel.status === 'processing') {
-    return reel.agentHeadline ?? 'Running signature…'
+    return `${clipLabel} waiting, never run`
   }
 
   if (reel.status === 'failed') {
-    return 'Run failed.'
+    const reason = reel.agentHeadline?.trim()
+
+    return reason || 'Run failed'
   }
 
-  return '—'
+  if (reel.status === 'ready') {
+    return reel.latestVersionNumber
+      ? `v${reel.latestVersionNumber}`
+      : 'first cut'
+  }
+
+  if (reel.status === 'approved') {
+    const version = reel.latestVersionNumber
+
+    return version ? `v${version}` : ''
+  }
+
+  return ''
 }
 
-export function reelListSubtitle(reel: ReelSummary): string {
-  const headline = reel.agentHeadline?.trim()
-
-  if (headline) {
-    return headline
+export function reelActionVerb(reel: ReelSummary): ReelActionVerb {
+  if (reel.status === 'uploading' || reel.status === 'processing') {
+    return 'Watch'
   }
 
-  if (reel.status === 'processing') {
-    return 'Running signature'
+  if (reel.status === 'ready') {
+    return 'Open'
   }
 
-  if (reel.status === 'uploading') {
-    return 'Uploading footage'
-  }
-
-  if (reel.status === 'failed') {
-    return 'Run failed'
+  if (reel.status === 'approved') {
+    return 'View'
   }
 
   if (reel.status === 'uploaded') {
-    return reel.projectName ? `${reel.projectName} · Ready to run` : 'Ready to run'
+    return 'Run'
   }
 
-  return reel.projectName
+  return null
+}
+
+/** Chip / poster label — bucket name for list, legacy compat for posters. */
+export function reelRunLabel(reel: ReelSummary): string {
+  return reelBucketLabel(reelBucket(reel.status))
 }
 
 export function reelIsActive(reel: ReelSummary): boolean {
@@ -91,36 +208,65 @@ export function reelCanOpenEditor(reel: ReelSummary): boolean {
 }
 
 export function reelStatusColor(status: string): string {
-  if (status === 'ready') {
-    return 'success'
-  }
+  const bucket = reelBucket(status)
 
-  if (status === 'uploaded') {
-    return 'info'
-  }
-
-  if (status === 'processing' || status === 'uploading') {
-    return 'warning'
-  }
-
-  if (status === 'approved') {
+  if (bucket === 'done') {
     return 'primary'
   }
 
-  if (status === 'failed') {
+  if (bucket === 'ready_to_run') {
+    return 'info'
+  }
+
+  if (bucket === 'working') {
+    return 'warning'
+  }
+
+  if (bucket === 'published') {
+    return 'default'
+  }
+
+  if (bucket === 'failed') {
     return 'error'
   }
 
   return 'default'
 }
 
-export function formatReelModified(value: string): string {
-  return new Date(value).toLocaleString(undefined, {
+export function formatReelRelativeTime(value: string): string {
+  const then = new Date(value).getTime()
+  const now = Date.now()
+  const diffMs = now - then
+
+  if (diffMs < 60_000) {
+    return 'now'
+  }
+
+  const minutes = Math.floor(diffMs / 60_000)
+
+  if (minutes < 60) {
+    return `${minutes}m`
+  }
+
+  const hours = Math.floor(minutes / 60)
+
+  if (hours < 24) {
+    return `${hours}h`
+  }
+
+  const days = Math.floor(hours / 24)
+
+  if (days === 1) {
+    return 'Yesterday'
+  }
+
+  if (days < 7) {
+    return `${days}d`
+  }
+
+  return new Date(value).toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
   })
 }
 
@@ -128,9 +274,9 @@ export function reelFilterHaystack(reel: ReelSummary): string {
   return [
     reelTitle(reel),
     reel.projectName,
-    reelRunLabel(reel),
-    reelAgentLabel(reel),
-    reel.signatureLabel ?? '',
+    reelStateLine(reel),
+    reelStateMeta(reel),
+    reelBucketLabel(reelBucket(reel.status)),
     reel.status,
   ]
     .join(' ')

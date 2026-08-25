@@ -42,6 +42,7 @@ const {
   closeCreateUpload,
   destinationProjectId,
   setDestinationProjectId,
+  consumePendingUploadFiles,
 } = useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
 const {
@@ -193,6 +194,12 @@ watch(uploadOpen, (open) => {
   if (open) {
     void loadProjects();
     resetDialogState();
+    const seeded = consumePendingUploadFiles();
+
+    if (seeded.length > 0) {
+      void addFilesFromList(seeded);
+    }
+
     window.addEventListener("keydown", handleWindowKeydown);
     return;
   }

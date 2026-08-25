@@ -30,6 +30,9 @@ const listReelInclude = {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
   },
+  _count: {
+    select: { sourceClips: true },
+  },
 }
 
 export async function listReelsForUser(
@@ -316,6 +319,7 @@ export async function serializeReelSummary(
       : null,
     agentHeadline: latestRun?.headline ?? null,
     signatureLabel,
+    sourceCount: reel._count.sourceClips,
   }
 }
 

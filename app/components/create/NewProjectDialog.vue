@@ -4,7 +4,13 @@ import { useCreateSheet } from "~/composables/useCreateSheet";
 
 const { $trpc } = useNuxtApp();
 const router = useRouter();
-const { projectOpen, closeProjectDialog } = useCreateSheet();
+const {
+  projectOpen,
+  closeProjectDialog,
+  projectDialogStayOnReels,
+  setDestinationProjectId,
+  notifyProjectCreated,
+} = useCreateSheet();
 
 const projectName = ref("");
 const saveError = ref<string | null>(null);
@@ -34,6 +40,13 @@ async function handleSave(): Promise<void> {
       name: projectName.value.trim(),
     });
     closeProjectDialog();
+    setDestinationProjectId(created.id);
+
+    if (projectDialogStayOnReels.value) {
+      notifyProjectCreated(created.id);
+      return;
+    }
+
     await router.push(`/project/${created.id}`);
   } catch (error) {
     saveError.value =

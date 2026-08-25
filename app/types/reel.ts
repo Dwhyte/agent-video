@@ -11,6 +11,7 @@ export type ReelSummary = {
   updatedAt: string
   agentHeadline: string | null
   signatureLabel: string | null
+  sourceCount: number
 }
 
 export type ReelRunOverlay = {

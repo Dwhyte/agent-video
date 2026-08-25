@@ -2,11 +2,17 @@
 import { useDisplay } from "vuetify";
 
 import AppActionButton from "~/components/AppActionButton.vue";
+import ReelDropZone from "~/components/reels/ReelDropZone.vue";
+import ReelFilterChips from "~/components/reels/ReelFilterChips.vue";
+import ReelList from "~/components/reels/ReelList.vue";
+import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
+import ReelProjectsPanel from "~/components/reels/ReelProjectsPanel.vue";
 import AppHeaderQueueActions from "~/components/shell/AppHeaderQueueActions.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
-import { reelFilterHaystack } from "~/lib/reel-labels";
+import { reelFilterHaystack, reelMatchesStatusFilter } from "~/lib/reel-labels";
+import { groupReelsForScope } from "~/lib/reel-list-groups";
 import { usePageViewStore } from "~/stores/pageView";
 import { useRealtimeStore } from "~/stores/realtime";
 import { useWorkspaceRunsStore } from "~/stores/workspaceRuns";
@@ -22,10 +28,20 @@ definePageMeta({
   appHeaderBottomBorder: true,
 });
 
+type ProjectOption = {
+  id: string;
+  name: string;
+  isSystem: boolean;
+};
+
 const display = useDisplay();
 const isDesktop = computed(() => display.mdAndUp.value);
 const { $trpc } = useNuxtApp();
-const { openUploadDialog } = useCreateSheet();
+const {
+  openUploadDialog,
+  setDestinationProjectId,
+  consumeLastCreatedProjectId,
+} = useCreateSheet();
 const { tick: reelsRefreshTick } = useReelsRefresh();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const pageView = usePageViewStore();
@@ -33,9 +49,11 @@ const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
 
 const reels = ref<ReelSummary[]>([]);
+const projects = ref<ProjectOption[]>([]);
 const isLoading = ref(true);
 const filterQuery = ref("");
 const statusFilter = ref<string | null>(null);
+const selectedProjectId = ref<string | null>(null);
 const startingRunIds = ref<Set<string>>(new Set());
 
 const viewMode = computed({
@@ -45,39 +63,102 @@ const viewMode = computed({
 
 const mergedReels = computed(() => workspaceRuns.mergeReels(reels.value));
 
+const scopedReels = computed(() => {
+  if (selectedProjectId.value === null) {
+    return mergedReels.value;
+  }
+
+  return mergedReels.value.filter(
+    (reel) => reel.projectId === selectedProjectId.value,
+  );
+});
+
 const visibleReels = computed(() => {
   const needle = filterQuery.value.trim().toLowerCase();
 
-  return mergedReels.value.filter((reel) => {
-    if (statusFilter.value !== null && reel.status !== statusFilter.value) {
-      return false;
-    }
+  return scopedReels.value
+    .filter((reel) => reelMatchesStatusFilter(reel, statusFilter.value))
+    .filter((reel) => {
+      if (needle === "") {
+        return true;
+      }
 
-    if (needle === "") {
-      return true;
-    }
-
-    return reelFilterHaystack(reel).includes(needle);
-  });
+      return reelFilterHaystack(reel).includes(needle);
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
 });
+
+const reelGroups = computed(() =>
+  groupReelsForScope(visibleReels.value, selectedProjectId.value),
+);
+
+const selectedProject = computed(() =>
+  projects.value.find((project) => project.id === selectedProjectId.value),
+);
+
+const mobileProjectItems = computed(() => [
+  { title: "All reels", value: null },
+  ...projects.value.map((project) => ({
+    title: project.name,
+    value: project.id,
+  })),
+]);
 
 const emptyMessage = computed(() => {
   if (reels.value.length === 0) {
     return "No reels yet";
   }
 
+  if (scopedReels.value.length === 0) {
+    return "No reels in this project";
+  }
+
   return "No matching reels";
 });
 
-watch(
-  () => reels.value.length,
-  (count) => {
+function updateHeaderBreadcrumb(): void {
+  const count = scopedReels.value.length;
+
+  if (selectedProjectId.value === null) {
     setAppHeader({
-      breadcrumbs: [{ label: "Reels", count }],
+      breadcrumbs: [{ label: "All reels", count }],
     });
+
+    return;
+  }
+
+  setAppHeader({
+    breadcrumbs: [
+      {
+        label: selectedProject.value?.name ?? "Project",
+        count,
+      },
+    ],
+  });
+}
+
+watch(
+  [scopedReels, selectedProjectId, () => selectedProject.value?.name],
+  () => {
+    updateHeaderBreadcrumb();
   },
   { immediate: true },
 );
+
+watch(
+  selectedProjectId,
+  (projectId) => {
+    setDestinationProjectId(projectId);
+  },
+  { immediate: true },
+);
+
+async function loadProjects(): Promise<void> {
+  projects.value = await $trpc.projects.list.query();
+}
 
 async function loadReels(options?: { silent?: boolean }): Promise<void> {
   if (!options?.silent) {
@@ -90,6 +171,18 @@ async function loadReels(options?: { silent?: boolean }): Promise<void> {
     if (!options?.silent) {
       isLoading.value = false;
     }
+  }
+}
+
+async function loadPageData(options?: { silent?: boolean }): Promise<void> {
+  await Promise.all([loadReels(options), loadProjects()]);
+}
+
+function applyLastCreatedProject(): void {
+  const createdId = consumeLastCreatedProjectId();
+
+  if (createdId) {
+    selectedProjectId.value = createdId;
   }
 }
 
@@ -112,12 +205,14 @@ watch(
   { immediate: true },
 );
 
-onMounted(() => {
-  void loadReels();
+onMounted(async () => {
+  await loadPageData();
+  applyLastCreatedProject();
 });
 
-watch(reelsRefreshTick, () => {
-  void loadReels({ silent: true });
+watch(reelsRefreshTick, async () => {
+  await loadPageData({ silent: true });
+  applyLastCreatedProject();
 });
 
 onBeforeUnmount(() => {
@@ -128,6 +223,15 @@ onBeforeUnmount(() => {
   }
 });
 
+function handleNewReel(): void {
+  setDestinationProjectId(selectedProjectId.value);
+  openUploadDialog();
+}
+
+function handleOpenReel(reelId: string): void {
+  void navigateTo(`/reels/${reelId}`);
+}
+
 async function startRun(reelId: string): Promise<void> {
   if (startingRunIds.value.has(reelId)) {
     return;
@@ -137,7 +241,7 @@ async function startRun(reelId: string): Promise<void> {
 
   try {
     await $trpc.reels.startFirstPass.mutate({ reelId });
-    await loadReels();
+    await loadReels({ silent: true });
   } finally {
     const next = new Set(startingRunIds.value);
     next.delete(reelId);
@@ -161,7 +265,7 @@ async function startRun(reelId: string): Promise<void> {
           density="comfortable"
           class="bg-foreground text-background shrink-0"
           aria-label="New reel"
-          @click="openUploadDialog"
+          @click="handleNewReel"
         >
           <template #prepend>
             <v-icon icon="lucide:plus" size="18" />
@@ -171,20 +275,81 @@ async function startRun(reelId: string): Promise<void> {
       </div>
     </Teleport>
 
-    <div v-if="!isDesktop" class="flex justify-end px-4 pt-3">
-      <AppActionButton
-        :block="false"
-        prepend-icon="lucide:plus"
-        @click="openUploadDialog"
-      >
-        New reel
-      </AppActionButton>
+    <ReelProjectsPanel
+      :projects="projects"
+      :reels="mergedReels"
+      :selected-project-id="selectedProjectId"
+      @select="selectedProjectId = $event"
+    />
+
+    <div v-if="!isDesktop" class="flex flex-col gap-3 px-4 pt-3">
+      <v-select
+        :model-value="selectedProjectId"
+        :items="mobileProjectItems"
+        item-title="title"
+        item-value="value"
+        label="Project"
+        variant="outlined"
+        density="compact"
+        hide-details
+        rounded="lg"
+        @update:model-value="selectedProjectId = $event"
+      />
+      <div class="flex justify-end">
+        <AppActionButton
+          :block="false"
+          prepend-icon="lucide:plus"
+          @click="handleNewReel"
+        >
+          New reel
+        </AppActionButton>
+      </div>
     </div>
 
     <div v-if="isLoading" class="flex flex-1 items-center justify-center py-16">
       <v-progress-circular indeterminate color="primary" size="32" />
     </div>
 
-    <div v-else class="px-4 py-4 md:px-6 md:py-6">Hello World</div>
+    <div v-else class="flex w-full flex-1 flex-col gap-4 px-4 py-4 md:px-6 md:py-6">
+      <ReelDropZone />
+
+      <div class="flex flex-col gap-2">
+        <ReelFilterChips v-model="statusFilter" :reels="scopedReels" />
+        <p
+          class="text-muted-foreground text-[11px] font-medium tracking-wide uppercase"
+        >
+          Newest first
+        </p>
+      </div>
+
+      <ReelList
+        v-if="viewMode === 'list'"
+        :groups="reelGroups"
+        :empty-message="emptyMessage"
+        :starting-run-ids="startingRunIds"
+        @run="startRun"
+        @open="handleOpenReel"
+      />
+
+      <div v-else-if="reelGroups.length === 0" class="py-10 text-center">
+        <p class="text-muted-foreground text-sm">{{ emptyMessage }}</p>
+      </div>
+
+      <div v-else class="flex flex-col gap-6">
+        <section v-for="group in reelGroups" :key="group.key">
+          <h2
+            class="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase"
+          >
+            {{ group.label }}
+            <span class="tabular-nums">{{ group.count }}</span>
+          </h2>
+          <ReelPosterGrid
+            :reels="group.reels"
+            :starting-run-ids="startingRunIds"
+            @run="startRun"
+          />
+        </section>
+      </div>
+    </div>
   </div>
 </template>
