@@ -15,7 +15,7 @@ import { isImageMedia } from "~/lib/mediaKind";
 import type { ReelListGroup } from "~/lib/reel-list-groups";
 import type { ReelSummary } from "~/types/reel";
 
-defineProps<{
+const props = defineProps<{
   groups: ReelListGroup[];
   emptyMessage: string;
   startingRunIds: Set<string>;
@@ -27,8 +27,20 @@ const emit = defineEmits<{
   "run-signature": [reelId: string];
 }>();
 
+const ROW_STAGGER_CAP = 12;
+
 function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   return startingRunIds.has(reelId);
+}
+
+function rowStaggerIndex(groupIndex: number, reelIndex: number): number {
+  let offset = 0;
+
+  for (let i = 0; i < groupIndex; i += 1) {
+    offset += props.groups[i]?.reels.length ?? 0;
+  }
+
+  return Math.min(offset + reelIndex, ROW_STAGGER_CAP);
 }
 
 function isStillPreview(reel: ReelSummary): boolean {
@@ -76,7 +88,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
       tag="div"
       class="flex flex-col gap-6"
     >
-      <section v-for="group in groups" :key="group.key">
+      <section v-for="(group, groupIndex) in groups" :key="group.key">
         <div class="mb-2 flex items-center gap-3">
           <h2
             class="text-muted-foreground shrink-0 text-[11px] font-semibold tracking-wide uppercase"
@@ -88,12 +100,19 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
         </div>
 
         <TransitionGroup
+          appear
           name="reel-list-row"
           tag="ul"
           class="relative flex flex-col gap-2"
           role="list"
         >
-          <li v-for="reel in group.reels" :key="reel.id">
+          <li
+            v-for="(reel, reelIndex) in group.reels"
+            :key="reel.id"
+            :style="{
+              '--stagger-index': rowStaggerIndex(groupIndex, reelIndex),
+            }"
+          >
             <article
               class="border-border bg-card flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
               :class="{
@@ -102,7 +121,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
               @click="handleRowClick(reel)"
             >
               <div
-                class="bg-muted flex h-[52px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
+                class="reel-row__thumb bg-muted flex h-[52px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
                 :class="{ 'opacity-60': reelIsActive(reel) }"
               >
                 <img
@@ -131,7 +150,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                 />
               </div>
 
-              <div class="min-w-0 flex-1">
+              <div class="reel-row__body min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-2">
                   <p class="text-foreground truncate text-[13px] font-medium">
                     {{ reelTitle(reel) }}
@@ -186,7 +205,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                 </div>
               </div>
 
-              <div class="flex shrink-0 items-center gap-3">
+              <div class="reel-row__actions flex shrink-0 items-center gap-3">
                 <span class="text-muted-foreground hidden text-xs sm:inline">{{
                   formatReelRelativeTime(reel.updatedAt)
                 }}</span>
@@ -246,11 +265,62 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
   opacity: 0;
 }
 
+.reel-list-row-enter-active,
+.reel-list-row-appear-active {
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--stagger-index, 0) * 90ms);
+}
+
+.reel-list-row-enter-from,
+.reel-list-row-appear-from {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+
+.reel-list-row-enter-active .reel-row__thumb,
+.reel-list-row-appear-active .reel-row__thumb,
+.reel-list-row-enter-active .reel-row__body,
+.reel-list-row-appear-active .reel-row__body,
+.reel-list-row-enter-active .reel-row__actions,
+.reel-list-row-appear-active .reel-row__actions {
+  transition:
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel-list-row-enter-from .reel-row__thumb,
+.reel-list-row-appear-from .reel-row__thumb,
+.reel-list-row-enter-from .reel-row__body,
+.reel-list-row-appear-from .reel-row__body,
+.reel-list-row-enter-from .reel-row__actions,
+.reel-list-row-appear-from .reel-row__actions {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+
+.reel-list-row-enter-active .reel-row__thumb,
+.reel-list-row-appear-active .reel-row__thumb {
+  transition-delay: calc(var(--stagger-index, 0) * 90ms + 40ms);
+}
+
+.reel-list-row-enter-active .reel-row__body,
+.reel-list-row-appear-active .reel-row__body {
+  transition-delay: calc(var(--stagger-index, 0) * 90ms + 90ms);
+}
+
+.reel-list-row-enter-active .reel-row__actions,
+.reel-list-row-appear-active .reel-row__actions {
+  transition-delay: calc(var(--stagger-index, 0) * 90ms + 140ms);
+}
+
 .reel-list-group-leave-active,
 .reel-list-row-leave-active {
   transition:
     opacity 120ms ease,
     transform 120ms ease;
+  transition-delay: 0ms;
 }
 
 .reel-list-row-leave-active {
@@ -284,9 +354,18 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
   .reel-list-empty-leave-active,
   .reel-list-group-leave-active,
   .reel-list-group-move,
+  .reel-list-row-enter-active,
+  .reel-list-row-appear-active,
   .reel-list-row-leave-active,
-  .reel-list-row-move {
+  .reel-list-row-move,
+  .reel-list-row-enter-active .reel-row__thumb,
+  .reel-list-row-appear-active .reel-row__thumb,
+  .reel-list-row-enter-active .reel-row__body,
+  .reel-list-row-appear-active .reel-row__body,
+  .reel-list-row-enter-active .reel-row__actions,
+  .reel-list-row-appear-active .reel-row__actions {
     transition: none;
+    transition-delay: 0ms;
   }
 }
 </style>
