@@ -3,6 +3,8 @@ import { useDisplay } from "vuetify";
 
 import IconifyIcon from "~/components/IconifyIcon.vue";
 import ReelControlDock from "~/components/reels/ReelControlDock.vue";
+import ReelCutRailDrawer from "~/components/reels/editor/ReelCutRailDrawer.vue";
+import ReelOnScreenChangesDrawer from "~/components/reels/editor/ReelOnScreenChangesDrawer.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
@@ -40,6 +42,8 @@ const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
 const playerDuration = ref(0);
 
 const isDesktop = computed(() => display.mdAndUp.value);
+
+const isRunning = computed(() => reel.value?.status === "processing");
 
 const selectedVersion = computed(() => {
   if (!reel.value) {
@@ -234,7 +238,10 @@ async function publishReel(): Promise<void> {
       {{ loadError }}
     </v-alert>
 
-    <template v-else-if="reel && selectedVersion">
+    <template v-else-if="reel">
+      <ReelOnScreenChangesDrawer :running="isRunning" />
+      <ReelCutRailDrawer :running="isRunning" />
+
       <div
         v-if="!isDesktop"
         class="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3"
@@ -292,8 +299,8 @@ async function publishReel(): Promise<void> {
           <ReelPlayerStage
             ref="playerStageRef"
             class="h-full min-h-0 w-auto shrink-0"
-            :media-url="selectedVersion.mediaUrl"
-            :media-mime-type="selectedVersion.mediaMimeType"
+            :media-url="selectedVersion?.mediaUrl ?? null"
+            :media-mime-type="selectedVersion?.mediaMimeType ?? null"
             :duration-seconds="playerDuration"
             :status="reel.status"
             :disabled="!canInteract"
@@ -317,11 +324,16 @@ async function publishReel(): Promise<void> {
           />
         </div>
 
-        <div class="mt-3 flex shrink-0 flex-wrap justify-center gap-2">
+        <div
+          v-if="reel.versions.length > 0"
+          class="mt-3 flex shrink-0 flex-wrap justify-center gap-2"
+        >
           <v-chip
             v-for="version in reel.versions"
             :key="version.id"
-            :color="version.id === selectedVersion.id ? 'primary' : undefined"
+            :color="
+              version.id === selectedVersion?.id ? 'primary' : undefined
+            "
             variant="tonal"
             :ripple="false"
             @click="selectedVersionId = version.id"
