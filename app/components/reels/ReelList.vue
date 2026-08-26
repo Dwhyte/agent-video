@@ -235,13 +235,6 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
   opacity: 0;
 }
 
-.reel-list-group-enter-active,
-.reel-list-row-enter-active {
-  transition:
-    opacity 180ms ease,
-    transform 180ms ease;
-}
-
 .reel-list-group-leave-active,
 .reel-list-row-leave-active {
   transition:
@@ -254,12 +247,6 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
   z-index: 0;
   width: 100%;
   pointer-events: none;
-}
-
-.reel-list-group-enter-from,
-.reel-list-row-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
 }
 
 .reel-list-group-leave-to,
@@ -284,10 +271,8 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
 
   .reel-list-empty-enter-active,
   .reel-list-empty-leave-active,
-  .reel-list-group-enter-active,
   .reel-list-group-leave-active,
   .reel-list-group-move,
-  .reel-list-row-enter-active,
   .reel-list-row-leave-active,
   .reel-list-row-move {
     transition: none;

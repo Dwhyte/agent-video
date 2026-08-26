@@ -13,9 +13,9 @@ export type ReelListGroup = {
   reels: ReelSummary[]
 }
 
-function sortByUpdatedDesc(reels: ReelSummary[]): ReelSummary[] {
+function sortByCreatedDesc(reels: ReelSummary[]): ReelSummary[] {
   return [...reels].sort(
-    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   )
 }
 
@@ -32,7 +32,7 @@ export function groupReelsByProject(reels: ReelSummary[]): ReelListGroup[] {
   const groups: ReelListGroup[] = []
 
   for (const [projectId, projectReels] of byProject) {
-    const sorted = sortByUpdatedDesc(projectReels)
+    const sorted = sortByCreatedDesc(projectReels)
     const label = sorted[0]?.projectName ?? 'Project'
 
     groups.push({
@@ -44,8 +44,8 @@ export function groupReelsByProject(reels: ReelSummary[]): ReelListGroup[] {
   }
 
   return groups.sort((a, b) => {
-    const aTime = new Date(a.reels[0]?.updatedAt ?? 0).getTime()
-    const bTime = new Date(b.reels[0]?.updatedAt ?? 0).getTime()
+    const aTime = new Date(a.reels[0]?.createdAt ?? 0).getTime()
+    const bTime = new Date(b.reels[0]?.createdAt ?? 0).getTime()
 
     return bTime - aTime
   })
@@ -76,7 +76,7 @@ export function groupReelsByBucket(reels: ReelSummary[]): ReelListGroup[] {
       key: bucket,
       label: reelBucketLabel(bucket).toUpperCase(),
       count: bucketReels.length,
-      reels: sortByUpdatedDesc(bucketReels),
+      reels: sortByCreatedDesc(bucketReels),
     })
   }
 

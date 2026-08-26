@@ -108,7 +108,17 @@ function handleAction(action: OverflowAction): void {
               ]"
               aria-hidden="true"
             >
-              <v-icon :icon="action.icon" size="14" />
+              <v-icon
+                :icon="
+                  action.id === 'run-signature' && busy
+                    ? 'lucide:loader-circle'
+                    : action.icon
+                "
+                size="14"
+                :class="{
+                  'animate-spin': action.id === 'run-signature' && busy,
+                }"
+              />
             </span>
           </template>
           <v-list-item-title class="font-medium">
@@ -145,5 +155,11 @@ function handleAction(action: OverflowAction): void {
 .reel-row-overflow-item :deep(.v-btn__overlay),
 .reel-row-overflow-item :deep(.v-list-item__overlay) {
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation: none;
+  }
 }
 </style>

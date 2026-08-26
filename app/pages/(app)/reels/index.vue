@@ -88,7 +88,7 @@ const visibleReels = computed(() => {
     })
     .sort(
       (a, b) =>
-        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 });
 
@@ -155,13 +155,38 @@ async function loadProjects(): Promise<void> {
   projects.value = await $trpc.projects.list.query();
 }
 
+function reusePosterUrls(
+  next: ReelSummary[],
+  previous: ReelSummary[],
+): ReelSummary[] {
+  if (previous.length === 0) {
+    return next;
+  }
+
+  const byId = new Map(previous.map((reel) => [reel.id, reel]));
+
+  return next.map((reel) => {
+    const existing = byId.get(reel.id);
+
+    if (
+      existing?.mediaUrl &&
+      existing.latestVersionNumber === reel.latestVersionNumber
+    ) {
+      return { ...reel, mediaUrl: existing.mediaUrl };
+    }
+
+    return reel;
+  });
+}
+
 async function loadReels(options?: { silent?: boolean }): Promise<void> {
   if (!options?.silent) {
     isLoading.value = true;
   }
 
   try {
-    reels.value = await $trpc.reels.list.query();
+    const next = await $trpc.reels.list.query();
+    reels.value = reusePosterUrls(next, reels.value);
   } finally {
     if (!options?.silent) {
       isLoading.value = false;
@@ -193,7 +218,7 @@ watch(
 
     if (status === "disconnected") {
       pollTimer = setInterval(() => {
-        void loadReels();
+        void loadReels({ silent: true });
       }, 15_000);
     }
   },
@@ -236,7 +261,6 @@ async function startRun(reelId: string): Promise<void> {
 
   try {
     await $trpc.reels.startFirstPass.mutate({ reelId });
-    await loadReels({ silent: true });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Could not start the run.";

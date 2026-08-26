@@ -10,8 +10,8 @@ export const useWorkspaceRunsStore = defineStore('workspaceRuns', () => {
       status: payload.reelStatus,
       agentHeadline: payload.headline,
       signatureLabel: payload.signatureLabel,
-      latestVersionNumber: payload.versionNumber,
-      mediaUrl: payload.mediaUrl,
+      latestVersionNumber: payload.versionNumber ?? undefined,
+      mediaUrl: payload.mediaUrl ?? undefined,
       updatedAt: payload.updatedAt,
       runPhase: payload.phase,
     }
