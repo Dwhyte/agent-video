@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { PinActionTag } from '@prisma/client'
 import ReelPlayerHud, { type HudPin } from '~/components/reels/ReelPlayerHud.vue'
+import { isImageMedia } from '~/lib/mediaKind'
 
 const HUD_HIDE_DELAY_MS = 1200
 
 const props = defineProps<{
   mediaUrl: string | null
+  mediaMimeType?: string | null
   durationSeconds: number
   status: string
   disabled?: boolean
@@ -34,11 +36,16 @@ const wasPlayingBeforePinMenu = ref(false)
 let hideHudTimer: ReturnType<typeof setTimeout> | null = null
 
 const isProcessing = computed(() => props.status === 'processing')
-const canPin = computed(() => props.status === 'ready' && !props.disabled)
+const isStill = computed(() =>
+  isImageMedia(props.mediaMimeType, props.mediaUrl),
+)
+const canPin = computed(
+  () => props.status === 'ready' && !props.disabled && !isStill.value,
+)
 const hudPins = computed(() => props.pins ?? [])
 
 const isHudVisible = computed(() => {
-  if (isProcessing.value || !props.mediaUrl) {
+  if (isProcessing.value || !props.mediaUrl || isStill.value) {
     return false
   }
 
@@ -267,8 +274,14 @@ defineExpose({
         @pointerenter="onPointerEnter"
         @pointerleave="onPointerLeave"
       >
+        <img
+          v-if="mediaUrl && isStill"
+          :src="mediaUrl"
+          alt=""
+          class="size-full object-cover"
+        />
         <video
-          v-if="mediaUrl"
+          v-else-if="mediaUrl"
           ref="videoRef"
           :src="mediaUrl"
           class="size-full object-cover"
@@ -296,7 +309,7 @@ defineExpose({
         </v-chip>
 
         <ReelPlayerHud
-          v-if="mediaUrl && !isProcessing"
+          v-if="mediaUrl && !isProcessing && !isStill"
           :visible="isHudVisible"
           :current-time="currentTime"
           :duration="resolvedDuration"

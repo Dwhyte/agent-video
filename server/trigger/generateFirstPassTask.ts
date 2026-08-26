@@ -12,6 +12,7 @@ import {
   isVidIqConfigured,
   mapPinToTool,
 } from '../services/vidiq/mapPinToTool'
+import { resolveMediaMimeType } from '../lib/mediaKind'
 import { resolveMediaReadUrl } from '../services/uploads/mediaUploadService'
 
 const STUB_MEDIA_URL =
@@ -98,6 +99,14 @@ export const generateFirstPassTask = task({
   run: async (payload: { reelId: string; runId: string }) => {
     const reel = await prisma.reel.findUnique({
       where: { id: payload.reelId },
+      include: {
+        sourceClips: {
+          select: {
+            storageKey: true,
+            mimeType: true,
+          },
+        },
+      },
     })
 
     if (!reel) {
@@ -249,6 +258,10 @@ export const generateFirstPassTask = task({
           signatureLabel,
           versionNumber: createdVersion.versionNumber,
           mediaUrl,
+          mediaMimeType: resolveMediaMimeType(
+            createdVersion.mediaKey,
+            reel.sourceClips,
+          ),
         }),
       )
 
@@ -273,7 +286,16 @@ export const reviseFromPinsTask = task({
     const version = await prisma.version.findUnique({
       where: { id: payload.versionId },
       include: {
-        reel: true,
+        reel: {
+          include: {
+            sourceClips: {
+              select: {
+                storageKey: true,
+                mimeType: true,
+              },
+            },
+          },
+        },
         pins: {
           where: { id: { in: payload.pinIds } },
         },
@@ -437,6 +459,10 @@ export const reviseFromPinsTask = task({
         reelStatus: 'ready',
         versionNumber: nextVersion.versionNumber,
         mediaUrl,
+        mediaMimeType: resolveMediaMimeType(
+          nextVersion.mediaKey,
+          version.reel.sourceClips,
+        ),
       }),
     )
 

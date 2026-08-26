@@ -14,6 +14,7 @@ export type ReelRunUpdatedPayload = {
   versionNumber: number | null
   reelStatus: string
   mediaUrl: string | null
+  mediaMimeType: string | null
   updatedAt: string
 }
 
@@ -130,6 +131,7 @@ export function buildReelRunUpdatedPayload(input: {
   signatureLabel?: string | null
   versionNumber?: number | null
   mediaUrl?: string | null
+  mediaMimeType?: string | null
 }): ReelRunUpdatedPayload {
   return {
     reelId: input.run.reelId,
@@ -141,6 +143,7 @@ export function buildReelRunUpdatedPayload(input: {
     versionNumber: input.versionNumber ?? null,
     reelStatus: input.reelStatus,
     mediaUrl: input.mediaUrl ?? null,
+    mediaMimeType: input.mediaMimeType ?? null,
     updatedAt: input.run.updatedAt.toISOString(),
   }
 }

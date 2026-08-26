@@ -11,6 +11,7 @@ import {
   reelTitle,
   reelVersionTag,
 } from "~/lib/reel-labels";
+import { isImageMedia } from "~/lib/mediaKind";
 import type { ReelListGroup } from "~/lib/reel-list-groups";
 import type { ReelSummary } from "~/types/reel";
 
@@ -28,6 +29,10 @@ const emit = defineEmits<{
 
 function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   return startingRunIds.has(reelId);
+}
+
+function isStillPreview(reel: ReelSummary): boolean {
+  return isImageMedia(reel.mediaMimeType, reel.mediaUrl);
 }
 
 function handleRowClick(reel: ReelSummary): void {
@@ -100,8 +105,14 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                 class="bg-muted flex h-[52px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
                 :class="{ 'opacity-60': reelIsActive(reel) }"
               >
+                <img
+                  v-if="reel.mediaUrl && isStillPreview(reel)"
+                  :src="reel.mediaUrl"
+                  alt=""
+                  class="size-full object-cover"
+                />
                 <video
-                  v-if="reel.mediaUrl"
+                  v-else-if="reel.mediaUrl"
                   :src="reel.mediaUrl"
                   class="size-full object-cover"
                   muted

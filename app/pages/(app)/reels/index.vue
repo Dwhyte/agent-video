@@ -172,7 +172,11 @@ function reusePosterUrls(
       existing?.mediaUrl &&
       existing.latestVersionNumber === reel.latestVersionNumber
     ) {
-      return { ...reel, mediaUrl: existing.mediaUrl };
+      return {
+        ...reel,
+        mediaUrl: existing.mediaUrl,
+        mediaMimeType: reel.mediaMimeType ?? existing.mediaMimeType,
+      };
     }
 
     return reel;

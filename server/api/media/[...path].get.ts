@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { mimeTypeFromStorageKey } from '../../lib/mediaKind'
 import { localUploadPath } from '../../services/uploads/mediaUploadService'
 
 export default defineEventHandler(async (event) => {
@@ -12,19 +13,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const buffer = await readFile(absolutePath)
-    const extension = storageKey.split('.').pop()?.toLowerCase() ?? 'bin'
-    const contentType =
-      extension === 'mp4'
-        ? 'video/mp4'
-        : extension === 'mov'
-          ? 'video/quicktime'
-          : extension === 'png'
-            ? 'image/png'
-            : extension === 'jpg' || extension === 'jpeg'
-              ? 'image/jpeg'
-              : 'application/octet-stream'
-
-    setHeader(event, 'Content-Type', contentType)
+    setHeader(event, 'Content-Type', mimeTypeFromStorageKey(storageKey))
     return buffer
   } catch {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })

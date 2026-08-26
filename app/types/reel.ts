@@ -7,6 +7,7 @@ export type ReelSummary = {
   projectIsSystem: boolean
   latestVersionNumber: number | null
   mediaUrl: string | null
+  mediaMimeType: string | null
   createdAt: string
   updatedAt: string
   agentHeadline: string | null
@@ -21,6 +22,7 @@ export type ReelRunOverlay = {
   signatureLabel?: string | null
   latestVersionNumber?: number | null
   mediaUrl?: string | null
+  mediaMimeType?: string | null
   updatedAt?: string
   runPhase?: string | null
 }
@@ -35,5 +37,6 @@ export type ReelRunBroadcastPayload = {
   versionNumber: number | null
   reelStatus: string
   mediaUrl: string | null
+  mediaMimeType: string | null
   updatedAt: string
 }

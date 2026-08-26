@@ -12,6 +12,7 @@ export const useWorkspaceRunsStore = defineStore('workspaceRuns', () => {
       signatureLabel: payload.signatureLabel,
       latestVersionNumber: payload.versionNumber ?? undefined,
       mediaUrl: payload.mediaUrl ?? undefined,
+      mediaMimeType: payload.mediaMimeType ?? undefined,
       updatedAt: payload.updatedAt,
       runPhase: payload.phase,
     }
@@ -31,6 +32,7 @@ export const useWorkspaceRunsStore = defineStore('workspaceRuns', () => {
       signatureLabel: overlay.signatureLabel ?? reel.signatureLabel,
       latestVersionNumber: overlay.latestVersionNumber ?? reel.latestVersionNumber,
       mediaUrl: overlay.mediaUrl ?? reel.mediaUrl,
+      mediaMimeType: overlay.mediaMimeType ?? reel.mediaMimeType,
       updatedAt: overlay.updatedAt ?? reel.updatedAt,
       runPhase: overlay.runPhase ?? reel.runPhase,
     }

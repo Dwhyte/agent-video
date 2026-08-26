@@ -4,14 +4,22 @@ import {
   broadcastReelRunUpdated,
   buildReelRunUpdatedPayload,
 } from '../../lib/broadcast'
+import { resolveMediaMimeType } from '../../lib/mediaKind'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import {
   ensureUserWorkspace,
   getProjectForUser,
 } from '../projects/projectService'
-import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 import { signatureLabelForReel } from '../signature/resolveSignatureBook'
+import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
+
+const sourceClipMediaSelect = {
+  select: {
+    storageKey: true,
+    mimeType: true,
+  },
+} as const
 
 const reelInclude = {
   versions: {
@@ -21,6 +29,10 @@ const reelInclude = {
         orderBy: { createdAt: 'asc' as const },
       },
     },
+  },
+  sourceClips: {
+    orderBy: { sort: 'asc' as const },
+    ...sourceClipMediaSelect,
   },
 }
 
@@ -33,6 +45,10 @@ const listReelInclude = {
   runs: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
+  },
+  sourceClips: {
+    orderBy: { sort: 'asc' as const },
+    ...sourceClipMediaSelect,
   },
   _count: {
     select: { sourceClips: true },
@@ -367,6 +383,10 @@ export async function serializeReelSummary(
     mediaUrl: latestVersion
       ? await resolveMediaReadUrl(latestVersion.mediaKey)
       : null,
+    mediaMimeType: resolveMediaMimeType(
+      latestVersion?.mediaKey ?? reel.rawFootageKey,
+      reel.sourceClips,
+    ),
     agentHeadline: latestRun?.headline ?? null,
     signatureLabel,
     sourceCount: reel._count.sourceClips,
@@ -383,6 +403,7 @@ export async function serializeReelDetail(
       versionNumber: version.versionNumber,
       source: version.source,
       mediaUrl: await resolveMediaReadUrl(version.mediaKey),
+      mediaMimeType: resolveMediaMimeType(version.mediaKey, reel.sourceClips),
       vidiqRefs: version.vidiqRefs,
       createdFromPinIds: version.createdFromPinIds,
       createdAt: version.createdAt,

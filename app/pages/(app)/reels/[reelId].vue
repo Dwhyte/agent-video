@@ -293,6 +293,7 @@ async function publishReel(): Promise<void> {
             ref="playerStageRef"
             class="h-full min-h-0 w-auto shrink-0"
             :media-url="selectedVersion.mediaUrl"
+            :media-mime-type="selectedVersion.mediaMimeType"
             :duration-seconds="playerDuration"
             :status="reel.status"
             :disabled="!canInteract"

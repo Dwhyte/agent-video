@@ -6,6 +6,7 @@ import {
   reelRunProgressWidth,
   reelTitle,
 } from '~/lib/reel-labels'
+import { isImageMedia } from '~/lib/mediaKind'
 import type { ReelSummary } from '~/types/reel'
 
 withDefaults(
@@ -26,6 +27,10 @@ const emit = defineEmits<{
 
 function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   return startingRunIds.has(reelId)
+}
+
+function isStillPreview(reel: ReelSummary): boolean {
+  return isImageMedia(reel.mediaMimeType, reel.mediaUrl)
 }
 </script>
 
@@ -54,8 +59,14 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
       >
         <div class="reel-poster-card__frame overflow-hidden rounded-2xl bg-shell-ink">
           <div class="relative aspect-9/16 w-[148px] md:w-[168px]">
+            <img
+              v-if="reel.mediaUrl && isStillPreview(reel)"
+              :src="reel.mediaUrl"
+              alt=""
+              class="size-full object-cover opacity-80"
+            />
             <video
-              v-if="reel.mediaUrl"
+              v-else-if="reel.mediaUrl"
               :src="reel.mediaUrl"
               class="size-full object-cover opacity-80"
               muted
