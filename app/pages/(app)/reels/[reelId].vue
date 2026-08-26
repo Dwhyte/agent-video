@@ -6,7 +6,6 @@ import ReelCutRailDrawer from "~/components/reels/editor/ReelCutRailDrawer.vue";
 import ReelInspectBar from "~/components/reels/editor/ReelInspectBar.vue";
 import ReelOnScreenChangesDrawer from "~/components/reels/editor/ReelOnScreenChangesDrawer.vue";
 import ReelScrubber from "~/components/reels/editor/ReelScrubber.vue";
-import ReelControlDock from "~/components/reels/ReelControlDock.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
@@ -319,21 +318,14 @@ async function publishReel(): Promise<void> {
               :current-time="playerCurrentTime"
               :duration="playerDuration"
               :running="isRunning"
+              :is-playing="playerIsPlaying"
               @scrub="playerStageRef?.seekTo($event)"
+              @toggle-play="playerStageRef?.togglePlay()"
+              @step-back="playerStageRef?.stepBack()"
+              @step-forward="playerStageRef?.stepForward()"
             />
           </div>
         </div>
-
-        <ReelControlDock
-          class="mt-3 self-center"
-          :is-playing="playerIsPlaying"
-          :is-muted="playerIsMuted"
-          @toggle-play="playerStageRef?.togglePlay()"
-          @step-back="playerStageRef?.stepBack()"
-          @step-forward="playerStageRef?.stepForward()"
-          @toggle-mute="playerStageRef?.toggleMute()"
-          @toggle-fullscreen="playerStageRef?.toggleFullscreen()"
-        />
 
         <ReelInspectBar
           :running="isRunning"

@@ -15,10 +15,15 @@ const props = defineProps<{
   currentTime: number;
   duration: number;
   running: boolean;
+  isPlaying: boolean;
 }>();
 
 const emit = defineEmits<{
   scrub: [seconds: number];
+  togglePlay: [];
+  stepBack: [];
+  stepForward: [];
+  pickMusic: [];
 }>();
 
 const trackRef = ref<HTMLElement | null>(null);
@@ -188,6 +193,53 @@ watch(
     <div
       class="flex items-center gap-2.5 text-[11px] font-medium text-[#565662]"
     >
+      <div class="flex shrink-0 items-center gap-0.5">
+        <v-btn
+          :icon="isPlaying ? 'lucide:pause' : 'lucide:play'"
+          variant="text"
+          rounded="lg"
+          density="compact"
+          size="small"
+          class="reel-scrubber-action"
+          :aria-label="isPlaying ? 'Pause' : 'Play'"
+          :disabled="running"
+          @click="emit('togglePlay')"
+        />
+        <v-btn
+          icon="lucide:skip-back"
+          variant="text"
+          rounded="lg"
+          density="compact"
+          size="small"
+          class="reel-scrubber-action"
+          aria-label="Step back"
+          :disabled="running"
+          @click="emit('stepBack')"
+        />
+        <v-btn
+          icon="lucide:skip-forward"
+          variant="text"
+          rounded="lg"
+          density="compact"
+          size="small"
+          class="reel-scrubber-action"
+          aria-label="Step forward"
+          :disabled="running"
+          @click="emit('stepForward')"
+        />
+        <v-btn
+          icon="lucide:music"
+          variant="text"
+          rounded="lg"
+          density="compact"
+          size="small"
+          class="reel-scrubber-action"
+          aria-label="Music bed"
+          :disabled="running"
+          @click="emit('pickMusic')"
+        />
+      </div>
+
       <span class="shrink-0 tabular-nums">{{
         formatTimestamp(currentTime)
       }}</span>
@@ -245,3 +297,15 @@ watch(
     </p>
   </div>
 </template>
+
+<style scoped>
+.reel-scrubber-action.v-btn {
+  width: 32px;
+  height: 32px;
+  color: #17171e;
+}
+
+.reel-scrubber-action :deep(.v-icon) {
+  font-size: 16px;
+}
+</style>
