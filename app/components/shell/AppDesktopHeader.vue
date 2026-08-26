@@ -151,6 +151,20 @@ function openCreate(): void {
               >
                 {{ crumb.count }}
               </v-chip>
+              <v-chip
+                v-if="crumb.runningCount"
+                variant="tonal"
+                size="x-small"
+                label
+                :ripple="false"
+                class="shrink-0 bg-muted font-medium text-muted-foreground"
+              >
+                <span
+                  class="bg-foreground mr-1.5 inline-block size-1.5 animate-pulse rounded-full"
+                  aria-hidden="true"
+                />
+                {{ crumb.runningCount }} running
+              </v-chip>
             </span>
           </template>
         </nav>
@@ -208,3 +222,12 @@ function openCreate(): void {
     </div>
   </v-app-bar>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}
+</style>
+

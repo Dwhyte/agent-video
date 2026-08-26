@@ -174,8 +174,19 @@ const uploadButtonLabel = computed(() => {
     return "Open reel";
   }
 
-  return hasPendingFiles.value ? "Upload and run" : "Upload";
+  if (hasPendingFiles.value && runSignatureNow.value) {
+    return "Upload and run";
+  }
+
+  return "Upload";
 });
+
+const showUploadAndRun = computed(
+  () =>
+    phase.value === "pick" &&
+    hasPendingFiles.value &&
+    runSignatureNow.value,
+);
 
 const canUpload = computed(
   () =>
@@ -873,12 +884,60 @@ async function handleOpenReel(): Promise<void> {
           rounded="lg"
           :disabled="phase === 'uploading' || !canUpload"
           :loading="isBusy && phase === 'pick'"
+          :aria-label="uploadButtonLabel"
           @click="handleUpload"
-          :append-icon="
-            phase === 'uploading' ? undefined : 'lucide:arrow-right'
-          "
         >
-          {{ uploadButtonLabel }}
+          <span v-if="phase === 'uploading'">{{ uploadButtonLabel }}</span>
+          <span
+            v-else
+            class="inline-flex items-center overflow-hidden"
+          >
+            <span
+              class="upload-cta-track grid min-w-0"
+              :class="
+                showUploadAndRun
+                  ? 'upload-cta-track--open'
+                  : 'upload-cta-track--closed'
+              "
+            >
+              <span class="min-w-0 overflow-hidden">
+                <span
+                  class="upload-cta-fade inline-flex items-center gap-2 whitespace-nowrap transition-opacity duration-300 ease-out"
+                  :class="
+                    showUploadAndRun
+                      ? 'opacity-100'
+                      : 'pointer-events-none opacity-0'
+                  "
+                  :aria-hidden="!showUploadAndRun"
+                >
+                  Upload and run
+                  <v-icon icon="lucide:arrow-right" size="18" />
+                </span>
+              </span>
+            </span>
+            <span
+              class="upload-cta-track grid min-w-0"
+              :class="
+                showUploadAndRun
+                  ? 'upload-cta-track--closed'
+                  : 'upload-cta-track--open'
+              "
+            >
+              <span class="min-w-0 overflow-hidden">
+                <span
+                  class="upload-cta-fade inline-flex items-center whitespace-nowrap transition-opacity duration-300 ease-out"
+                  :class="
+                    showUploadAndRun
+                      ? 'pointer-events-none opacity-0'
+                      : 'opacity-100'
+                  "
+                  :aria-hidden="showUploadAndRun"
+                >
+                  Upload
+                </span>
+              </span>
+            </span>
+          </span>
         </v-btn>
       </template>
     </template>
@@ -947,11 +1006,7 @@ async function handleOpenReel(): Promise<void> {
         </p>
       </v-card-text>
       <v-card-actions class="px-5 pt-2 pb-5">
-        <v-btn
-          variant="tonal"
-          rounded="lg"
-          @click="discardConfirmOpen = false"
-        >
+        <v-btn variant="tonal" rounded="lg" @click="discardConfirmOpen = false">
           Keep editing
         </v-btn>
         <v-spacer />
@@ -1030,12 +1085,23 @@ async function handleOpenReel(): Promise<void> {
   z-index: 1;
 }
 
+.upload-cta-track {
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 300ms ease-out;
+}
+
+.upload-cta-track--open {
+  grid-template-columns: 1fr;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .upload-phase-enter-active,
   .upload-phase-leave-active,
   .upload-source-enter-active,
   .upload-source-leave-active,
-  .upload-source-move {
+  .upload-source-move,
+  .upload-cta-fade,
+  .upload-cta-track {
     transition: none !important;
     transition-delay: 0ms !important;
   }

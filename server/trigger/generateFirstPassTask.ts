@@ -201,10 +201,16 @@ export const generateFirstPassTask = task({
       }
 
       const createdVersion = await prisma.$transaction(async (tx) => {
+        const latest = await tx.version.findFirst({
+          where: { reelId: reel.id },
+          orderBy: { versionNumber: 'desc' },
+          select: { versionNumber: true },
+        })
+
         const version = await tx.version.create({
           data: {
             reelId: reel.id,
-            versionNumber: 1,
+            versionNumber: (latest?.versionNumber ?? 0) + 1,
             source: 'initial_generate',
             mediaKey,
             vidiqRefs,

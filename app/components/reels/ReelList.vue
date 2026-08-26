@@ -23,6 +23,7 @@ defineProps<{
 const emit = defineEmits<{
   run: [reelId: string];
   open: [reelId: string];
+  "run-signature": [reelId: string];
 }>();
 
 function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
@@ -88,109 +89,121 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
           role="list"
         >
           <li v-for="reel in group.reels" :key="reel.id">
-          <article
-            class="border-border bg-card hover:bg-muted/20 flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
-            :class="{
-              'cursor-default': reel.status === 'uploaded',
-            }"
-            @click="handleRowClick(reel)"
-          >
-            <div
-              class="bg-muted flex h-[52px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
-              :class="{ 'opacity-60': reelIsActive(reel) }"
+            <article
+              class="border-border bg-card flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
+              :class="{
+                'cursor-default': reel.status === 'uploaded',
+              }"
+              @click="handleRowClick(reel)"
             >
-              <video
-                v-if="reel.mediaUrl"
-                :src="reel.mediaUrl"
-                class="size-full object-cover"
-                muted
-                playsinline
-                preload="metadata"
-              />
-              <v-icon
-                v-else
-                :icon="reelIsActive(reel) ? 'lucide:sparkles' : 'lucide:clapperboard'"
-                size="16"
-                class="text-muted-foreground"
-              />
-            </div>
-
-            <div class="min-w-0 flex-1">
-              <div class="flex min-w-0 items-center gap-2">
-                <p class="text-foreground truncate text-[13px] font-medium">
-                  {{ reelTitle(reel) }}
-                </p>
-                <span
-                  v-if="reelVersionTag(reel)"
-                  class="text-muted-foreground shrink-0 text-[11px]"
-                >
-                  {{ reelVersionTag(reel) }}
-                </span>
-              </div>
-              <p class="mt-0.5 flex min-w-0 items-center gap-1 truncate text-xs">
-                <span
-                  v-if="reelIsActive(reel)"
-                  class="bg-primary inline-block size-1.5 shrink-0 animate-pulse rounded-full"
-                  aria-hidden="true"
-                />
-                <span
-                  class="truncate"
-                  :class="
-                    reel.status === 'failed'
-                      ? 'text-error'
-                      : reel.status === 'ready'
-                        ? 'text-primary font-medium'
-                        : 'text-foreground'
-                  "
-                >
-                  {{ reelStateLine(reel) }}
-                </span>
-                <template v-if="reelStateMeta(reel)">
-                  <span class="text-muted-foreground shrink-0">·</span>
-                  <span class="text-muted-foreground truncate">{{
-                    reelStateMeta(reel)
-                  }}</span>
-                </template>
-              </p>
               <div
-                v-if="reelRunProgress(reel)"
-                class="bg-muted mt-2 h-1 overflow-hidden rounded-full"
-                role="progressbar"
-                :aria-valuenow="reelRunProgress(reel)!.current"
-                :aria-valuemin="1"
-                :aria-valuemax="reelRunProgress(reel)!.total"
-                :aria-label="reelStateLine(reel)"
+                class="bg-muted flex h-[52px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
+                :class="{ 'opacity-60': reelIsActive(reel) }"
               >
-                <div
-                  class="bg-primary h-full rounded-full transition-[width] duration-300 ease-out"
-                  :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+                <video
+                  v-if="reel.mediaUrl"
+                  :src="reel.mediaUrl"
+                  class="size-full object-cover"
+                  muted
+                  playsinline
+                  preload="metadata"
+                />
+                <v-icon
+                  v-else
+                  :icon="
+                    reelIsActive(reel)
+                      ? 'lucide:sparkles'
+                      : 'lucide:clapperboard'
+                  "
+                  size="16"
+                  class="text-muted-foreground"
                 />
               </div>
-            </div>
 
-            <div class="flex shrink-0 items-center gap-3">
-              <span class="text-muted-foreground hidden text-xs sm:inline">{{
-                formatReelRelativeTime(reel.updatedAt)
-              }}</span>
-
-              <div class="flex shrink-0 items-center gap-1">
-                <v-btn
-                  v-if="reelActionVerb(reel)"
-                  variant="outlined"
-                  rounded="lg"
-                  density="comfortable"
-                  class="reel-row-btn"
-                  :class="{ 'reel-row-btn--open': reel.status === 'ready' }"
-                  :loading="isStartingRun(reel.id, startingRunIds)"
-                  @click="handleAction(reel, $event)"
+              <div class="min-w-0 flex-1">
+                <div class="flex min-w-0 items-center gap-2">
+                  <p class="text-foreground truncate text-[13px] font-medium">
+                    {{ reelTitle(reel) }}
+                  </p>
+                  <span
+                    v-if="reelVersionTag(reel)"
+                    class="text-muted-foreground shrink-0 text-[11px]"
+                  >
+                    {{ reelVersionTag(reel) }}
+                  </span>
+                </div>
+                <p
+                  class="mt-0.5 flex min-w-0 items-center gap-1 truncate text-xs"
                 >
-                  {{ reelActionVerb(reel) }}
-                </v-btn>
-                <ReelRowOverflowMenu />
+                  <span
+                    v-if="reelIsActive(reel)"
+                    class="bg-primary inline-block size-1.5 shrink-0 animate-pulse rounded-full"
+                    aria-hidden="true"
+                  />
+                  <span
+                    class="truncate"
+                    :class="
+                      reel.status === 'failed'
+                        ? 'text-error'
+                        : reel.status === 'ready'
+                          ? 'text-primary font-medium'
+                          : 'text-foreground'
+                    "
+                  >
+                    {{ reelStateLine(reel) }}
+                  </span>
+                  <template v-if="reelStateMeta(reel)">
+                    <span class="text-muted-foreground shrink-0">·</span>
+                    <span class="text-muted-foreground truncate">{{
+                      reelStateMeta(reel)
+                    }}</span>
+                  </template>
+                </p>
+                <div
+                  v-if="reelRunProgress(reel)"
+                  class="bg-muted mt-2 h-1 overflow-hidden rounded-full"
+                  role="progressbar"
+                  :aria-valuenow="reelRunProgress(reel)!.current"
+                  :aria-valuemin="1"
+                  :aria-valuemax="reelRunProgress(reel)!.total"
+                  :aria-label="reelStateLine(reel)"
+                >
+                  <div
+                    class="bg-primary h-full rounded-full transition-[width] duration-300 ease-out"
+                    :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+                  />
+                </div>
               </div>
-            </div>
-          </article>
-        </li>
+
+              <div class="flex shrink-0 items-center gap-3">
+                <span class="text-muted-foreground hidden text-xs sm:inline">{{
+                  formatReelRelativeTime(reel.updatedAt)
+                }}</span>
+
+                <div class="flex shrink-0 items-center gap-1">
+                  <v-btn
+                    v-if="reelActionVerb(reel)"
+                    variant="outlined"
+                    rounded="lg"
+                    density="comfortable"
+                    class="reel-row-btn"
+                    :class="{ 'reel-row-btn--open': reel.status === 'ready' }"
+                    :loading="isStartingRun(reel.id, startingRunIds)"
+                    @click="handleAction(reel, $event)"
+                  >
+                    {{ reelActionVerb(reel) }}
+                  </v-btn>
+                  <ReelRowOverflowMenu
+                    :busy="
+                      reelIsActive(reel) ||
+                      isStartingRun(reel.id, startingRunIds)
+                    "
+                    @run-signature="emit('run-signature', reel.id)"
+                  />
+                </div>
+              </div>
+            </article>
+          </li>
         </TransitionGroup>
       </section>
     </TransitionGroup>

@@ -183,6 +183,10 @@ export async function startFirstPass(userId: string, reelId: string) {
         orderBy: { createdAt: 'desc' },
         take: 1,
       },
+      versions: {
+        orderBy: { versionNumber: 'desc' },
+        take: 1,
+      },
     },
   })
 
@@ -190,14 +194,36 @@ export async function startFirstPass(userId: string, reelId: string) {
     throw new ServiceError('NOT_FOUND', 'Reel not found.')
   }
 
-  if (reel.status !== 'uploaded') {
-    throw new ServiceError('FAILED_PRECONDITION', 'This reel is not ready to run.')
+  if (reel.status === 'uploading' || reel.status === 'processing') {
+    throw new ServiceError('FAILED_PRECONDITION', 'This reel is already running.')
   }
 
-  const run = reel.runs[0]
+  let runId: string
 
-  if (!run || run.status !== 'pending') {
-    throw new ServiceError('FAILED_PRECONDITION', 'No pending run found for this reel.')
+  if (reel.status === 'uploaded') {
+    const pending = reel.runs[0]
+
+    if (!pending || pending.status !== 'pending') {
+      throw new ServiceError(
+        'FAILED_PRECONDITION',
+        'No pending run found for this reel.',
+      )
+    }
+
+    runId = pending.id
+  } else {
+    const created = await prisma.run.create({
+      data: {
+        reelId: reel.id,
+        kind: 'initial_generate',
+        status: 'pending',
+        phase: 'ingest',
+        headline: 'Queued…',
+        versionBeforeId: reel.versions[0]?.id ?? null,
+      },
+    })
+
+    runId = created.id
   }
 
   await prisma.reel.update({
@@ -206,7 +232,7 @@ export async function startFirstPass(userId: string, reelId: string) {
   })
 
   const updatedRun = await prisma.run.update({
-    where: { id: run.id },
+    where: { id: runId },
     data: {
       status: 'queued',
       phase: 'ingest',
@@ -227,7 +253,7 @@ export async function startFirstPass(userId: string, reelId: string) {
   await tasks.trigger(
     'generate-first-pass',
     { reelId: reel.id, runId: updatedRun.id },
-    { idempotencyKey: `first-pass:${reel.id}` },
+    { idempotencyKey: `first-pass:${reel.id}:${updatedRun.id}` },
   )
 
   return { id: reel.id, status: 'processing' as const }

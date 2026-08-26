@@ -10,7 +10,8 @@ import AppHeaderQueueActions from "~/components/shell/AppHeaderQueueActions.vue"
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
-import { reelFilterHaystack, reelMatchesStatusFilter } from "~/lib/reel-labels";
+import { useSnackbar } from "~/composables/useSnackbar";
+import { reelFilterHaystack, reelIsActive, reelMatchesStatusFilter } from "~/lib/reel-labels";
 import { groupReelsForScope } from "~/lib/reel-list-groups";
 import { usePageViewStore } from "~/stores/pageView";
 import { useRealtimeStore } from "~/stores/realtime";
@@ -43,6 +44,7 @@ const {
 } = useCreateSheet();
 const { tick: reelsRefreshTick } = useReelsRefresh();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
+const { showSnackbar } = useSnackbar();
 const pageView = usePageViewStore();
 const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
@@ -119,23 +121,17 @@ const emptyMessage = computed(() => {
 });
 
 function updateHeaderBreadcrumb(): void {
-  const count = scopedReels.value.length;
-
-  if (selectedProjectId.value === null) {
-    setAppHeader({
-      breadcrumbs: [{ label: "All reels", count }],
-    });
-
-    return;
-  }
+  const runningCount = scopedReels.value.filter((reel) =>
+    reelIsActive(reel),
+  ).length;
+  const running = runningCount > 0 ? runningCount : undefined;
+  const label =
+    selectedProjectId.value === null
+      ? "All reels"
+      : (selectedProject.value?.name ?? "Project");
 
   setAppHeader({
-    breadcrumbs: [
-      {
-        label: selectedProject.value?.name ?? "Project",
-        count,
-      },
-    ],
+    breadcrumbs: [{ label, runningCount: running }],
   });
 }
 
@@ -241,6 +237,10 @@ async function startRun(reelId: string): Promise<void> {
   try {
     await $trpc.reels.startFirstPass.mutate({ reelId });
     await loadReels({ silent: true });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not start the run.";
+    showSnackbar(message, "error");
   } finally {
     const next = new Set(startingRunIds.value);
     next.delete(reelId);
@@ -336,6 +336,7 @@ async function startRun(reelId: string): Promise<void> {
         :empty-message="emptyMessage"
         :starting-run-ids="startingRunIds"
         @run="startRun"
+        @run-signature="startRun"
         @open="handleOpenReel"
       />
 

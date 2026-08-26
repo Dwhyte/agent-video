@@ -4,6 +4,7 @@ import { useDisplay } from 'vuetify'
 
 import NewProjectDialog from '~/components/create/NewProjectDialog.vue'
 import UploadFootageDialog from '~/components/create/UploadFootageDialog.vue'
+import AppSnackbar from '~/components/AppSnackbar.vue'
 import MobileBottomSheet from '~/components/adaptive/MobileBottomSheet.vue'
 import ActivityPanel from '~/components/shell/ActivityPanel.vue'
 import AppBottomNav from '~/components/shell/AppBottomNav.vue'
@@ -111,5 +112,6 @@ function openNav(): void {
     <NewProjectDialog />
     <MobileBottomSheet v-if="!isDesktop" v-model:open="sheetOpen" />
     <SignatureBookDialog />
+    <AppSnackbar />
   </v-app>
 </template>

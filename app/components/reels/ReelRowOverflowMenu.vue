@@ -1,51 +1,76 @@
 <script setup lang="ts">
 import { useSnackbar } from "~/composables/useSnackbar";
 
+type OverflowActionId =
+  | "run-signature"
+  | "recut"
+  | "export"
+  | "copy-caption"
+  | "schedule";
+
 type OverflowAction = {
+  id: OverflowActionId;
   label: string;
   icon: string;
   squareClass: string;
   iconClass: string;
 };
 
+defineProps<{
+  busy?: boolean;
+}>();
+
+const emit = defineEmits<{
+  "run-signature": [];
+}>();
+
 const actions: OverflowAction[] = [
   {
+    id: "run-signature",
     label: "Run signature again",
-    icon: "lucide:play",
+    icon: "solar:play-bold",
     squareClass: "bg-primary-soft",
-    iconClass: "text-primary",
+    iconClass: "text-ramp-400",
   },
   {
+    id: "recut",
     label: "Recut from sources",
-    icon: "lucide:refresh-cw",
+    icon: "octicon:loop-16",
     squareClass: "bg-warning-soft",
-    iconClass: "text-warning",
+    iconClass: "text-muted-foreground",
   },
   {
+    id: "export",
     label: "Export file",
-    icon: "lucide:download",
-    squareClass: "bg-success-soft",
-    iconClass: "text-success",
+    icon: "ph:download-duotone",
+    squareClass: "bg-muted",
+    iconClass: "text-muted-foreground",
   },
   {
+    id: "copy-caption",
     label: "Copy post caption",
-    icon: "lucide:copy",
-    squareClass: "bg-source-bing-soft",
-    iconClass: "text-source-bing",
+    icon: "boxicons:copy-filled",
+    squareClass: "bg-muted",
+    iconClass: "text-muted-foreground",
   },
   {
+    id: "schedule",
     label: "Schedule instead…",
-    icon: "lucide:calendar",
-    squareClass: "bg-error-soft",
-    iconClass: "text-error",
+    icon: "fluent:calendar-16-filled",
+    squareClass: "bg-muted",
+    iconClass: "text-muted-foreground",
   },
 ];
 
 const { showSnackbar } = useSnackbar();
 
-function handleAction(event: MouseEvent): void {
-  event.stopPropagation();
-  showSnackbar("Coming soon");
+function handleAction(action: OverflowAction): void {
+  if (action.id === "run-signature") {
+    emit("run-signature");
+    return;
+  }
+
+  showSnackbar("Coming soon…");
 }
 </script>
 
@@ -68,24 +93,25 @@ function handleAction(event: MouseEvent): void {
       <v-list class="bg-transparent py-1!" density="compact" :lines="false">
         <v-list-item
           v-for="action in actions"
-          :key="action.label"
+          :key="action.id"
           rounded="lg"
           class="reel-row-overflow-item mx-1 text-foreground"
-          @click="handleAction"
+          :disabled="action.id === 'run-signature' && busy"
+          @click.stop="handleAction(action)"
         >
           <template #prepend>
             <span
               :class="[
                 action.squareClass,
                 action.iconClass,
-                'flex size-5 shrink-0 items-center justify-center rounded-md',
+                'flex size-7 shrink-0 items-center justify-center rounded-lg',
               ]"
               aria-hidden="true"
             >
               <v-icon :icon="action.icon" size="14" />
             </span>
           </template>
-          <v-list-item-title class="text-[13px] font-medium">
+          <v-list-item-title class="font-medium">
             {{ action.label }}
           </v-list-item-title>
         </v-list-item>
@@ -100,11 +126,24 @@ function handleAction(event: MouseEvent): void {
 }
 
 .reel-row-overflow-item :deep(.v-list-item__prepend) {
-  width: 20px;
+  width: 28px;
   margin-inline-end: 10px !important;
 }
 
 .reel-row-overflow-item :deep(.v-list-item__prepend > .v-list-item__spacer) {
   display: none;
+}
+
+.reel-row-overflow-item :deep(.v-list-item-title) {
+  font-size: 13px;
+}
+
+.reel-row-overflow-item:hover {
+  background-color: var(--muted) !important;
+}
+
+.reel-row-overflow-item :deep(.v-btn__overlay),
+.reel-row-overflow-item :deep(.v-list-item__overlay) {
+  opacity: 0;
 }
 </style>

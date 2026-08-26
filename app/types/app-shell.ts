@@ -7,4 +7,5 @@ export type AppHeaderBreadcrumb = {
   to?: string
   icon?: string
   count?: number
+  runningCount?: number
 }
