@@ -2,9 +2,10 @@
 import { useDisplay } from "vuetify";
 
 import IconifyIcon from "~/components/IconifyIcon.vue";
-import ReelControlDock from "~/components/reels/ReelControlDock.vue";
 import ReelCutRailDrawer from "~/components/reels/editor/ReelCutRailDrawer.vue";
+import ReelInspectBar from "~/components/reels/editor/ReelInspectBar.vue";
 import ReelOnScreenChangesDrawer from "~/components/reels/editor/ReelOnScreenChangesDrawer.vue";
+import ReelControlDock from "~/components/reels/ReelControlDock.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
@@ -182,11 +183,11 @@ onBeforeRouteLeave(() => {
 
 useReelChannel(reelId, (event) => {
   if (event.payload.reelId !== reelId.value) {
-    return
+    return;
   }
 
-  void loadReel()
-})
+  void loadReel();
+});
 
 onBeforeUnmount(() => {
   resetAppHeader();
@@ -324,23 +325,10 @@ async function publishReel(): Promise<void> {
           />
         </div>
 
-        <div
-          v-if="reel.versions.length > 0"
-          class="mt-3 flex shrink-0 flex-wrap justify-center gap-2"
-        >
-          <v-chip
-            v-for="version in reel.versions"
-            :key="version.id"
-            :color="
-              version.id === selectedVersion?.id ? 'primary' : undefined
-            "
-            variant="tonal"
-            :ripple="false"
-            @click="selectedVersionId = version.id"
-          >
-            v{{ version.versionNumber }}
-          </v-chip>
-        </div>
+        <ReelInspectBar
+          :running="isRunning"
+          :current-time="playerCurrentTime"
+        />
       </div>
     </template>
   </div>
