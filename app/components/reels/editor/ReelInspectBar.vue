@@ -78,7 +78,14 @@ function onRootAction(action: (typeof rootActions)[number]): void {
   }
 }
 
+const MIN_PILL_WIDTH = 672;
+
 function measurePill(): void {
+  if (view.value === "root") {
+    pillWidth.value = MIN_PILL_WIDTH;
+    return;
+  }
+
   const content = contentRef.value;
 
   if (!content) {
@@ -93,7 +100,7 @@ function measurePill(): void {
   const nextWidth = Math.ceil(target.scrollWidth);
 
   if (nextWidth > 0) {
-    pillWidth.value = nextWidth;
+    pillWidth.value = Math.max(nextWidth, MIN_PILL_WIDTH);
   }
 }
 
@@ -130,17 +137,17 @@ onBeforeUnmount(() => {
 <template>
   <nav
     v-if="!running"
-    class="reel-inspect-bar mt-4 flex shrink-0 justify-center px-2"
+    class="reel-inspect-bar mt-5 flex w-full max-w-full shrink-0 justify-center px-2"
     aria-label="Caption inspector"
   >
     <div
       data-floating-container-inner
-      class="bottom-nav-pill relative h-14 w-max max-w-full overflow-hidden rounded-[14px] bg-shell-ink shadow-[0_12px_30px_rgba(10,10,11,0.45)] transition-[width] duration-200 ease-out"
+      class="bottom-nav-pill relative h-[4.5rem] w-max min-w-[min(42rem,100%)] max-w-full overflow-hidden rounded-[18px] bg-shell-ink px-1 shadow-[0_12px_30px_rgba(10,10,11,0.45)] transition-[width] duration-200 ease-out"
       :style="pillWidth !== null ? { width: `${pillWidth}px` } : undefined"
     >
       <div
         ref="contentRef"
-        class="reel-inspect-bar__content h-full w-max"
+        class="reel-inspect-bar__content h-full w-full"
       >
         <Transition name="inspect-view">
           <!-- Root -->
@@ -148,11 +155,11 @@ onBeforeUnmount(() => {
             v-if="view === 'root'"
             key="root"
             data-inspect-panel="root"
-            class="flex h-full w-max items-center gap-2 px-2"
+            class="flex h-full w-full items-center gap-3 px-3"
           >
             <div class="flex shrink-0 items-center gap-2.5 pr-2">
               <span
-                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-sm font-bold text-white"
+                class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15 text-base font-bold text-white"
                 aria-hidden="true"
               >
                 T
@@ -169,17 +176,17 @@ onBeforeUnmount(() => {
 
             <div class="h-8 w-px shrink-0 bg-white/15" aria-hidden="true" />
 
-            <div class="flex items-center gap-0.5">
+            <div class="flex min-w-0 flex-1 items-center justify-evenly gap-0.5">
               <button
                 v-for="action in rootActions"
                 :key="action.id"
                 type="button"
-                class="reel-inspect-action flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-white transition-colors hover:bg-white/10"
+                class="reel-inspect-action flex flex-col items-center gap-1 rounded-lg px-2.5 py-1 text-white transition-colors hover:bg-white/10"
                 :aria-label="action.label"
                 @click="onRootAction(action)"
               >
-                <v-icon :icon="action.icon" size="16" color="white" />
-                <span class="text-[10px] leading-none whitespace-nowrap text-white">{{
+                <v-icon :icon="action.icon" size="18" color="white" />
+                <span class="text-[11px] leading-none whitespace-nowrap text-white">{{
                   action.label
                 }}</span>
               </button>

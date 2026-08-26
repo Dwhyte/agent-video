@@ -22,8 +22,8 @@ const emit = defineEmits<{
       data-floating-container-inner
       class="bottom-nav-pill rounded-[14px] bg-shell-ink px-1.5 py-1.5 shadow-[0_12px_30px_rgba(10,10,11,0.45)]"
     >
-      <div class="flex flex-col items-center gap-1.5">
-        <v-tooltip location="start" content-class="app-ui-tooltip" :open-delay="350">
+      <div class="flex items-center gap-1.5">
+        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -39,7 +39,7 @@ const emit = defineEmits<{
           {{ isPlaying ? 'Pause' : 'Play' }}
         </v-tooltip>
 
-        <v-tooltip location="start" content-class="app-ui-tooltip" :open-delay="350">
+        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -55,7 +55,7 @@ const emit = defineEmits<{
           Step back
         </v-tooltip>
 
-        <v-tooltip location="start" content-class="app-ui-tooltip" :open-delay="350">
+        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -71,7 +71,7 @@ const emit = defineEmits<{
           Step forward
         </v-tooltip>
 
-        <v-tooltip location="start" content-class="app-ui-tooltip" :open-delay="350">
+        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -87,7 +87,7 @@ const emit = defineEmits<{
           {{ isMuted ? 'Unmute' : 'Mute' }}
         </v-tooltip>
 
-        <v-tooltip location="start" content-class="app-ui-tooltip" :open-delay="350">
+        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"

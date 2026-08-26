@@ -267,13 +267,12 @@ defineExpose({
 
 <template>
   <div class="flex h-full min-h-0 justify-center">
-    <div class="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto]">
-      <div
-        ref="stageRef"
-        class="reel-player-frame relative min-h-0 overflow-hidden rounded-2xl bg-shell-ink shadow-lg"
-        @pointerenter="onPointerEnter"
-        @pointerleave="onPointerLeave"
-      >
+    <div
+      ref="stageRef"
+      class="reel-player-frame relative min-h-0 overflow-hidden rounded-2xl bg-shell-ink shadow-lg"
+      @pointerenter="onPointerEnter"
+      @pointerleave="onPointerLeave"
+    >
         <img
           v-if="mediaUrl && isStill"
           :src="mediaUrl"
@@ -333,14 +332,14 @@ defineExpose({
           />
           <p class="mt-3 text-sm font-medium text-white">Running signature</p>
         </div>
-      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .reel-player-frame {
-  height: 100%;
+  height: 900px;
+  max-height: 100%;
   width: auto;
   aspect-ratio: 9 / 16;
 }

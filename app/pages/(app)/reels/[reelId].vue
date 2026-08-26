@@ -5,6 +5,7 @@ import IconifyIcon from "~/components/IconifyIcon.vue";
 import ReelCutRailDrawer from "~/components/reels/editor/ReelCutRailDrawer.vue";
 import ReelInspectBar from "~/components/reels/editor/ReelInspectBar.vue";
 import ReelOnScreenChangesDrawer from "~/components/reels/editor/ReelOnScreenChangesDrawer.vue";
+import ReelScrubber from "~/components/reels/editor/ReelScrubber.vue";
 import ReelControlDock from "~/components/reels/ReelControlDock.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
@@ -296,34 +297,43 @@ async function publishReel(): Promise<void> {
       <div
         class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4 md:px-10 md:py-5"
       >
-        <div class="flex min-h-0 flex-1 items-stretch justify-center gap-5">
-          <ReelPlayerStage
-            ref="playerStageRef"
-            class="h-full min-h-0 w-auto shrink-0"
-            :media-url="selectedVersion?.mediaUrl ?? null"
-            :media-mime-type="selectedVersion?.mediaMimeType ?? null"
-            :duration-seconds="playerDuration"
-            :status="reel.status"
-            :disabled="!canInteract"
-            :pins="hudPins"
-            @time-update="playerCurrentTime = $event"
-            @playing-change="playerIsPlaying = $event"
-            @muted-change="playerIsMuted = $event"
-            @duration-change="playerDuration = $event"
-            @pin-select="handlePinSelect"
-          />
+        <div class="flex min-h-0 flex-1 items-center justify-center gap-5">
+          <div class="flex min-h-0 flex-col items-center">
+            <ReelPlayerStage
+              ref="playerStageRef"
+              class="h-full min-h-0 w-auto shrink-0"
+              :media-url="selectedVersion?.mediaUrl ?? null"
+              :media-mime-type="selectedVersion?.mediaMimeType ?? null"
+              :duration-seconds="playerDuration"
+              :status="reel.status"
+              :disabled="!canInteract"
+              :pins="hudPins"
+              @time-update="playerCurrentTime = $event"
+              @playing-change="playerIsPlaying = $event"
+              @muted-change="playerIsMuted = $event"
+              @duration-change="playerDuration = $event"
+              @pin-select="handlePinSelect"
+            />
 
-          <ReelControlDock
-            class="self-center"
-            :is-playing="playerIsPlaying"
-            :is-muted="playerIsMuted"
-            @toggle-play="playerStageRef?.togglePlay()"
-            @step-back="playerStageRef?.stepBack()"
-            @step-forward="playerStageRef?.stepForward()"
-            @toggle-mute="playerStageRef?.toggleMute()"
-            @toggle-fullscreen="playerStageRef?.toggleFullscreen()"
-          />
+            <ReelScrubber
+              :current-time="playerCurrentTime"
+              :duration="playerDuration"
+              :running="isRunning"
+              @scrub="playerStageRef?.seekTo($event)"
+            />
+          </div>
         </div>
+
+        <ReelControlDock
+          class="mt-3 self-center"
+          :is-playing="playerIsPlaying"
+          :is-muted="playerIsMuted"
+          @toggle-play="playerStageRef?.togglePlay()"
+          @step-back="playerStageRef?.stepBack()"
+          @step-forward="playerStageRef?.stepForward()"
+          @toggle-mute="playerStageRef?.toggleMute()"
+          @toggle-fullscreen="playerStageRef?.toggleFullscreen()"
+        />
 
         <ReelInspectBar
           :running="isRunning"
