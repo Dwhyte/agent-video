@@ -74,7 +74,7 @@ function handleLaneDrag(
       @tool-click="timeline.onToolClick($event)"
     />
 
-    <div ref="tlBodyRef" class="relative pr-3 pb-2 pl-2">
+    <div ref="tlBodyRef" class="relative pr-3 pb-4 pl-2">
       <div class="flex h-[18px] items-end">
         <div class="w-24 shrink-0" />
         <div class="relative h-full min-w-0 flex-1">
@@ -107,7 +107,7 @@ function handleLaneDrag(
       />
 
       <div
-        class="pointer-events-none absolute top-2.5 bottom-2 z-5 w-[1.5px] bg-white"
+        class="pointer-events-none absolute top-2.5 bottom-4 z-5 w-[1.5px] bg-white"
         :style="{ left: `${timeline.playheadLeft.value}px` }"
       >
         <span

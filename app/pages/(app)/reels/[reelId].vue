@@ -290,7 +290,7 @@ async function publishReel(): Promise<void> {
         </v-btn>
       </Teleport>
 
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden mb-5">
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           class="flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
         >

@@ -5,10 +5,10 @@ export const TIMELINE_BODY_PAD_RIGHT = 12;
 export const TIMELINE_FRAME_STRIP_WIDTH = 46;
 
 export const TIMELINE_LANE_HEIGHTS = {
-  shot: 48,
-  cap: 35,
-  pic: 35,
-  music: 32,
+  shot: 56,
+  cap: 44,
+  pic: 44,
+  music: 40,
 } as const;
 
 export const TIMELINE_FONT_ONE_LINE =
