@@ -461,19 +461,19 @@ const commitTone = computed(() => {
             :key="clip.id"
             class="flex flex-col rounded-[10px] border border-dashed border-[#e0e0e6] bg-[#fcfcfd]"
           >
-            <div class="flex items-center gap-2.5 px-2.5 py-2">
+            <div class="flex items-center gap-2.5 px-2.5 py-2.5">
               <div
                 class="h-10 w-[30px] shrink-0 rounded-md opacity-45"
                 :style="{ background: TIMELINE_THUMBS[clip.id] }"
               />
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div class="flex min-w-0 flex-1 flex-col gap-[3px]">
                 <div
-                  class="line-clamp-2 text-[12.5px] leading-snug font-medium text-[#565662]"
+                  class="line-clamp-2 text-[12.5px] leading-[1.35] font-medium text-[#565662]"
                 >
                   {{ clip.caption }}
                 </div>
                 <div
-                  class="text-[11px] leading-snug"
+                  class="text-[11px] leading-[1.4]"
                   :class="
                     clip.reason && !timeline.state.committed.includes(clip.id)
                       ? 'text-[#9a9aa6]'
@@ -489,7 +489,7 @@ const commitTone = computed(() => {
                   }}
                 </div>
                 <div
-                  class="text-[10.5px]"
+                  class="text-[10.5px] leading-[1.4]"
                   :class="
                     timeline.state.open.includes(clip.id)
                       ? 'text-primary font-semibold'
@@ -506,9 +506,13 @@ const commitTone = computed(() => {
               <v-btn
                 icon
                 variant="outlined"
-                rounded="lg"
-                size="x-small"
-                class="shrink-0"
+                density="compact"
+                class="reel-rail-expand shrink-0"
+                :class="
+                  timeline.state.open.includes(clip.id)
+                    ? 'reel-rail-expand--open'
+                    : undefined
+                "
                 :aria-label="
                   timeline.linesForClip(clip.id).length
                     ? `${timeline.linesForClip(clip.id).length} lines`

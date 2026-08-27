@@ -994,6 +994,28 @@
     border: 1px solid #cfe7db !important;
   }
 
+  .reel-editor-rail .reel-rail-expand.v-btn {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    padding: 0 !important;
+    border-radius: 7px !important;
+    border: 1px solid #ececed !important;
+    background: #fff !important;
+    color: #9a9aa6 !important;
+    box-shadow: none !important;
+  }
+
+  .reel-editor-rail .reel-rail-expand.v-btn .v-btn__overlay {
+    opacity: 0;
+  }
+
+  .reel-editor-rail .reel-rail-expand--open.v-btn {
+    border-color: #d9d9df !important;
+    background: #f2f2f5 !important;
+    color: #5b50e8 !important;
+  }
+
   .reel-editor-rail .reel-rail-commit.v-btn {
     min-width: 0;
     height: 32px !important;
