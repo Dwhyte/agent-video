@@ -1,303 +1,265 @@
-# Reel Editor v2 — backend & services plan
+# Reel Editor — build spec
 
-**Date:** 2026-08-26
-**For:** Darren / Cursor, in `/Users/manchild/code/NodeApps/AgentVideo`
-**Reads with:** [locked-product.md](../../AgentVideo/Documentation/locked-product.md), [stack.md](../../AgentVideo/Documentation/stack.md)
-**Design:** `Reel Editor v2.dc.html`, `Reel List.dc.html`, `House Book.dc.html`
+Replaces the editor at `app/pages/(app)/reels/[reelId].vue`. Design reference: `Reel Editor v3.dc.html` in the design project (v2 is kept only for comparison — build v3).
 
----
-
-## 0. The one finding
-
-`generateFirstPassTask` writes `mediaKey: reel.rawFootageKey`. Every Version points at the raw upload. `vidiqRefs` is an opaque Json bag. **Nothing in the database says what plays.**
-
-So: the cut list has no rows, the transcript has no sentences, captions have no coordinates, and "v3 · 14 changes" has nothing to count. Editor v2 is not a UI problem. It is one missing artifact.
-
-**Everything below hangs off that artifact: the Composition.**
+Backend contract lives in `[reel-editor-v2-backend.md](./reel-editor-v2-backend.md)` — the Composition document, the three verbs (Judge / Execute / Bake), and the schema additions. **Read §2 of that doc first**; this spec assumes `Version.composition` exists. Steps 1–5 of its build order need no LLM and no renderer, and this UI is buildable against a hand-authored fixture composition.
 
 ---
 
-## 1. What exists today
+## 0. The one change from v2
 
-| Piece                               | State                           | Editor v2 needs                                                              |
-| ----------------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
-| `Reel`, `Project`, `SourceClip`     | Good                            | `SourceClip` already has `inCut` + `rejectReason` — unused, now load-bearing |
-| `Run` (kind/status/phase/headline)  | Good spine                      | Two more kinds, real phases, per-beat detail                                 |
-| `Version` (`mediaKey`, `vidiqRefs`) | **Hollow**                      | Owns a Composition; `mediaKey` becomes the _bake output_, nullable           |
-| `Pin` + `TasteLogEntry`             | Modelled, half-wired            | Pins keep working; they queue Judge                                          |
-| Soketi `ReelRunUpdated`             | Working, one flat event         | Needs beat granularity + composition patches                                 |
-| `firstPassAgent.ts`                 | Stub, returns a string          | Becomes the Judge: returns a Composition                                     |
-| `mapPinToTool.ts` (VidIQ)           | Wrong backend per locked doc    | Delete path; replaced by Execute + Bake                                      |
-| Transcript                          | `SourceClip.transcript String?` | Sentence-level segments — a bin row _is_ a group of sentences                |
-| Captions / layers / geometry        | **Nothing**                     | Composition tracks                                                           |
-| Publish                             | **Nothing**                     | `Post` model, later beat                                                     |
-| Credits                             | **Nothing**                     | `Run.creditCost` only. No dashboard.                                         |
+**A four-lane timeline replaces both the right-rail cut list and the left "On-screen changes" panel.**
+
+Those two panels were flattened views of the same Composition tracks. The timeline is the honest view: same data, in time, with duration and position visible. Both panels are deleted.
+
+```
+DELETE  app/components/reels/editor/ReelOnScreenChangesDrawer.vue
+DELETE  app/components/reels/editor/ReelCutRailDrawer.vue
+DELETE  app/components/reels/editor/ReelScrubber.vue      → becomes the timeline
+REWRITE app/components/reels/editor/ReelInspectBar.vue    → panel popover only (see §5)
+KEEP    app/components/reels/ReelPlayerStage.vue          → the frame, unchanged
+KEEP    app/components/reels/ReelPlayerHud.vue, ReelControlDock.vue → transport moves into the timeline header; strip what duplicates it
+```
+
+New:
+
+```
+app/components/reels/editor/ReelTimeline.vue        the zone: header + ruler + 4 lanes + playhead
+app/components/reels/editor/ReelTimelineLane.vue    one lane: gutter + track + blocks
+app/components/reels/editor/ReelTimelineBlock.vue   one block: fill, label, trim handles
+app/composables/useTimelineGeometry.ts              time ↔ px, gapless shot starts, label fitting
+app/composables/useCompositionEdits.ts              free patch vs queued edit (see §6)
+```
 
 ---
 
-## 2. The Composition
+## 1. Layout
 
-One JSON document. The agent writes it. The engine renders it. The user nudges it. Same document, three readers — this is the whole architecture.
-
-```jsonc
-{
-  "schema": 1,
-  "fps": 30,
-  "size": { "w": 1080, "h": 1920 },
-  "duration": 27.4,
-  "tracks": {
-    "picture": [...],   // ordered, gapless — this IS the cut
-    "caption": [...],   // time-ranged text
-    "overlay": [...],   // stills, b-roll PIP, logo
-    "audio":   [...]    // music bed + ducking
-  }
-}
+```
+┌──────────────────────────────────────────────────────────────┬──────────────┐
+│ topbar: back · name · status chip · saved · play · Publish ▾  │              │
+├──┬───────────────────────────────────────────────────────────┤   right rail │
+│  │                                                           │   352px      │
+│n │                   frame (9:16, scales to fit)             │              │
+│a │                                                           │  Transcript  │
+│v │              ┌ panel popover (only when open) ┐           │  / Not used  │
+│  ├───────────────────────────────────────────────┤           │              │
+│  │ TIMELINE ZONE  (fixed 214px, always open)     │           │  ─────────── │
+└──┴───────────────────────────────────────────────┴───────────┴──────────────┘
 ```
 
-**picture item** — one bin row:
-
-```jsonc
-{
-  "id": "seg_a1",
-  "sourceClipId": "clip_7",
-  "in": 12.4,
-  "out": 18.1, // source time
-  "start": 0.0, // timeline time (derived; gapless)
-  "transform": { "scale": 1.12, "x": 0, "y": -40 },
-  "transitionIn": { "kind": "cut" },
-  "why": "strongest open, lands the hook",
-}
-```
-
-**caption item:**
-
-```jsonc
-{
-  "id": "cap_3",
-  "text": "nobody tells you this",
-  "start": 0.2,
-  "end": 1.9,
-  "style": "house.hook", // from the House Book
-  "box": { "x": 0.5, "y": 0.18, "w": 0.82, "anchor": "center" },
-  "overrides": { "color": "#ffffff" },
-  "sourceSentenceId": "sent_119",
-  "locked": ["box", "overrides.color"],
-}
-```
-
-### `locked` is the mechanism, not a detail
-
-Locked product: _"Position, size, font, color, clip transform → **always reapply.** Your caption placement carried over."_
-
-That promise needs an implementation. It is this: **a free geometry edit writes the value AND appends its dotted path to `locked`.** A Judge run may rewrite anything _except_ paths in `locked`. That is the entire rule, enforced in one merge function, and it is why the promise is keepable instead of aspirational.
-
-- Normalised coordinates (`0–1`), not px — one composition renders at preview scale and at 1080×1920 with no math drift.
-- `why` on every picture item, and `rejectReason` on every excluded `SourceClip`. Silent reject reads as sloppy; the schema makes it non-optional.
-
-### Schema additions
-
-```prisma
-model Version {
-  // mediaKey: String  ->  String?      // null until baked
-  composition     Json                  // the document above
-  changeSummary   Json    @default("{}")// { added: 2, removed: 1, reordered: 3, captions: 8 }
-  renderStale     Boolean @default(true)
-  renderedAt      DateTime?
-  coverFrameMs    Int?
-}
-
-model TranscriptSegment {
-  id           String @id @default(cuid())
-  sourceClipId String @map("source_clip_id")
-  index        Int
-  text         String
-  startSeconds Float  @map("start_seconds")
-  endSeconds   Float  @map("end_seconds")
-  words        Json?                    // word timings, for later transcript trim
-  sourceClip   SourceClip @relation(fields: [sourceClipId], references: [id], onDelete: Cascade)
-  @@index([sourceClipId, index])
-  @@map("transcript_segments")
-}
-
-enum RunKind { initial_generate  revision  judge  execute  bake }
-
-model Run {
-  creditCost  Int    @default(0)
-  beats       Json   @default("[]")     // append-only; rail replay on reconnect
-  planChips   Json   @default("[]")     // Execute: the asked-for list, for the diff
-  failReason  String?
-  failedStage String?
-}
-```
-
-`initial_generate` = a Judge with no `versionBefore`. Keep the old kinds for migration, stop writing them.
+- Nav 56px, right rail 352px, centre flexes. **No left panel.**
+- Timeline zone is `flex: none`, always open. The frame shrinks to fit — never the timeline.
+- Zone height **214px** = header 38 + ruler 18 + lanes 150 + padding 8.
+- Lane heights are deliberately unequal — it separates the tracks faster than colour alone: **Shots 48, Captions 35, Overlays 35, Sound 32.**
+- Lane gutter **96px**, then the track fills the rest.
 
 ---
 
-## 3. Three verbs, not two
+## 2. The timeline
 
-Locked doc names Judge and Execute. The Composition adds a third that costs nothing to the user and must not be confused with either.
-
-|         | **Judge**                                 | **Execute**                      | **Bake**                     |
-| ------- | ----------------------------------------- | -------------------------------- | ---------------------------- |
-| Input   | sources + transcript + house book + notes | current composition + plan chips | a composition                |
-| LLM     | **yes**                                   | **never**                        | never                        |
-| Output  | new Version (new composition)             | new Version (deterministic edit) | mp4 → `mediaKey`             |
-| Meter   | credits                                   | credits, cheaper                 | **nothing**                  |
-| Trigger | Run signature / Run / Ask                 | Apply cut list                   | publish, or idle after edits |
-
-**Execute has no LLM in its call graph.** That is the guarantee — not a policy, a code fact: `executeService.ts` imports no AI module. If a chip can't be applied as a pure function it isn't a chip, it's a note, and a note is a Judge.
-
-**Free geometry saves are neither.** They PATCH the current version's composition in place — no new Version, no run, no credit — and set `renderStale = true`. Preview is our own DOM, so it stays truthful; only the mp4 goes stale, and Bake is on us.
-
----
-
-## 4. Services to write
-
-```
-server/services/composition/
-  compositionSchema.ts     zod + TS types. Single source of truth. Server + client import it.
-  compositionLayout.ts     PURE: item -> {x,y,w,h,ms}. Preview and renderer both call this. No React, no Vue.
-  compositionOps.ts        PURE: take out / bring in / reorder / use other take / patch geometry.
-                           Each returns a new composition. This is Execute's whole body.
-  compositionDiff.ts       (a,b) -> changeSummary + per-row "asked vs landed" for the diff UI.
-  mergeLocked.ts           apply Judge output without touching `locked` paths.
-
-server/services/transcript/
-  transcribeSourceClip.ts  STT HTTP -> TranscriptSegment[]. Idempotent per storageKey.
-
-server/services/judge/
-  judgeAgent.ts            replaces firstPassAgent. Tool-calling LLM, constrained output =
-                           composition JSON, validated by compositionSchema before persist.
-  judgePrompt.ts           house book -> system prompt. Learned + told rules, verbatim.
-
-server/services/execute/
-  executeService.ts        chips -> compositionOps -> new Version. ZERO ai imports (lint-enforced).
-
-server/services/render/
-  renderService.ts         composition -> mp4. See §6.
-  coverFrame.ts            single-frame still for the publish sheet + poster grid.
-
-server/services/publish/
-  postService.ts           later beat. Model sketched in §8.
-```
-
-Delete after cutover: `services/vidiq/`, `services/ai/firstPassAgent.ts`.
-
-`compositionOps.ts` and `compositionLayout.ts` being **pure and framework-free** is the load-bearing constraint of this whole plan. It is what lets the Vue preview, the Node Execute path, and the renderer agree without a shared framework.
-
----
-
-## 5. API + realtime
-
-### tRPC
+### Time → pixels
 
 ```ts
-reels.get; // + currentComposition, cutList, unused[], transcript
-compositions.patch; // free geometry. { versionId, patches: JsonPatch[] } -> composition
-compositions.planChips; // { versionId, chips[] } -> { verb: 'execute'|'judge', warnings[] }
-compositions.execute; // -> runId          (Apply cut list)
-compositions.judge; // { note?, pinIds[] } -> runId   (Run / Run signature)
-compositions.bake; // -> runId          (publish, or debounced idle)
-transcript.forReel;
+total = sum(shot.len for shot in cut)          // NOT a fixed 30s
+pps   = trackWidth / total                     // fit-to-width, no zoom
+x(t)  = t * pps
 ```
 
-`planChips` is the one-button-slot rule as an endpoint: it returns the verb the queue earned, plus the **named** pre-run warning (_"2 captions belong to clips you removed"_) — or no warning at all. The client never guesses the verb.
+**Fit-to-width, no zoom control.** You always see the whole reel — that is the point of watching the agent work. Cost: caption blocks are 46–83px, so labels truncate (see §3). Do not add zoom until a user asks; it re-introduces the pro-editor affordance we are avoiding.
 
-### Soketi
+`trackWidth` comes from a `ResizeObserver`. **It settles ~600ms after a width change** — anything measuring block geometry sooner reads stale values.
 
-Keep `private-reels.{reelId}`. Add three events alongside `ReelRunUpdated`:
+### Lanes — fixed at four, no "add track"
 
-| Event                | Payload                                   | Drives                                  |
-| -------------------- | ----------------------------------------- | --------------------------------------- |
-| `RunBeat`            | `{ runId, seq, phase, text, tense }`      | right-rail beats, present tense, synced |
-| `CompositionPatched` | `{ versionId, patches, rev }`             | **the theater** — frame fills in live   |
-| `RunFailed`          | `{ runId, stage, reason, recoverable[] }` | failed-state recovery                   |
+| Lane     | Track                        | Colour           | Content                      |
+| -------- | ---------------------------- | ---------------- | ---------------------------- |
+| Shots    | `composition.tracks.picture` | blue `#3d78ef`   | filmstrip, gapless, numbered |
+| Captions | `.caption`                   | violet `#6f64f0` | text blocks                  |
+| Overlays | `.overlay`                   | amber `#c9821c`  | stills / PIP                 |
+| Sound    | `.audio`                     | rose `#c2578c`   | one bed + waveform           |
 
-`CompositionPatched` is what makes first-pass theater real rather than a spinner with jokes: the Judge streams the composition as it decides, the frame paints each pick as it lands. First beat is _pick take_. Beats are appended to `Run.beats` so a reconnect replays instead of showing an empty rail.
+**There is no plus button and no add-track affordance, ever.** That is the line between this and CapCut. The lane set is the Composition's track set.
 
-`rev` is a monotonic int per version. Client drops out-of-order patches. Cheap, and it prevents the one bug class that would be miserable to debug.
+Gutter shows name + count + **cadence subline**:
 
----
+- Shots `avg 10.0s` (mean shot length)
+- Captions `every 2.1s` — **combined captions + overlays** rate, because "house pace" counts every on-screen change. Turns amber when it drifts >0.45s from the signature's target, with the reason on hover.
+- Overlays `one per 5.2s`
+- Sound `bed 40%`
 
-## 6. Remotion — the real answer
+House pace is a signature concept; without this number the user cannot tell whether the reel hits it. Do not measure captions alone against it — that reads as drift when there is none.
 
-Both docs say don't. Both docs are answering a different question than the video is.
+### Shots lane = filmstrip
 
-**What was rejected, correctly:** Remotion as the _editor_. React player, React timeline components, React in a Vue app. That rejection stands and nothing here changes it.
+Frames tile at **46px** with 1px dividers, on near-black `#0e1015` rather than a colour fill. This is the strongest argument for having a timeline: you see _where_ a cut lands.
 
-**What the video is actually pointing at:** Remotion as a _renderer_ — `@remotion/renderer` in a Node worker. That is a Node package that runs headless Chrome in a container. It never enters the app bundle. React never touches Vue. The stack objection dissolves because it was never about the bake.
+- Needs a new artifact: **per-shot frame thumbnails at ~1 frame / 1.5s of source.** Not in the backend plan — add it to `renderService` / a `frameStrip` job, keyed by `sourceClipId` + in-point, cached in blob storage. Budget this; it is the one new cost the timeline introduces.
+- Identity sits in a chip bottom-left: `1 · Take 3 · 10.4s`. Number and length update live while trimming.
 
-### But the video's workflow is wrong for a product
+### Playhead
 
-Her loop is: Claude writes Remotion TSX per video. For one creator that's great. As our compose backend it breaks four things we already locked:
-
-1. **Execute stops being boring.** Our doctrine is that reorder/take-out is assembled with no LLM. If the artifact is code, editing it needs an LLM. Execute becomes a Judge. That's the slot machine the doc exists to prevent.
-2. **Canvas 11b stops being free.** User drags a caption 40px. Into JSON that's one path write. Into generated TSX it's AST surgery, and `locked` (§2) becomes unimplementable — so "your placement carried over" becomes a lie.
-3. **The diff dies.** "Asked vs landed" on the same rows needs two comparable documents. You cannot diff two files of fresh code.
-4. Plus: arbitrary LLM code executing server-side, per user, per run.
-
-### The synthesis
-
-> **The LLM writes JSON. Remotion renders the JSON. Claude writes the templates — at build time, in our repo, once.**
-
-- One fixed set of Remotion compositions in `render/remotion/`, checked in, reviewed, versioned. Their entire input is `Composition` from §2 via `inputProps`.
-- Judge emits validated JSON. Never code. Never TSX.
-- The video's insight pays off **at development time**: Claude + Remotion is genuinely the fastest way to author our caption styles, transitions and house templates. That's where the leverage is. It's a dev tool, not a runtime.
-
-### Why this is better than Creatomate / CE.SDK for us
-
-|                     | Remotion (props-driven)               | Creatomate / CE.SDK                         |
-| ------------------- | ------------------------------------- | ------------------------------------------- |
-| Template authoring  | our repo, our review, Claude-assisted | vendor editor, vendor JSON dialect          |
-| Composition schema  | **ours**                              | theirs; we translate, and translation leaks |
-| Free geometry       | our DOM preview, zero vendor calls    | their SDK, "hide their timeline" forever    |
-| Per-render cost     | our infra                             | per-minute vendor billing                   |
-| Preview/bake parity | **our job** ← the real cost           | vendor guarantees it                        |
-
-The honest trade: **we own parity.** DOM preview and Remotion output must agree on layout. Mitigated by `compositionLayout.ts` — one pure TS module, no framework, imported by the Vue preview _and_ the Remotion components. One layout truth, two renderers. Fixture test: render N compositions, compare frame 0 of the Remotion output against a Playwright shot of the preview.
-
-Second trade: **render infra is ours.** Lambda (`@remotion/lambda`, fast concurrency, cold starts) or a Fly/ECS container with a queue (predictable, slower). Third: Remotion's company licence applies past 3 devs — cheap, but not free, budget it.
-
-**Recommendation: adopt Remotion as the bake. Reject codegen-per-reel. Amend both docs** — `stack.md`'s "Remotion — React. We are Vue." is answering the UI question and reads as a blanket ban; the amendment should say _renderer yes, editor no, codegen never_.
+Full-height line across ruler + lanes with a square cap, `x = gutter + 8 + x(t)`.
 
 ---
 
-## 7. Also needed for the designed screens
+## 3. Block labels — fit them in JS, not CSS
 
-**`Reel List`** — seven fields flagged in `handoff/reel-list.md`. Two now resolve cleanly:
+CSS truncation always keeps the head, so two captions sharing a prefix both render `the bottleneck` with no ellipsis. Two-pass, per lane:
 
-- Progress: **phase-based**, from `Run.phase` + `beats.length`, not a fake percent. The design says "Running · picking takes"; a phase index is honest and a percent isn't.
-- Poster grid: `Version.coverFrameMs` + `coverFrame.ts`.
+```ts
+// 1. head-fit every label against its measured box (canvas measureText)
+fitted = headFit(label, cap, font);
+// 2. only labels that collide with a sibling get middle-truncated
+if (count(fitted) > 1) fitted = midFit(label, cap, font); // "the bottlen…is editing"
+```
 
-**`House Book`** — `SignatureBook` exists; add `HouseRule { origin: learned|told, text, evidenceRunIds[], acceptedAt? }`. A learning stays a _suggestion_ until `acceptedAt` is set. Nothing is learned until you say so — enforced by a nullable timestamp.
+Rules that must hold — assert them in a test:
 
-**Publish sheet** (design pending) — `Post { versionId, coverFrameMs, caption, accountId, scheduledFor, status }`.
+- **No** `word-break: break-word`**.** Mid-word fragments ("Publi sh", "Time line") read as words that do not exist; that is worse than no label.
+- Two-line wrap (9px, clamp 2) **only when the longest word fits the box**; otherwise one line with an ellipsis.
+- The rendered string must equal the DOM string — never let CSS clip, or truncation becomes silent.
+- **No two blocks in one lane may render the same string.**
 
-**Failed state** (design pending) — `RunFailed.recoverable[]` is the payload the recovery screen reads: which source failed, what the retry actually is.
+Current result at 1440: 7 of 9 captions render in full; `the bottleneck is edi…` vs `the bottleneck was n…`; overlays `Desk still`, `Cut list`, `Tim…`, `Run fi…`, `Publ…`.
 
----
-
-## 8. Build order
-
-| #   | Ship                                                                            | Done when                                                          |
-| --- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1   | `compositionSchema` + `compositionLayout` + `compositionOps`, pure, unit-tested | A composition round-trips; ops are provably pure                   |
-| 2   | `Version.composition`; Judge writes a **hand-authored fixture** composition     | Editor v2 renders a real cut from the DB, no LLM, no renderer      |
-| 3   | STT → `TranscriptSegment`; bin rows carry sentences                             | A bin row expands into its sentences                               |
-| 4   | `compositions.patch` + `locked`; free geometry                                  | Drag a caption, reload, it stayed. No run, no credit.              |
-| 5   | `compositions.planChips` + `execute` + `compositionDiff`                        | Reorder → Apply → diff on the same rows. No AI import in the path. |
-| 6   | Judge on a real LLM, constrained to schema; `RunBeat` + `CompositionPatched`    | Theater: frame fills in live, `why` on every pick                  |
-| 7   | Remotion bake, one composition, `renderStale`                                   | Preview and mp4 agree on the fixture set                           |
-| 8   | Publish + failed recovery                                                       | After their designs land                                           |
-
-Steps 1–5 need no LLM and no renderer. That is deliberate: the editor becomes real and demoable before either expensive dependency is chosen.
+Trim handles are 6px pills inset 2px, hidden below 30px block width; labels pad 8px to clear them.
 
 ---
 
-## 9. Open decisions
+## 4. Timeline header — one slot, four claimants
 
-1. **Remotion adopted as bake?** (recommended yes) → amend `stack.md`.
-2. **Bake infra:** Remotion Lambda vs container + queue.
-3. **STT:** Deepgram (fast, cheap, good word timings) vs Whisper API (better on accents, slower). Word timings matter for step 3, later for transcript trim.
-4. **Progress:** phase-based confirmed, or does the server compute a real percent?
+```
+▷ ◁ ▷| |◁   0:10 / 0:30   [icon] "caption text" · 0:10  caption   ···   Edit words  Style  Colour  Size  Place  Duplicate   ⌫ deletes
+└ transport ┘└ clock ┘└──────── status slot ────────┘                  └──────── tools ────────┘└ hint ┘
+```
+
+The **status slot answers "what is happening"** — the agent's answer while running, yours while editing. Same position, both modes. Precedence, highest first:
+
+1. **Apply diff** banner (dismissible)
+2. **Ripple** notice — _"Shots 2 and 3 slid 2.3s earlier."_ Auto-expires 5.4s, dismissible, and cleared by any non-shot selection. A transient notice must never behave as permanent state.
+3. **Agent beat** while running
+4. **Selection** — the resting state. Shows the caption's **full text**, capped 290px. Empty state: _"Nothing selected — click the frame or a block."_
+
+**Tools are chips in this row, not a floating bar.** Single-line, icon + label, 26px. The queued-verb chips (Other take, Trim, Speed, Effects) keep an amber dot. The active chip lights while its popover is open.
+
+The `⌫ deletes` hint must be a `flex: none` **sibling of the tools container, not inside it** — the tools container is `overflow-x: auto`, and a trailing child gets scrolled away when a long caption name squeezes the row.
+
+---
+
+## 5. Panel popover
+
+Style tiles, colour swatches and sliders need more than a 38px strip. `ReelInspectBar.vue` becomes a small dark popover anchored **above the timeline's right edge**, shown only when a panel is open. Timeline geometry never shifts.
+
+---
+
+## 6. What is free, what is queued
+
+This is the doctrine, and it maps to `useCompositionEdits`:
+
+| Gesture                                                                      | Verb        | Server                                                                                                   |
+| ---------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| Drag a caption/overlay in time; drag its edge for length; move the music bed | **free**    | `compositions.patch` — JSON Patch, no new Version, no run, no credit. Adds the touched path to `locked`. |
+| Reorder a shot; trim a shot                                                  | **Execute** | queued → `compositions.execute`. Deterministic, **zero AI imports in the path.**                         |
+| A note, a pin, a pace change                                                 | **Judge**   | `compositions.judge`                                                                                     |
+
+**Nothing on the timeline is ever a Judge.**
+
+Free saves toast _"Timing saved — no run needed"_ and set `renderStale = true`. Preview is our own DOM, so it stays truthful; only the mp4 goes stale, and Bake is on us.
+
+### Trim ripple
+
+The shots lane is gapless, so trimming shot _i_ shifts everything after it. **Show it** — blocks slide and the header names the shift. Then queue it.
+
+Queued items need a **stable key and upsert**, not append: three trims of one shot are one entry stating the cumulative delta from the last committed version's length (`baseLens`, snapshotted at every `finishRun`), not three contradictory entries. Return the shot to its committed length and the entry deletes itself.
+
+---
+
+## 7. Keyboard
+
+Register on `window` in `onMounted`, not as a template `@keydown` on a focusable wrapper. Every block's `mousedown` calls `preventDefault()`, so nothing ever focuses the wrapper and the handler never fires. **Do not have both** — two handlers means one Delete destroys two things.
+
+| Key                    | Action                                                             |
+| ---------------------- | ------------------------------------------------------------------ |
+| `Delete` / `Backspace` | delete selected caption/overlay; take selected shot out of the cut |
+| `←` `→`                | step through on-screen changes                                     |
+| `Space`                | play / pause                                                       |
+| `Escape`               | close the panel                                                    |
+
+Guards: bail when `e.target` is `INPUT` / `TEXTAREA` / contentEditable, or while editing caption text. Refuse to remove the last remaining shot (_"that's the only shot left — bring another in first"_). The music bed says mute or swap instead of deleting.
+
+Delete has no chip — the `⌫` hint in the header is its only advertisement, so it must always be visible (§4).
+
+---
+
+## 8. Run theater
+
+The lanes fill in as the agent commits, staged to the beats — this is what a text progress rail cannot do.
+
+Reveal windows as fractions of the run: **shots 2–42%, captions 38–74%, overlays 56–88%, sound 72–84%.** Within a window, item _i_ of _n_ appears at `(i + 0.85) / n`. Captions must not land before the shots they sit on.
+
+- Just-committed block flares (white ring + glow) for ~0.7s.
+- Active lane's gutter icon rings in its own colour.
+- Blocks are `pointer-events: none` while running.
+- Right rail shows **sources being read** — green tick for in-the-cut, grey ✕ for held back. Not a beat list; the beat is one line in the timeline header.
+
+Drive from `CompositionPatched` (`{ versionId, patches, rev }`) and `RunBeat` (`{ runId, seq, phase, text }`). Append beats to `Run.beats` so a reconnect replays instead of showing an empty rail. Drop out-of-order `rev`.
+
+---
+
+## 9. Right rail — two tabs only
+
+**Transcript** (default) and **Not used**. The cut list is gone; it is the shots lane now.
+
+- Transcript: spoken lines grouped by shot, struck where the editor cut them, with the reason. `Cut` / `Put back` per line → queues.
+- Not used: held-back sources with the agent's `rejectReason`, and anything you took out. Two voices, styled differently — the agent's reason in plain grey, yours in italic (_"You took this out — still in v2 until you apply."_). Each row expands to its transcript sentences. `Bring in` appends to the shots lane at source length.
+- Footer: queued list, casualty warning, the composer input, and the one button slot — `Apply cut list` / `Run` / `Run signature again`, chosen by what is queued.
+
+---
+
+## 10. Failed state
+
+Lives in the rail, not a full-screen error, because **the last good version is still the reel** — v2 keeps playing, the canvas stays editable, Publish stays enabled.
+
+Name which sources choked and why in plain language. Recovery is a decision about _sources_ (`Leave out` / `Put back` per file); the primary button relabels to match: _Retry all six_ → _Retry 1, drop 1_ → _Run with the other 4_. First-run failure is the only empty frame, and it says so.
+
+Needs `RunFailed.recoverable[]` = `{ sourceClipId, stage, reason, retryable }`, and `compositions.judge` must accept `excludeSourceClipIds[]`. **A failed run must never null the previous Version.**
+
+---
+
+## 11. Tokens
+
+From `app/theme/tokens.ts`. Timeline zone is dark by default (continuous with the frame; you judge an image against neutral dark) — a light variant exists but is secondary.
+
+```
+ink        #1a1a22   text            zone bg    #14151b
+muted      #6b6b78   dim text        lane line  rgba(255,255,255,.07)
+border     #e7e7ec                  track bg   rgba(255,255,255,.028)
+primary    #5b50e8   agent only
+```
+
+Lane colours are identity, quietened for the timeline (`dark` shades in the DC). Selection and emphasis stay ink/white — **colour never carries selection.**
+
+---
+
+## 12. Do not build
+
+- A fifth lane, an "add track" button, or a zoom control.
+- The left "On-screen changes" panel or a rail tab mirroring the lanes. It is the same data twice.
+- A floating tool bar over the frame. Tools live in the timeline header.
+- A Delete chip. Keyboard only.
+- Frame-accurate trim as the primary affordance. If the fastest path to a good reel is dragging edges frame by frame, we have rebuilt the thing we are replacing.
+
+---
+
+## 13. Acceptance
+
+1. A hand-authored fixture composition renders a real cut — filmstrip, captions, overlays, bed — with no LLM and no renderer running.
+2. Drag a caption 40px right, reload: it stayed. No run, no credit, no new Version.
+3. Trim shot 1 three times: blocks slide, header names the shift, **one** queued entry with the cumulative delta. Drag it back to committed length: the entry disappears.
+4. Reorder two shots → `Apply cut list` → diff rings the moved blocks and names the change. No AI module is in the call path.
+5. One `Delete` with focus on a tool chip removes exactly one item. One `→` steps exactly one item.
+6. Every caption selection keeps `⌫ deletes` visible at 1440.
+7. No two blocks in a lane render the same string; no label breaks mid-word; every truncation shows an ellipsis.
+8. During a run the lanes fill in beat order — takes, then the captions on them, then stills, then the bed — and a reconnect mid-run replays the beats.
+9. A failed run leaves v2 playing and Publish enabled.

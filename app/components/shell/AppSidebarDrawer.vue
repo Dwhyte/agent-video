@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import AppUserMenu from "~/components/shell/AppUserMenu.vue";
 import { appSideNavGroups } from "~/constants/appNav";
-import { useActivityPanelStore } from "~/stores/activityPanel";
 
 const DRAWER_WIDTH = 227;
 const SIDEBAR_RAIL = true;
-const EXPAND_ON_HOVER = true;
+const EXPAND_ON_HOVER = false;
 const RAIL_WIDTH = 52;
 
 const drawerOpen = defineModel<boolean>({ default: false });
@@ -15,8 +13,6 @@ const drawerOpen = defineModel<boolean>({ default: false });
 const route = useRoute();
 const display = useDisplay();
 const isDesktop = computed(() => display.mdAndUp.value);
-const activityPanel = useActivityPanelStore();
-const { isOpen: activityPanelOpen } = storeToRefs(activityPanel);
 
 interface ResolvedNavChild {
   key: string;

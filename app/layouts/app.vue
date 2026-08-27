@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
 import { useDisplay } from 'vuetify'
 
 import NewProjectDialog from '~/components/create/NewProjectDialog.vue'
 import UploadFootageDialog from '~/components/create/UploadFootageDialog.vue'
 import AppSnackbar from '~/components/AppSnackbar.vue'
 import MobileBottomSheet from '~/components/adaptive/MobileBottomSheet.vue'
-import ActivityPanel from '~/components/shell/ActivityPanel.vue'
 import AppBottomNav from '~/components/shell/AppBottomNav.vue'
 import AppDesktopHeader from '~/components/shell/AppDesktopHeader.vue'
 import AppSidebarDrawer from '~/components/shell/AppSidebarDrawer.vue'
@@ -15,21 +13,17 @@ import { useCreateSheet } from '~/composables/useCreateSheet'
 import { useAppRealtime } from '~/composables/useAppRealtime'
 import { useMe } from '~/features/auth/queries'
 import { canUseViewTransitions } from '~/lib/viewTransitions'
-import { useActivityPanelStore } from '~/stores/activityPanel'
 
 useMe()
 useAppRealtime()
 
 const PAGE_CHROME_MS = 180
-const ACTIVITY_PANEL_WIDTH = 320
 
 const drawerOpen = ref(false)
 const route = useRoute()
 const display = useDisplay()
 const { open: sheetOpen } = useAppBottomSheet()
 const { openUploadDialog } = useCreateSheet()
-const activityPanel = useActivityPanelStore()
-const { isOpen: activityPanelOpen } = storeToRefs(activityPanel)
 
 const isDesktop = computed(() => display.mdAndUp.value)
 const hideBottomNav = ref(Boolean(route.meta.hideBottomNav))
@@ -64,8 +58,6 @@ watch(
     if (!isDesktop.value) {
       drawerOpen.value = false
     }
-
-    activityPanel.close()
   },
 )
 
@@ -84,15 +76,6 @@ function openNav(): void {
   <v-app id="app" class="app-layout h-svh overflow-hidden">
     <AppDesktopHeader v-if="isDesktop" />
     <AppSidebarDrawer v-model="drawerOpen" />
-    <v-navigation-drawer
-      v-model="activityPanelOpen"
-      class="surface-chrome-panel-end"
-      location="right"
-      :width="ACTIVITY_PANEL_WIDTH"
-      :temporary="!display.mdAndUp.value"
-    >
-      <ActivityPanel />
-    </v-navigation-drawer>
     <v-main class="app-main-canvas flex h-dvh flex-col overflow-hidden">
       <div
         ref="mainScrollRef"
