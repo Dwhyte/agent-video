@@ -1,42 +1,78 @@
 <script setup lang="ts">
-import { formatTimestamp } from "~/lib/mediaUpload";
-
-type InspectView = "root" | "style" | "place" | "size" | "colour";
 type InspectScope = "all" | "this";
 type Placement = "top" | "middle" | "lower-third";
 type StyleFilter = "all" | "monoline" | "multiline";
 
 const props = defineProps<{
-  running: boolean;
-  currentTime?: number;
+  panel: string | null;
+  captionCount: number;
 }>();
 
-const CAPTION_COUNT = 10;
+const emit = defineEmits<{
+  close: [];
+}>();
 
-const view = ref<InspectView>("root");
-const scope = ref<InspectScope>("this");
+const scope = ref<InspectScope>("all");
 const styleFilter = ref<StyleFilter>("all");
 const sizePx = ref(25);
 const colour = ref("white");
 const placement = ref<Placement>("lower-third");
 const styleId = ref("clean");
-
-const contentRef = ref<HTMLElement | null>(null);
-const pillWidth = ref<number | null>(null);
-
-const captionTimeLabel = computed(() =>
-  formatTimestamp(props.currentTime ?? 10),
-);
+const opacity = ref(100);
+const speed = ref("1×");
+const filter = ref("None");
+const volume = ref(40);
 
 const stylePresets = [
-  { id: "clean", label: "Clean", filter: "monoline" as const, previewClass: "font-bold text-white" },
-  { id: "outline", label: "Outline", filter: "monoline" as const, previewClass: "font-bold text-white [text-shadow:0_0_1px_white,0_0_1px_white]" },
-  { id: "karaoke", label: "Karaoke", filter: "multiline" as const, previewClass: "font-bold text-white/50" },
-  { id: "chip", label: "Chip", filter: "monoline" as const, previewClass: "rounded bg-white/20 px-1 text-[10px] font-bold text-white" },
-  { id: "block", label: "Block", filter: "monoline" as const, previewClass: "bg-black px-1 text-[10px] font-bold text-white" },
-  { id: "highlight", label: "Highlight", filter: "monoline" as const, previewClass: "bg-white px-1 text-[10px] font-bold text-black" },
-  { id: "editorial", label: "Editorial", filter: "monoline" as const, previewClass: "font-serif italic text-white" },
-  { id: "typewriter", label: "Typewriter", filter: "monoline" as const, previewClass: "font-mono text-white" },
+  {
+    id: "clean",
+    label: "Clean",
+    filter: "monoline" as const,
+    previewClass: "font-bold text-white",
+  },
+  {
+    id: "outline",
+    label: "Outline",
+    filter: "monoline" as const,
+    previewClass:
+      "font-bold text-white [text-shadow:0_0_1px_white,0_0_1px_white]",
+  },
+  {
+    id: "karaoke",
+    label: "Karaoke",
+    filter: "multiline" as const,
+    previewClass: "font-bold text-white/50",
+  },
+  {
+    id: "chip",
+    label: "Chip",
+    filter: "monoline" as const,
+    previewClass: "rounded bg-white/20 px-1 text-[10px] font-bold text-white",
+  },
+  {
+    id: "block",
+    label: "Block",
+    filter: "monoline" as const,
+    previewClass: "bg-black px-1 text-[10px] font-bold text-white",
+  },
+  {
+    id: "highlight",
+    label: "Highlight",
+    filter: "monoline" as const,
+    previewClass: "bg-white px-1 text-[10px] font-bold text-black",
+  },
+  {
+    id: "editorial",
+    label: "Editorial",
+    filter: "multiline" as const,
+    previewClass: "font-serif italic text-white",
+  },
+  {
+    id: "typewriter",
+    label: "Typewriter",
+    filter: "multiline" as const,
+    previewClass: "font-mono text-white",
+  },
 ];
 
 const colourSwatches = [
@@ -54,466 +90,330 @@ const filteredStyles = computed(() =>
   ),
 );
 
-const rootActions = [
-  { id: "edit", label: "Edit words", icon: "lucide:pencil", view: null },
-  { id: "style", label: "Style", icon: "lucide:a-large-small", view: "style" as const },
-  { id: "colour", label: "Colour", icon: "lucide:droplet", view: "colour" as const },
-  { id: "size", label: "Size", icon: "lucide:move-diagonal-2", view: "size" as const },
-  { id: "place", label: "Place", icon: "lucide:align-center", view: "place" as const },
-  { id: "duplicate", label: "Duplicate", icon: "lucide:copy", view: null },
-  { id: "delete", label: "Delete", icon: "lucide:trash-2", view: null },
-];
-
-function goBack(): void {
-  view.value = "root";
-}
-
-function openView(next: InspectView): void {
-  view.value = next;
-}
-
-function onRootAction(action: (typeof rootActions)[number]): void {
-  if (action.view) {
-    openView(action.view);
-  }
-}
-
-const MIN_PILL_WIDTH = 672;
-
-function measurePill(): void {
-  if (view.value === "root") {
-    pillWidth.value = MIN_PILL_WIDTH;
-    return;
-  }
-
-  const content = contentRef.value;
-
-  if (!content) {
-    return;
-  }
-
-  const panel = content.querySelector<HTMLElement>(
-    `[data-inspect-panel="${view.value}"]`,
-  );
-
-  const target = panel ?? content;
-  const nextWidth = Math.ceil(target.scrollWidth);
-
-  if (nextWidth > 0) {
-    pillWidth.value = Math.max(nextWidth, MIN_PILL_WIDTH);
-  }
-}
-
-let resizeObserver: ResizeObserver | null = null;
-
-watch(
-  [view, styleFilter, scope],
-  async () => {
-    await nextTick();
-    requestAnimationFrame(() => {
-      measurePill();
-    });
-  },
-);
-
-onMounted(() => {
-  requestAnimationFrame(() => {
-    measurePill();
-  });
-  resizeObserver = new ResizeObserver(() => {
-    measurePill();
-  });
-
-  if (contentRef.value) {
-    resizeObserver.observe(contentRef.value);
+const panelTitle = computed(() => {
+  switch (props.panel) {
+    case "style":
+      return "Caption style";
+    case "color":
+      return "Colour";
+    case "capSize":
+      return "Caption size";
+    case "picSize":
+      return "Picture size";
+    case "picOpacity":
+      return "Opacity";
+    case "place":
+      return "Placement";
+    case "take":
+      return "Which take";
+    case "speed":
+      return "Speed";
+    case "filter":
+      return "Filter";
+    case "vol":
+      return "Music volume";
+    case "fade":
+      return "Fade in / out";
+    case "duck":
+      return "Duck under voice";
+    case "exposure":
+      return "Exposure";
+    default:
+      return "";
   }
 });
 
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect();
+const hasScope = computed(() =>
+  ["style", "color", "capSize"].includes(props.panel ?? ""),
+);
+
+const panelHint = computed(() => {
+  if (props.panel === "place") {
+    return "This one only — placement is per caption.";
+  }
+
+  if (hasScope.value && scope.value === "all") {
+    return "Reel-level. Every caption follows.";
+  }
+
+  return "";
 });
 </script>
 
 <template>
-  <nav
-    v-if="!running"
-    class="reel-inspect-bar mt-5 flex w-full max-w-full shrink-0 justify-center px-2"
-    aria-label="Caption inspector"
+  <div
+    v-if="panel"
+    class="flex max-w-[calc(100%-40px)] items-center gap-1.5 overflow-hidden rounded-[14px] border border-white/8 bg-[#17171e] p-1.5 shadow-[0_16px_40px_rgb(0_0_0_/_0.38)]"
+    role="dialog"
+    :aria-label="panelTitle"
   >
+    <v-btn
+      icon="lucide:chevron-left"
+      variant="text"
+      rounded="lg"
+      density="compact"
+      size="small"
+      class="reel-panel-back shrink-0"
+      aria-label="Close panel"
+      @click="emit('close')"
+    />
+
     <div
-      data-floating-container-inner
-      class="bottom-nav-pill relative h-[4.5rem] w-max min-w-[min(42rem,100%)] max-w-full overflow-hidden rounded-[18px] bg-shell-ink px-1 shadow-[0_12px_30px_rgba(10,10,11,0.45)] transition-[width] duration-200 ease-out"
-      :style="pillWidth !== null ? { width: `${pillWidth}px` } : undefined"
+      class="flex h-[22px] shrink-0 items-center border-r border-white/12 pr-1.5 text-[11.5px] font-semibold whitespace-nowrap text-[#7a7a86]"
     >
-      <div
-        ref="contentRef"
-        class="reel-inspect-bar__content h-full w-full"
+      {{ panelTitle }}
+    </div>
+
+    <v-btn-toggle
+      v-if="hasScope"
+      v-model="scope"
+      mandatory
+      density="compact"
+      rounded="lg"
+      class="reel-panel-toggle shrink-0"
+    >
+      <v-btn value="all" size="x-small" class="text-none text-[11px]">
+        All {{ captionCount }}
+      </v-btn>
+      <v-btn value="this" size="x-small" class="text-none text-[11px]">
+        This one
+      </v-btn>
+    </v-btn-toggle>
+
+    <div v-if="panel === 'color'" class="flex items-center gap-1.5 px-1">
+      <button
+        v-for="swatch in colourSwatches"
+        :key="swatch.id"
+        type="button"
+        class="size-6 shrink-0 rounded-full transition-transform hover:scale-110"
+        :class="[
+          swatch.class,
+          colour === swatch.id
+            ? 'ring-2 ring-white ring-offset-1 ring-offset-[#17171e]'
+            : '',
+        ]"
+        :aria-label="swatch.id"
+        :aria-pressed="colour === swatch.id"
+        @click="colour = swatch.id"
+      />
+    </div>
+
+    <div v-else-if="panel === 'style'" class="flex min-w-0 items-center gap-1.5">
+      <v-btn-toggle
+        v-model="styleFilter"
+        mandatory
+        density="compact"
+        rounded="lg"
+        class="reel-panel-toggle shrink-0"
       >
-        <Transition name="inspect-view">
-          <!-- Root -->
-          <div
-            v-if="view === 'root'"
-            key="root"
-            data-inspect-panel="root"
-            class="flex h-full w-full items-center gap-3 px-3"
-          >
-            <div class="flex shrink-0 items-center gap-2.5 pr-2">
-              <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15 text-base font-bold text-white"
-                aria-hidden="true"
-              >
-                T
-              </span>
-              <div class="shrink-0">
-                <p class="text-sm font-medium text-white">
-                  Caption · {{ captionTimeLabel }}
-                </p>
-                <p class="text-[11px] text-white/50">
-                  Output words · editable
-                </p>
-              </div>
-            </div>
+        <v-btn value="all" size="x-small" class="text-none text-[11px]">
+          All
+        </v-btn>
+        <v-btn value="monoline" size="x-small" class="text-none text-[11px]">
+          Monoline
+        </v-btn>
+        <v-btn value="multiline" size="x-small" class="text-none text-[11px]">
+          Multiline
+        </v-btn>
+      </v-btn-toggle>
 
-            <div class="h-8 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
-            <div class="flex min-w-0 flex-1 items-center justify-evenly gap-0.5">
-              <button
-                v-for="action in rootActions"
-                :key="action.id"
-                type="button"
-                class="reel-inspect-action flex flex-col items-center gap-1 rounded-lg px-2.5 py-1 text-white transition-colors hover:bg-white/10"
-                :aria-label="action.label"
-                @click="onRootAction(action)"
-              >
-                <v-icon :icon="action.icon" size="18" color="white" />
-                <span class="text-[11px] leading-none whitespace-nowrap text-white">{{
-                  action.label
-                }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Style -->
-          <div
-            v-else-if="view === 'style'"
-            key="style"
-            data-inspect-panel="style"
-            class="flex h-full w-max items-center gap-2 px-2"
-          >
-            <v-btn
-              icon="lucide:chevron-left"
-              variant="text"
-              rounded="lg"
-              density="comfortable"
-              class="bottom-nav-action shrink-0 text-white"
-              color="white"
-              aria-label="Back"
-              @click="goBack"
-            />
-
-            <span class="text-sm text-white/60">Caption style</span>
-            <div class="h-8 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
-            <v-btn-toggle
-              v-model="scope"
-              mandatory
-              density="compact"
-              rounded="lg"
-              class="reel-inspect-toggle shrink-0"
-            >
-              <v-btn value="all" size="small" class="text-none text-[11px]">
-                All {{ CAPTION_COUNT }}
-              </v-btn>
-              <v-btn value="this" size="small" class="text-none text-[11px]">
-                This one
-              </v-btn>
-            </v-btn-toggle>
-
-            <v-btn-toggle
-              v-model="styleFilter"
-              mandatory
-              density="compact"
-              rounded="lg"
-              class="reel-inspect-toggle shrink-0"
-            >
-              <v-btn value="all" size="small" class="text-none text-[11px]">
-                All
-              </v-btn>
-              <v-btn value="monoline" size="small" class="text-none text-[11px]">
-                Monoline
-              </v-btn>
-              <v-btn value="multiline" size="small" class="text-none text-[11px]">
-                Multiline
-              </v-btn>
-            </v-btn-toggle>
-
-            <div class="flex items-center gap-1.5">
-              <button
-                v-for="preset in filteredStyles"
-                :key="preset.id"
-                type="button"
-                class="reel-inspect-style-card flex h-12 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border transition-colors"
-                :class="
-                  styleId === preset.id
-                    ? 'border-white bg-white/10'
-                    : 'border-white/15 bg-white/5 hover:bg-white/10'
-                "
-                :aria-label="preset.label"
-                :aria-pressed="styleId === preset.id"
-                @click="styleId = preset.id"
-              >
-                <span
-                  class="text-xs leading-none"
-                  :class="preset.previewClass"
-                >
-                  Aa
-                </span>
-                <span class="text-[9px] text-white/50">{{ preset.label }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Place -->
-          <div
-            v-else-if="view === 'place'"
-            key="place"
-            data-inspect-panel="place"
-            class="flex h-full w-max items-center gap-2 px-2"
-          >
-            <v-btn
-              icon="lucide:chevron-left"
-              variant="text"
-              rounded="lg"
-              density="comfortable"
-              class="bottom-nav-action shrink-0 text-white"
-              color="white"
-              aria-label="Back"
-              @click="goBack"
-            />
-
-            <span class="text-sm text-white/60">Placement</span>
-            <div class="h-8 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
-            <v-btn-toggle
-              v-model="placement"
-              mandatory
-              density="compact"
-              rounded="lg"
-              class="reel-inspect-toggle shrink-0"
-            >
-              <v-btn value="top" size="small" class="text-none text-[11px]">
-                Top
-              </v-btn>
-              <v-btn value="middle" size="small" class="text-none text-[11px]">
-                Middle
-              </v-btn>
-              <v-btn
-                value="lower-third"
-                size="small"
-                class="text-none text-[11px]"
-              >
-                Lower third
-              </v-btn>
-            </v-btn-toggle>
-
-            <span class="text-[11px] whitespace-nowrap text-white/40">
-              This one only — placement is per caption.
-            </span>
-          </div>
-
-          <!-- Size -->
-          <div
-            v-else-if="view === 'size'"
-            key="size"
-            data-inspect-panel="size"
-            class="flex h-full w-max items-center gap-2 px-2"
-          >
-            <v-btn
-              icon="lucide:chevron-left"
-              variant="text"
-              rounded="lg"
-              density="comfortable"
-              class="bottom-nav-action shrink-0 text-white"
-              color="white"
-              aria-label="Back"
-              @click="goBack"
-            />
-
-            <span class="text-sm text-white/60">Caption size</span>
-            <div class="h-8 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
-            <v-btn-toggle
-              v-model="scope"
-              mandatory
-              density="compact"
-              rounded="lg"
-              class="reel-inspect-toggle shrink-0"
-            >
-              <v-btn value="all" size="small" class="text-none text-[11px]">
-                All {{ CAPTION_COUNT }}
-              </v-btn>
-              <v-btn value="this" size="small" class="text-none text-[11px]">
-                This one
-              </v-btn>
-            </v-btn-toggle>
-
-            <div class="flex w-36 items-center gap-2">
-              <v-slider
-                v-model="sizePx"
-                :min="12"
-                :max="48"
-                :step="1"
-                hide-details
-                color="white"
-                track-color="rgba(255,255,255,0.2)"
-                thumb-color="white"
-                class="reel-inspect-slider min-w-0 grow"
-              />
-              <span class="shrink-0 text-sm tabular-nums text-white">
-                {{ sizePx }}px
-              </span>
-            </div>
-
-            <span
-              v-if="scope === 'all'"
-              class="text-[11px] whitespace-nowrap text-white/40"
-            >
-              Reel-level. Every caption follows.
-            </span>
-          </div>
-
-          <!-- Colour -->
-          <div
-            v-else-if="view === 'colour'"
-            key="colour"
-            data-inspect-panel="colour"
-            class="flex h-full w-max items-center gap-2 px-2"
-          >
-            <v-btn
-              icon="lucide:chevron-left"
-              variant="text"
-              rounded="lg"
-              density="comfortable"
-              class="bottom-nav-action shrink-0 text-white"
-              color="white"
-              aria-label="Back"
-              @click="goBack"
-            />
-
-            <span class="text-sm text-white/60">Colour</span>
-            <div class="h-8 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
-            <v-btn-toggle
-              v-model="scope"
-              mandatory
-              density="compact"
-              rounded="lg"
-              class="reel-inspect-toggle shrink-0"
-            >
-              <v-btn value="all" size="small" class="text-none text-[11px]">
-                All {{ CAPTION_COUNT }}
-              </v-btn>
-              <v-btn value="this" size="small" class="text-none text-[11px]">
-                This one
-              </v-btn>
-            </v-btn-toggle>
-
-            <div class="flex items-center gap-1.5">
-              <button
-                v-for="swatch in colourSwatches"
-                :key="swatch.id"
-                type="button"
-                class="size-6 shrink-0 rounded-full transition-transform hover:scale-110"
-                :class="[
-                  swatch.class,
-                  colour === swatch.id
-                    ? 'ring-2 ring-white ring-offset-1 ring-offset-shell-ink'
-                    : '',
-                ]"
-                :aria-label="swatch.id"
-                :aria-pressed="colour === swatch.id"
-                @click="colour = swatch.id"
-              />
-            </div>
-
-            <span
-              v-if="scope === 'all'"
-              class="text-[11px] whitespace-nowrap text-white/40"
-            >
-              Reel-level. Every caption follows.
-            </span>
-          </div>
-        </Transition>
+      <div class="flex items-center gap-1 overflow-x-auto">
+        <button
+          v-for="preset in filteredStyles"
+          :key="preset.id"
+          type="button"
+          class="flex h-12 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border transition-colors"
+          :class="
+            styleId === preset.id
+              ? 'border-white bg-white/10'
+              : 'border-white/15 bg-white/5 hover:bg-white/10'
+          "
+          :aria-label="preset.label"
+          :aria-pressed="styleId === preset.id"
+          @click="styleId = preset.id"
+        >
+          <span class="text-xs leading-none" :class="preset.previewClass">
+            Aa
+          </span>
+          <span class="text-[9px] text-white/50">{{ preset.label }}</span>
+        </button>
       </div>
     </div>
-  </nav>
+
+    <div
+      v-else-if="panel === 'capSize' || panel === 'picSize'"
+      class="flex w-44 items-center gap-2.5 px-2"
+    >
+      <v-slider
+        v-model="sizePx"
+        :min="panel === 'picSize' ? 70 : 14"
+        :max="panel === 'picSize' ? 240 : 46"
+        :step="panel === 'picSize' ? 6 : 2"
+        hide-details
+        color="white"
+        track-color="rgba(255,255,255,0.2)"
+        thumb-color="white"
+        class="reel-panel-slider min-w-0 grow"
+      />
+      <span class="w-11 shrink-0 text-[11.5px] font-semibold tabular-nums text-[#ececef]">
+        {{ sizePx }}{{ panel === "picSize" ? "px" : "px" }}
+      </span>
+    </div>
+
+    <div
+      v-else-if="panel === 'picOpacity' || panel === 'duck'"
+      class="flex w-44 items-center gap-2.5 px-2"
+    >
+      <v-slider
+        v-model="opacity"
+        :min="0"
+        :max="panel === 'duck' ? 90 : 100"
+        :step="5"
+        hide-details
+        color="white"
+        track-color="rgba(255,255,255,0.2)"
+        thumb-color="white"
+        class="reel-panel-slider min-w-0 grow"
+      />
+      <span class="w-11 shrink-0 text-[11.5px] font-semibold tabular-nums text-[#ececef]">
+        {{ opacity }}%
+      </span>
+    </div>
+
+    <div
+      v-else-if="panel === 'vol'"
+      class="flex w-44 items-center gap-2.5 px-2"
+    >
+      <v-slider
+        v-model="volume"
+        :min="0"
+        :max="100"
+        :step="5"
+        hide-details
+        color="white"
+        track-color="rgba(255,255,255,0.2)"
+        thumb-color="white"
+        class="reel-panel-slider min-w-0 grow"
+      />
+      <span class="w-11 shrink-0 text-[11.5px] font-semibold tabular-nums text-[#ececef]">
+        {{ volume }}%
+      </span>
+    </div>
+
+    <div v-else-if="panel === 'place'" class="flex items-center gap-1">
+      <v-btn-toggle
+        v-model="placement"
+        mandatory
+        density="compact"
+        rounded="lg"
+        class="reel-panel-toggle shrink-0"
+      >
+        <v-btn value="top" size="x-small" class="text-none text-[11px]">
+          Top
+        </v-btn>
+        <v-btn value="middle" size="x-small" class="text-none text-[11px]">
+          Middle
+        </v-btn>
+        <v-btn
+          value="lower-third"
+          size="x-small"
+          class="text-none text-[11px]"
+        >
+          Lower third
+        </v-btn>
+      </v-btn-toggle>
+    </div>
+
+    <div v-else-if="panel === 'speed'" class="flex items-center gap-1">
+      <v-btn-toggle
+        v-model="speed"
+        mandatory
+        density="compact"
+        rounded="lg"
+        class="reel-panel-toggle shrink-0"
+      >
+        <v-btn
+          v-for="option in ['0.5×', '1×', '1.5×', '2×']"
+          :key="option"
+          :value="option"
+          size="x-small"
+          class="text-none text-[11px]"
+        >
+          {{ option }}
+        </v-btn>
+      </v-btn-toggle>
+    </div>
+
+    <div v-else-if="panel === 'filter'" class="flex items-center gap-1">
+      <v-btn-toggle
+        v-model="filter"
+        mandatory
+        density="compact"
+        rounded="lg"
+        class="reel-panel-toggle shrink-0"
+      >
+        <v-btn
+          v-for="option in ['None', 'Warm', 'Cool', 'Faded']"
+          :key="option"
+          :value="option"
+          size="x-small"
+          class="text-none text-[11px]"
+        >
+          {{ option }}
+        </v-btn>
+      </v-btn-toggle>
+    </div>
+
+    <div v-else-if="panel === 'take'" class="flex items-center gap-1">
+      <v-btn
+        v-for="take in ['Take 1', 'Take 2', 'Take 4']"
+        :key="take"
+        variant="text"
+        density="compact"
+        slim
+        rounded="lg"
+        size="small"
+        class="text-none text-[11px] text-[#d9d9df]"
+      >
+        {{ take }}
+      </v-btn>
+    </div>
+
+    <div
+      v-if="panelHint"
+      class="max-w-[170px] px-2 text-[10.5px] leading-snug text-[#7a7a86]"
+    >
+      {{ panelHint }}
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.bottom-nav-action.v-btn {
-  width: 40px;
-  height: 40px;
-  color: white;
+.reel-panel-back.v-btn {
+  width: 34px;
+  height: 38px;
+  color: #ececef;
 }
 
-.bottom-nav-action :deep(.v-icon) {
-  font-size: 20px;
-  color: white;
+.reel-panel-back :deep(.v-icon) {
+  font-size: 17px;
+  color: #ececef;
 }
 
-.reel-inspect-action :deep(.v-icon) {
-  color: white !important;
-  opacity: 1;
+:deep(.reel-panel-toggle) {
+  background: rgb(255 255 255 / 0.06);
 }
 
-.reel-inspect-bar__content {
-  position: relative;
+:deep(.reel-panel-toggle .v-btn) {
+  color: rgb(255 255 255 / 0.55);
 }
 
-.inspect-view-enter-active,
-.inspect-view-leave-active {
-  transition:
-    opacity 180ms ease,
-    transform 180ms ease;
-}
-
-.inspect-view-enter-from {
-  opacity: 0;
-  transform: translateX(8px);
-}
-
-.inspect-view-leave-to {
-  opacity: 0;
-  transform: translateX(-8px);
-}
-
-.inspect-view-leave-active {
-  position: absolute;
-  inset: 0;
-}
-
-:deep(.reel-inspect-toggle) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-:deep(.reel-inspect-toggle .v-btn) {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-:deep(.reel-inspect-toggle .v-btn--active) {
-  background: rgba(255, 255, 255, 0.18) !important;
+:deep(.reel-panel-toggle .v-btn--active) {
+  background: rgb(255 255 255 / 0.12) !important;
   color: white !important;
 }
 
-:deep(.reel-inspect-slider .v-slider-track__fill) {
+:deep(.reel-panel-slider .v-slider-track__fill) {
   opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bottom-nav-pill,
-  .inspect-view-enter-active,
-  .inspect-view-leave-active {
-    transition: none;
-  }
 }
 </style>

@@ -17,8 +17,10 @@ const props = defineProps<{
     label: string;
     lucideIcon: string;
     queued: boolean;
+    panel?: string;
   }>;
   deleteHint: string;
+  activePanel?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -150,6 +152,7 @@ const transportButtons = computed(() => [
         rounded="lg"
         :height="26"
         class="reel-timeline-tool text-none shrink-0 font-medium tracking-tight"
+        :class="activePanel && tool.panel === activePanel ? 'reel-timeline-tool--active' : undefined"
         @click="emit('toolClick', tool)"
       >
         <template #prepend>
@@ -203,8 +206,13 @@ const transportButtons = computed(() => [
   color: #d9d9df;
 }
 
-.reel-timeline-tool.v-btn:hover {
-  background: rgb(255 255 255 / 0.1);
+.reel-timeline-tool.v-btn:hover,
+.reel-timeline-tool--active.v-btn {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.reel-timeline-tool--active.v-btn {
+  color: #fff;
 }
 
 .reel-timeline-tool :deep(.v-btn__prepend) {

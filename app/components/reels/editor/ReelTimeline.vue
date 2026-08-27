@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReelInspectBar from "~/components/reels/editor/ReelInspectBar.vue";
 import ReelTimelineHeader from "~/components/reels/editor/ReelTimelineHeader.vue";
 import ReelTimelineLane from "~/components/reels/editor/ReelTimelineLane.vue";
 import { useReelTimeline } from "~/composables/useReelTimeline";
@@ -45,7 +46,7 @@ function handleLaneDrag(
 
 <template>
   <section
-    class="reel-timeline flex-none bg-[#14151b] shadow-[0_-8px_28px_rgb(11_12_16/0.16)]"
+    class="reel-timeline relative flex-none bg-[#14151b] shadow-[0_-8px_28px_rgb(11_12_16/0.16)]"
     style="
       --tl-shot: #3d78ef;
       --tl-cap: #6f64f0;
@@ -54,6 +55,13 @@ function handleLaneDrag(
     "
     aria-label="Reel timeline"
   >
+    <ReelInspectBar
+      class="absolute right-5 bottom-full z-8 mb-3"
+      :panel="timeline.panel.value"
+      :caption-count="timeline.captionCount.value"
+      @close="timeline.closePanel()"
+    />
+
     <ReelTimelineHeader
       :current-time="currentTime"
       :total="timeline.total.value"
@@ -66,6 +74,7 @@ function handleLaneDrag(
       :ripple="timeline.ripple.value"
       :tools="timeline.tools.value"
       :delete-hint="timeline.deleteHint.value"
+      :active-panel="timeline.panel.value"
       @toggle-play="emit('togglePlay')"
       @step-back="timeline.stepEvent(-1)"
       @step-forward="timeline.stepEvent(1)"

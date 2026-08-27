@@ -33,6 +33,7 @@ export type TimelineToolView = {
   queued: boolean;
   act?: string;
   q?: number;
+  panel?: string;
 };
 
 export type TimelineBlockModel = {
@@ -101,6 +102,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
   const state = reactive(createInitialTimelineState());
   const tlWidth = ref(760);
   const drag = ref<TimelineDragState | null>(null);
+  const panel = ref<string | null>(null);
   let rippleTimer: ReturnType<typeof setTimeout> | null = null;
 
   const total = computed(() => computeTimelineTotal(state.order, state.lens));
@@ -197,6 +199,14 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       kindLabel: "",
       icon: "",
     };
+  });
+
+  const captionCount = computed(
+    () => state.events.filter((event) => event.kind === "cap").length,
+  );
+
+  watch(selKind, () => {
+    panel.value = null;
   });
 
   const tools = computed((): TimelineToolView[] => {
@@ -839,7 +849,16 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     save(event.kind === "cap" ? "Caption removed" : "Overlay removed");
   }
 
+  function closePanel(): void {
+    panel.value = null;
+  }
+
   function onToolClick(tool: TimelineToolView): void {
+    if (tool.panel) {
+      panel.value = panel.value === tool.panel ? null : tool.panel;
+      return;
+    }
+
     if (tool.act) {
       save(tool.act);
       return;
@@ -898,6 +917,11 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     }
 
     if (event.key === "Escape") {
+      if (panel.value) {
+        panel.value = null;
+        return;
+      }
+
       state.selId = null;
       return;
     }
@@ -962,6 +986,9 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     selectionMeta,
     tools,
     deleteHint,
+    panel,
+    captionCount,
+    closePanel,
     ripple: computed(() => state.ripple),
     dismissRipple,
     observeTimelineWidth,
