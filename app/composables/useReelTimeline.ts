@@ -1,19 +1,28 @@
 import { formatTimestamp } from "~/lib/mediaUpload";
 import {
+  TIMELINE_CLIPS,
+  TIMELINE_FAILURE,
   TIMELINE_HOUSE_GAP,
+  TIMELINE_JUDGE_BEATS,
   TIMELINE_KIND,
   TIMELINE_LANE_ICONS,
   TIMELINE_MUSIC_LABEL,
+  TIMELINE_PACES,
+  TIMELINE_REVEAL_WINDOWS,
   TIMELINE_SHORT_KIND,
   TIMELINE_THUMBS,
   TIMELINE_TOOL_ICONS,
   TIMELINE_TOOL_SETS,
+  TIMELINE_TRANSCRIPT,
   computeShotStarts,
   computeTimelineTotal,
   createInitialTimelineState,
   getTimelineClip,
+  linesForClip,
+  type RunKind,
   type TimelineEvent,
   type TimelineSelKind,
+  type TimelineTranscriptLine,
 } from "~/lib/reels/timelineFixture";
 import {
   TIMELINE_GUTTER,
@@ -56,6 +65,8 @@ export type TimelineBlockModel = {
   showWave: boolean;
   wrapFits: boolean;
   oneLine: boolean;
+  visible: boolean;
+  glow: boolean;
 };
 
 export type TimelineLaneModel = {
@@ -70,6 +81,7 @@ export type TimelineLaneModel = {
   warn: boolean;
   items: TimelineBlockModel[];
   emptyText: string;
+  activeDuringRun: boolean;
 };
 
 export type TimelineDragKind =
@@ -79,6 +91,33 @@ export type TimelineDragKind =
   | "musicmove"
   | "shottrim"
   | "shotmove";
+
+export type TimelineQueueItem = {
+  id: number;
+  tag: string;
+  text: string;
+  book?: string;
+  tail?: string;
+  composer?: boolean;
+  reset?: boolean;
+  pin?: number;
+};
+
+export type TimelineRunSource = {
+  id: string;
+  name: string;
+  status: string;
+  inCut: boolean;
+  done: boolean;
+  active: boolean;
+  thumb: string;
+};
+
+export type TimelineScriptLineView = TimelineTranscriptLine & {
+  cid: string;
+  shotLabel: string;
+  isFirstInShot: boolean;
+};
 
 type TimelineDragState = {
   kind: TimelineDragKind;
@@ -90,11 +129,52 @@ type TimelineDragState = {
 };
 
 type UseReelTimelineOptions = {
-  running: Ref<boolean>;
+  reelStatus: Ref<string | undefined>;
   currentTime: Ref<number>;
   onSeek: (seconds: number) => void;
   onTogglePlay: () => void;
+  onRunPlayingChange?: (playing: boolean) => void;
 };
+
+function revealAt(
+  kind: keyof typeof TIMELINE_REVEAL_WINDOWS,
+  idx: number,
+  count: number,
+  totalDur: number,
+): number {
+  const window = TIMELINE_REVEAL_WINDOWS[kind];
+  return (
+    (window[0] + (window[1] - window[0]) * ((idx + 0.85) / Math.max(1, count))) *
+    totalDur
+  );
+}
+
+function blockShown(
+  kind: keyof typeof TIMELINE_REVEAL_WINDOWS,
+  idx: number,
+  count: number,
+  runT: number,
+  totalDur: number,
+  running: boolean,
+): boolean {
+  return !running || runT >= revealAt(kind, idx, count, totalDur);
+}
+
+function blockGlows(
+  kind: keyof typeof TIMELINE_REVEAL_WINDOWS,
+  idx: number,
+  count: number,
+  runT: number,
+  totalDur: number,
+  running: boolean,
+): boolean {
+  if (!running) {
+    return false;
+  }
+
+  const at = revealAt(kind, idx, count, totalDur);
+  return runT >= at && runT - at < Math.max(0.7, totalDur * 0.055);
+}
 
 export function useReelTimeline(options: UseReelTimelineOptions) {
   const { showSnackbar } = useSnackbar();
@@ -104,9 +184,22 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
   const drag = ref<TimelineDragState | null>(null);
   const panel = ref<string | null>(null);
   let rippleTimer: ReturnType<typeof setTimeout> | null = null;
+  let runStart = 0;
+  let runDur = 30_000;
+  let runTimer: ReturnType<typeof setTimeout> | null = null;
+  let rafId: number | null = null;
+
+  const isRunning = computed(() => state.mode === "running");
+  const isFailed = computed(() => state.mode === "failed");
+  const isEditing = computed(
+    () => state.mode === "ready" && options.reelStatus.value !== "failed",
+  );
 
   const total = computed(() => computeTimelineTotal(state.order, state.lens));
   const starts = computed(() => computeShotStarts(state.order, state.lens));
+  const runTime = computed(() =>
+    isRunning.value ? state.runTime : options.currentTime.value,
+  );
 
   const geometry = computed<TimelineGeometry>(() =>
     createTimelineGeometry(tlWidth.value, total.value),
@@ -121,7 +214,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
   );
 
   const selKind = computed((): TimelineSelKind | null => {
-    if (options.running.value) {
+    if (isRunning.value) {
       return null;
     }
 
@@ -155,6 +248,16 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
 
     return Math.max(0, idx);
   });
+
+  const structural = computed(
+    () =>
+      state.order.length !== state.committed.length ||
+      state.order.some((id, index) => state.committed[index] !== id),
+  );
+
+  const judgment = computed(
+    () => state.pins.length > 0 || state.composer.trim().length > 0,
+  );
 
   const selectionMeta = computed(() => {
     const kind = selKind.value;
@@ -205,6 +308,56 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     () => state.events.filter((event) => event.kind === "cap").length,
   );
 
+  const beats = computed(() => {
+    const t = total.value;
+
+    if (state.runKind === "execute") {
+      return [
+        {
+          at: 0.5,
+          kind: "Assemble",
+          lane: "shot" as const,
+          text: "Applying your cut list. No new choices.",
+        },
+        ...state.order.map((id, index) => ({
+          at: 2 + index * (t / (state.order.length + 1)),
+          kind: "Place",
+          lane: "shot" as const,
+          text: `Placing ${index + 1} · ${getTimelineClip(id)?.caption ?? ""}`,
+        })),
+        {
+          at: t - 3,
+          kind: "Glue",
+          lane: "cap" as const,
+          text: "Re-gluing transitions and caption timing.",
+        },
+      ];
+    }
+
+    return TIMELINE_JUDGE_BEATS.map((beat) => ({
+      ...beat,
+      at: (beat.at / 30) * t,
+    }));
+  });
+
+  const currentBeat = computed(() => {
+    if (!isRunning.value) {
+      return null;
+    }
+
+    let beatIdx = -1;
+
+    for (let index = 0; index < beats.value.length; index++) {
+      if (runTime.value >= (beats.value[index]?.at ?? 0)) {
+        beatIdx = index;
+      }
+    }
+
+    return beatIdx >= 0 ? (beats.value[beatIdx] ?? null) : null;
+  });
+
+  const activeLane = computed(() => currentBeat.value?.lane ?? null);
+
   watch(selKind, () => {
     panel.value = null;
   });
@@ -244,6 +397,242 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       Math.abs(changeGap.value - TIMELINE_HOUSE_GAP) > 0.45,
   );
 
+  const scriptLines = computed((): TimelineScriptLineView[] => {
+    const lines = state.committed.flatMap((clipId) =>
+      TIMELINE_TRANSCRIPT.filter((line) => line.clip === clipId).map(
+        (line) => ({ ...line, cid: clipId }),
+      ),
+    );
+
+    return lines.map((line, index) => {
+      const prev = lines[index - 1];
+      const shotIdx = state.committed.indexOf(line.cid);
+      const take = getTimelineClip(line.cid)?.meta.split(" · ")[0] ?? "";
+
+      return {
+        ...line,
+        shotLabel: `Shot ${shotIdx + 1} · ${take}`,
+        isFirstInShot: !prev || prev.cid !== line.cid,
+      };
+    });
+  });
+
+  const scriptMeta = computed(() => {
+    const words = scriptLines.value
+      .filter((line) => !line.cut)
+      .reduce(
+        (count, line) => count + line.text.split(/\s+/).filter(Boolean).length,
+        0,
+      );
+
+    return `${state.committed.length} shots · ${words} words · ${formatTimestamp(total.value)}`;
+  });
+
+  const unusedClips = computed(() =>
+    TIMELINE_CLIPS.filter((clip) => !state.order.includes(clip.id)),
+  );
+
+  const unusedCount = computed(() => unusedClips.value.length);
+
+  const queue = computed((): TimelineQueueItem[] => {
+    const items: TimelineQueueItem[] = [];
+
+    if (structural.value) {
+      const added = state.order.filter((id) => !state.committed.includes(id));
+      const removed = state.committed.filter((id) => !state.order.includes(id));
+
+      if (!added.length && !removed.length) {
+        items.push({
+          id: -1,
+          tag: "Structure",
+          text: `New order for ${state.order.length} shots`,
+          reset: true,
+        });
+      }
+
+      added.forEach((id) => {
+        items.push({
+          id: -1,
+          tag: "Structure",
+          text: `Bring in "${getTimelineClip(id)?.caption ?? ""}"`,
+          reset: true,
+        });
+      });
+
+      removed.forEach((id) => {
+        items.push({
+          id: -1,
+          tag: "Structure",
+          text: `Take out "${getTimelineClip(id)?.caption ?? ""}"`,
+          reset: true,
+        });
+      });
+    }
+
+    state.pins.forEach((pin) => {
+      items.push({
+        id: pin.id,
+        tag: pin.tag,
+        text: pin.text,
+        book: pin.book,
+        tail: pin.tail,
+        pin: pin.id,
+      });
+    });
+
+    if (state.composer.trim()) {
+      items.push({
+        id: -2,
+        tag: "Recut",
+        text: state.composer.trim(),
+        composer: true,
+      });
+    }
+
+    return items;
+  });
+
+  const removedIds = computed(() =>
+    state.committed.filter((id) => !state.order.includes(id)),
+  );
+
+  const casualtyText = computed(() => {
+    if (removedIds.value.length === 0) {
+      return "";
+    }
+
+    const names = removedIds.value
+      .map((id) => `"${getTimelineClip(id)?.caption ?? ""}"`)
+      .join(" and ");
+
+    return `Taking out ${names} removes ${removedIds.value.length === 1 ? "its captions" : "their captions"} — the words will be rewritten for the new order. Your placement and styling carry over.`;
+  });
+
+  const commitLabel = computed(() => {
+    if (isRunning.value) {
+      return state.runKind === "execute" ? "Assembling…" : "Running…";
+    }
+
+    if (judgment.value) {
+      return "Run";
+    }
+
+    if (structural.value) {
+      return "Apply cut list";
+    }
+
+    return "Run signature again";
+  });
+
+  const runHint = computed(() => {
+    if (isRunning.value) {
+      return "Nothing queues while it works.";
+    }
+
+    if (judgment.value) {
+      return "One Run — structure and judgement together. Costs a run.";
+    }
+
+    if (structural.value) {
+      return "Boring assemble. No new choices, no re-judging.";
+    }
+
+    return "Drag on the lanes, or point at a line in the transcript.";
+  });
+
+  const runSources = computed((): TimelineRunSource[] => {
+    const t = runTime.value;
+    const dur = total.value;
+
+    return TIMELINE_CLIPS.map((clip, index) => {
+      const doneAt = (index + 1) * (dur / (TIMELINE_CLIPS.length + 1.4));
+      const done = t > doneAt;
+      const active = !done && t > doneAt - dur / (TIMELINE_CLIPS.length + 1.4);
+      const inCut = state.order.includes(clip.id);
+
+      return {
+        id: clip.id,
+        name: clip.caption,
+        status: done
+          ? inCut
+            ? "read · in the cut"
+            : "read · held back"
+          : active
+            ? "reading and transcribing…"
+            : "queued",
+        inCut,
+        done,
+        active,
+        thumb: TIMELINE_THUMBS[clip.id] ?? "",
+      };
+    });
+  });
+
+  const railTitle = computed(() => {
+    if (state.version === 0) {
+      return "Reading your sources";
+    }
+
+    if (state.runKind === "execute") {
+      return "Assembling your cut list";
+    }
+
+    return "Sources";
+  });
+
+  const runWhy = computed(() => {
+    if (state.version === 0) {
+      return "First pass. Six sources in — every choice it makes lands on the lanes below as it makes it.";
+    }
+
+    if (state.runKind === "execute") {
+      return "Your order, exactly. The editor is not re-judging anything.";
+    }
+
+    return "House book: fast cuts, bold captions, no throat-clearing.";
+  });
+
+  const failBad = computed(() =>
+    TIMELINE_FAILURE.bad.map((item) => ({
+      ...item,
+      clip: getTimelineClip(item.id),
+    })),
+  );
+
+  const failKeepers = computed(() =>
+    TIMELINE_CLIPS.filter(
+      (clip) => !TIMELINE_FAILURE.bad.some((bad) => bad.id === clip.id),
+    ),
+  );
+
+  const retrying = computed(() =>
+    failBad.value.filter((item) => !state.failDrop.includes(item.id)),
+  );
+
+  const recoverLabel = computed(() => {
+    if (retrying.value.length === 0) {
+      return `Run with the other ${failKeepers.value.length}`;
+    }
+
+    if (retrying.value.length === failBad.value.length) {
+      return "Retry all six";
+    }
+
+    return `Retry ${retrying.value.length}, drop ${state.failDrop.length}`;
+  });
+
+  const recoverHint = computed(() => {
+    if (retrying.value.length === 0) {
+      return "Both problem files sit out. The cut gets built from what read cleanly.";
+    }
+
+    if (state.failDrop.length) {
+      return "It re-reads the ones you kept. The dropped files stay on the reel — you can bring them back later.";
+    }
+
+    return "Same six files, same signature. A timeout usually clears; variable frame rate usually doesn't.";
+  });
+
   function buildBlockModel(
     item: {
       id: string;
@@ -257,6 +646,8 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       thumb?: string;
       trimLeft?: boolean;
       trimRight?: boolean;
+      visible: boolean;
+      glow: boolean;
     },
     fittedLabels: Map<string, string>,
   ): TimelineBlockModel {
@@ -286,10 +677,11 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       chipText: item.chipText ?? "",
       thumb: item.thumb,
       selected:
-        item.kind === "shot"
+        !isRunning.value &&
+        (item.kind === "shot"
           ? selKind.value === "shot" &&
             state.order[shotIndex.value] === item.id
-          : state.selId === item.id,
+          : state.selId === item.id),
       trimLeft: Boolean(item.trimLeft),
       trimRight: Boolean(item.trimRight),
       showLabel,
@@ -298,10 +690,16 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       showWave: item.kind === "music" && width > 240,
       wrapFits,
       oneLine,
+      visible: item.visible,
+      glow: item.glow,
     };
   }
 
   const lanes = computed((): TimelineLaneModel[] => {
+    const running = isRunning.value;
+    const t = runTime.value;
+    const dur = total.value;
+
     const shotItems = state.order.map((id, index) => {
       const clip = getTimelineClip(id);
       const len = state.lens[id] ?? clip?.src ?? 0;
@@ -319,45 +717,52 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
         thumb: TIMELINE_THUMBS[id],
         trimLeft: false,
         trimRight: true,
+        visible: blockShown("shot", index, state.order.length, t, dur, running),
+        glow: blockGlows("shot", index, state.order.length, t, dur, running),
       };
     });
 
-    const capItems = state.events
-      .filter((event) => event.kind === "cap")
-      .map((event) => ({
-        id: event.id,
-        kind: "cap" as const,
-        at: event.at,
-        len: event.dur,
-        label: event.text ?? "",
-        title: `"${event.text ?? ""}" · ${event.dur.toFixed(1)}s — drag to move in time, drag an edge to change how long it holds`,
-        trimLeft: true,
-        trimRight: true,
-      }));
+    const capEvents = state.events.filter((event) => event.kind === "cap");
+    const picEvents = state.events.filter((event) => event.kind === "pic");
 
-    const picItems = state.events
-      .filter((event) => event.kind === "pic")
-      .map((event) => ({
-        id: event.id,
-        kind: "pic" as const,
-        at: event.at,
-        len: event.dur,
-        label: event.label ?? "",
-        title: `${event.label ?? ""} · ${event.dur.toFixed(1)}s — drag to move, drag an edge to change its length`,
-        trimLeft: true,
-        trimRight: true,
-      }));
+    const capItems = capEvents.map((event, index) => ({
+      id: event.id,
+      kind: "cap" as const,
+      at: event.at,
+      len: event.dur,
+      label: event.text ?? "",
+      title: `"${event.text ?? ""}" · ${event.dur.toFixed(1)}s — drag to move in time, drag an edge to change how long it holds`,
+      trimLeft: true,
+      trimRight: true,
+      visible: blockShown("cap", index, capEvents.length, t, dur, running),
+      glow: blockGlows("cap", index, capEvents.length, t, dur, running),
+    }));
+
+    const picItems = picEvents.map((event, index) => ({
+      id: event.id,
+      kind: "pic" as const,
+      at: event.at,
+      len: event.dur,
+      label: event.label ?? "",
+      title: `${event.label ?? ""} · ${event.dur.toFixed(1)}s — drag to move, drag an edge to change its length`,
+      trimLeft: true,
+      trimRight: true,
+      visible: blockShown("pic", index, picEvents.length, t, dur, running),
+      glow: blockGlows("pic", index, picEvents.length, t, dur, running),
+    }));
 
     const musicItems = [
       {
         id: "music",
         kind: "music" as const,
         at: state.musicAt,
-        len: total.value,
+        len: dur,
         label: TIMELINE_MUSIC_LABEL,
         title: "Music bed — drag to slide the bed against the cut",
         trimLeft: false,
         trimRight: false,
+        visible: blockShown("music", 0, 1, t, dur, running),
+        glow: blockGlows("music", 0, 1, t, dur, running),
       },
     ];
 
@@ -392,14 +797,15 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
         icon: TIMELINE_LANE_ICONS.shot,
         color: TIMELINE_KIND.shot.block,
         sub: state.order.length
-          ? `avg ${(total.value / state.order.length).toFixed(1)}s`
+          ? `avg ${(dur / state.order.length).toFixed(1)}s`
           : "",
         subTitle: "",
         warn: false,
         items: shotItems.map((item) =>
           buildBlockModel(item, fittedMaps[0] ?? new Map()),
         ),
-        emptyText: options.running.value ? "waiting" : "nothing here",
+        emptyText: running ? "waiting" : "nothing here",
+        activeDuringRun: activeLane.value === "shot",
       },
       {
         k: "cap",
@@ -418,7 +824,8 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
         items: capItems.map((item) =>
           buildBlockModel(item, fittedMaps[1] ?? new Map()),
         ),
-        emptyText: options.running.value ? "waiting" : "nothing here",
+        emptyText: running ? "waiting" : "nothing here",
+        activeDuringRun: activeLane.value === "cap",
       },
       {
         k: "pic",
@@ -433,7 +840,8 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
         items: picItems.map((item) =>
           buildBlockModel(item, fittedMaps[2] ?? new Map()),
         ),
-        emptyText: options.running.value ? "waiting" : "nothing here",
+        emptyText: running ? "waiting" : "nothing here",
+        activeDuringRun: activeLane.value === "pic",
       },
       {
         k: "music",
@@ -448,7 +856,8 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
         items: musicItems.map((item) =>
           buildBlockModel(item, fittedMaps[3] ?? new Map()),
         ),
-        emptyText: options.running.value ? "waiting" : "nothing here",
+        emptyText: running ? "waiting" : "nothing here",
+        activeDuringRun: activeLane.value === "music",
       },
     ];
   });
@@ -457,9 +866,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     () =>
       TIMELINE_GUTTER +
       8 +
-      geometry.value.x(
-        Math.min(options.currentTime.value, total.value),
-      ),
+      geometry.value.x(Math.min(options.currentTime.value, total.value)),
   );
 
   const dropLeft = computed(() => {
@@ -521,6 +928,45 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     clearRipple();
   }
 
+  function queuePin(
+    tag: string,
+    text: string,
+    options?: { key?: string; book?: string; tail?: string },
+  ): void {
+    if (options?.key) {
+      const existing = state.pins.findIndex((pin) => pin.key === options.key);
+
+      if (existing >= 0) {
+        const pin = state.pins[existing];
+
+        if (pin) {
+          state.pins[existing] = { ...pin, tag, text };
+        }
+      } else {
+        state.pins.push({
+          id: state.nextPin,
+          tag,
+          text,
+          key: options.key,
+          book: options.book,
+          tail: options.tail,
+        });
+        state.nextPin += 1;
+      }
+    } else {
+      state.pins.push({
+        id: state.nextPin,
+        tag,
+        text,
+        book: options?.book,
+        tail: options?.tail,
+      });
+      state.nextPin += 1;
+    }
+
+    flash(`${tag} queued — nothing runs until you Run.`);
+  }
+
   function queueTrim(
     shotId: string,
     shotIndexValue: number,
@@ -535,29 +981,200 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     }
 
     const text = `Shot ${shotIndexValue + 1} to ${nowLen.toFixed(1)}s — ${Math.abs(cum).toFixed(1)}s ${cum < 0 ? "off the tail" : "back on"}`;
-    const existing = state.pins.findIndex((pin) => pin.key === key);
+    queuePin("Trim", text, { key });
+  }
 
-    if (existing >= 0) {
-      const pin = state.pins[existing];
+  function queueLineAction(line: TimelineTranscriptLine): void {
+    state.line = line.id;
+    queuePin(
+      line.cut ? "Put back" : "Trim",
+      `${line.cut ? "Put back" : "Cut"} "${line.text}" at ${formatTimestamp(line.at)}`,
+      { key: `line:${line.id}` },
+    );
+  }
 
-      if (pin) {
-        state.pins[existing] = {
-          ...pin,
-          tag: "Trim",
-          text,
-        };
-      }
+  function selectLine(line: TimelineScriptLineView): void {
+    state.line = line.id;
+    state.selId = "shot";
+    options.onSeek(Math.min(total.value - 0.2, line.at));
+  }
+
+  function toggleUnusedOpen(clipId: string): void {
+    if (state.open.includes(clipId)) {
+      state.open = state.open.filter((id) => id !== clipId);
     } else {
-      state.pins.push({
-        id: state.nextPin,
-        tag: "Trim",
-        text,
-        key,
-      });
-      state.nextPin += 1;
+      state.open = [...state.open, clipId];
+    }
+  }
+
+  function bringInClip(clipId: string): void {
+    const clip = getTimelineClip(clipId);
+
+    if (!clip || state.order.includes(clipId)) {
+      return;
     }
 
-    flash("Trim queued — nothing runs until you Run.");
+    state.order = [...state.order, clipId];
+    state.lens = { ...state.lens, [clipId]: clip.src };
+    clearRipple();
+    flash(`"${clip.caption}" added at the end of the shots lane. Drag it to move.`);
+  }
+
+  function removeQueueItem(item: TimelineQueueItem): void {
+    if (item.pin) {
+      state.pins = state.pins.filter((pin) => pin.id !== item.pin);
+      return;
+    }
+
+    if (item.composer) {
+      state.composer = "";
+      return;
+    }
+
+    if (item.reset) {
+      state.order = [...state.committed];
+    }
+  }
+
+  function setPace(pace: string): void {
+    if (state.pace === pace) {
+      return;
+    }
+
+    state.pace = pace;
+    const label =
+      TIMELINE_PACES.find((option) => option.v === pace)?.label ?? pace;
+    queuePin("Pace", `Re-cut at ${label.toLowerCase()} pace (${pace.split("· ")[1] ?? pace})`);
+  }
+
+  function toggleFailDrop(clipId: string): void {
+    if (state.failDrop.includes(clipId)) {
+      state.failDrop = state.failDrop.filter((id) => id !== clipId);
+    } else {
+      state.failDrop = [...state.failDrop, clipId];
+    }
+  }
+
+  function stopRunLoop(): void {
+    if (runTimer) {
+      clearTimeout(runTimer);
+      runTimer = null;
+    }
+
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function tickRunLoop(): void {
+    if (state.mode !== "running") {
+      return;
+    }
+
+    const elapsed = performance.now() - runStart;
+
+    if (elapsed >= runDur) {
+      finishRun();
+      return;
+    }
+
+    state.runTime = (elapsed / runDur) * total.value;
+    options.onSeek(state.runTime);
+    rafId = requestAnimationFrame(tickRunLoop);
+  }
+
+  function startRun(kind: RunKind): void {
+    const speed = kind === "execute" ? 3.0 : 1.9;
+    runDur = 30_000 / speed;
+    runStart = performance.now();
+    stopRunLoop();
+    state.runKind = kind;
+    state.mode = "running";
+    state.runTime = 0;
+    state.selId = null;
+    panel.value = null;
+    clearRipple();
+    options.onSeek(0);
+    options.onRunPlayingChange?.(true);
+    runTimer = setTimeout(() => finishRun(), runDur + 120);
+    tickRunLoop();
+  }
+
+  function finishRun(): void {
+    if (state.mode !== "running") {
+      return;
+    }
+
+    stopRunLoop();
+    state.mode = "ready";
+    state.version += 1;
+    state.committed = [...state.order];
+    state.baseLens = { ...state.lens };
+    state.pins = [];
+    state.composer = "";
+    state.runTime = total.value;
+    options.onSeek(Math.min(10.9, total.value - 0.2));
+    options.onRunPlayingChange?.(false);
+    flash(`v${state.version} is ready.`);
+  }
+
+  function skipToResult(): void {
+    finishRun();
+  }
+
+  function onCommit(): void {
+    if (isRunning.value) {
+      return;
+    }
+
+    const kind: RunKind = judgment.value
+      ? "judge"
+      : structural.value
+        ? "execute"
+        : "judge";
+    startRun(kind);
+    flash(
+      kind === "execute"
+        ? "Assembling your cut list — no new choices."
+        : `Running your direction on v${state.version}.`,
+    );
+  }
+
+  function onRecover(): void {
+    state.failDrop = [];
+    state.mode = "ready";
+    startRun("judge");
+    flash(
+      retrying.value.length
+        ? "Re-reading and running again."
+        : `Running on the ${failKeepers.value.length} clean sources.`,
+    );
+  }
+
+  function onKeepVersion(): void {
+    if (state.version === 0) {
+      flash("Back to Create reel — the six files stay attached.");
+      return;
+    }
+
+    state.mode = "ready";
+    state.failDrop = [];
+    state.selId = "v6";
+    flash(`v${state.version} is still your reel. Nothing was lost.`);
+  }
+
+  function syncFromReelStatus(status: string | undefined): void {
+    if (status === "processing" && state.mode !== "running") {
+      startRun("judge");
+      return;
+    }
+
+    if (status === "failed" && state.mode !== "failed") {
+      state.mode = "failed";
+      state.failDrop = [];
+      state.selId = state.version > 0 ? "v6" : null;
+    }
   }
 
   function moveShot(id: string, idx: number): void {
@@ -592,7 +1209,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     block: TimelineBlockModel,
     kind: TimelineDragKind,
   ): void {
-    if (options.running.value) {
+    if (isRunning.value) {
       return;
     }
 
@@ -709,7 +1326,8 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
 
       for (let i = 0; i < state.order.length; i++) {
         const orderId = state.order[i];
-        const mid = (starts.value[i] ?? 0) + (state.lens[orderId ?? ""] ?? 0) / 2;
+        const mid =
+          (starts.value[i] ?? 0) + (state.lens[orderId ?? ""] ?? 0) / 2;
 
         if (at > mid) {
           idx = i + 1;
@@ -807,7 +1425,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
   }
 
   function deleteSelected(): void {
-    if (options.running.value) {
+    if (isRunning.value) {
       return;
     }
 
@@ -834,7 +1452,9 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       state.order = state.order.filter((item) => item !== clipId);
       state.selId = null;
       clearRipple();
-      flash(`"${getTimelineClip(clipId)?.caption ?? ""}" taken out. Queued — nothing runs yet.`);
+      flash(
+        `"${getTimelineClip(clipId)?.caption ?? ""}" taken out. Queued — nothing runs yet.`,
+      );
       return;
     }
 
@@ -926,7 +1546,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
       return;
     }
 
-    if (options.running.value) {
+    if (isRunning.value) {
       return;
     }
 
@@ -962,19 +1582,27 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("keydown", onKeyDown);
+    syncFromReelStatus(options.reelStatus.value);
   });
 
   onBeforeUnmount(() => {
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);
     window.removeEventListener("keydown", onKeyDown);
+    stopRunLoop();
 
     if (rippleTimer) {
       clearTimeout(rippleTimer);
     }
   });
 
+  watch(
+    () => options.reelStatus.value,
+    (status) => syncFromReelStatus(status),
+  );
+
   return {
+    state,
     total,
     geometry,
     ticks,
@@ -988,6 +1616,28 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     deleteHint,
     panel,
     captionCount,
+    isRunning,
+    isFailed,
+    isEditing,
+    currentBeat,
+    activeLane,
+    scriptLines,
+    scriptMeta,
+    unusedClips,
+    unusedCount,
+    queue,
+    casualtyText,
+    commitLabel,
+    runHint,
+    runSources,
+    railTitle,
+    runWhy,
+    failBad,
+    failKeepers,
+    recoverLabel,
+    recoverHint,
+    retrying,
+    linesForClip,
     closePanel,
     ripple: computed(() => state.ripple),
     dismissRipple,
@@ -998,5 +1648,21 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     seekToTop,
     onToolClick,
     dropIdx: computed(() => state.dropIdx),
+    selectLine,
+    queueLineAction,
+    toggleUnusedOpen,
+    bringInClip,
+    removeQueueItem,
+    setPace,
+    toggleFailDrop,
+    startRun,
+    finishRun,
+    skipToResult,
+    onCommit,
+    onRecover,
+    onKeepVersion,
+    syncFromReelStatus,
   };
 }
+
+export type ReelTimelineController = ReturnType<typeof useReelTimeline>;

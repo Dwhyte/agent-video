@@ -2,12 +2,13 @@
 import { useDisplay } from "vuetify";
 
 import IconifyIcon from "~/components/IconifyIcon.vue";
-import ReelCutRailDrawer from "~/components/reels/editor/ReelCutRailDrawer.vue";
+import ReelEditorRail from "~/components/reels/editor/ReelEditorRail.vue";
 import ReelTimeline from "~/components/reels/editor/ReelTimeline.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useReelChannel } from "~/composables/useReelChannel";
+import { useReelTimeline } from "~/composables/useReelTimeline";
 import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
 
 definePageMeta({
@@ -37,12 +38,34 @@ const loadError = ref<string | null>(null);
 
 const selectedVersionId = ref<string | null>(null);
 const isPublishing = ref(false);
-const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
-const playerDuration = ref(0);
 
 const isDesktop = computed(() => display.mdAndUp.value);
 
-const isRunning = computed(() => reel.value?.status === "processing");
+const reelStatus = computed(() => reel.value?.status);
+
+const playerCurrentTime = ref(0);
+const playerIsPlaying = ref(false);
+const playerIsMuted = ref(false);
+const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
+const playerDuration = ref(0);
+
+const timeline = useReelTimeline({
+  reelStatus,
+  currentTime: playerCurrentTime,
+  onSeek: (seconds) => {
+    playerStageRef.value?.seekTo(seconds);
+  },
+  onTogglePlay: () => {
+    playerStageRef.value?.togglePlay();
+  },
+  onRunPlayingChange: (playing) => {
+    if (playing && !playerIsPlaying.value) {
+      playerStageRef.value?.togglePlay();
+    } else if (!playing) {
+      playerStageRef.value?.pause();
+    }
+  },
+});
 
 const selectedVersion = computed(() => {
   if (!reel.value) {
@@ -71,7 +94,7 @@ const statusLabel = computed((): string => {
     return "";
   }
 
-  if (reel.value.status === "processing") {
+  if (reel.value.status === "processing" || timeline.isRunning.value) {
     return "Running signature";
   }
 
@@ -92,12 +115,11 @@ const canPublish = computed(
   () => reel.value?.status === "ready" && !isPublishing.value,
 );
 const canInteract = computed(
-  () => reel.value?.status === "ready" && !isPublishing.value,
+  () =>
+    reel.value?.status === "ready" &&
+    !isPublishing.value &&
+    !timeline.isRunning.value,
 );
-
-const playerCurrentTime = ref(0);
-const playerIsPlaying = ref(false);
-const playerIsMuted = ref(false);
 
 const hudPins = computed((): HudPin[] => {
   const pending: HudPin[] = askStore.pendingPins.map((pin) => ({
@@ -144,6 +166,12 @@ async function loadReel(): Promise<void> {
 
     reel.value = loaded;
     selectedVersionId.value = loaded.currentVersion?.id ?? null;
+
+    if (loaded.currentVersion?.versionNumber) {
+      timeline.state.version = loaded.currentVersion.versionNumber;
+    }
+
+    timeline.syncFromReelStatus(loaded.status);
 
     const openPins =
       loaded.currentVersion?.pins.filter((pin) => pin.status === "open") ?? [];
@@ -238,7 +266,7 @@ async function publishReel(): Promise<void> {
     </v-alert>
 
     <template v-else-if="reel">
-      <ReelCutRailDrawer :running="isRunning" />
+      <ReelEditorRail :timeline="timeline" />
 
       <div
         v-if="!isDesktop"
@@ -312,8 +340,8 @@ async function publishReel(): Promise<void> {
         </div>
 
         <ReelTimeline
+          :timeline="timeline"
           :current-time="playerCurrentTime"
-          :running="isRunning"
           :is-playing="playerIsPlaying"
           @seek="playerStageRef?.seekTo($event)"
           @toggle-play="playerStageRef?.togglePlay()"

@@ -21,6 +21,8 @@ const props = defineProps<{
   }>;
   deleteHint: string;
   activePanel?: string | null;
+  currentBeat?: { text: string; lane: string } | null;
+  activeLane?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -31,6 +33,21 @@ const emit = defineEmits<{
   dismissRipple: [];
   toolClick: [tool: (typeof props.tools)[number]];
 }>();
+
+const laneColor = computed(() => {
+  switch (props.activeLane) {
+    case "shot":
+      return "#3d78ef";
+    case "cap":
+      return "#6f64f0";
+    case "pic":
+      return "#c9821c";
+    case "music":
+      return "#c2578c";
+    default:
+      return "#5b50e8";
+  }
+});
 
 const transportButtons = computed(() => [
   {
@@ -132,9 +149,16 @@ const transportButtons = computed(() => [
 
     <div
       v-else
-      class="shrink-0 text-[10.5px] whitespace-nowrap text-[#6b6b78]"
+      class="flex min-w-0 flex-[0_1_auto] items-center gap-2 overflow-hidden"
     >
-      Filling in as it decides
+      <span
+        v-if="activeLane"
+        class="size-1.5 shrink-0 animate-pulse rounded-full"
+        :style="{ background: laneColor }"
+      />
+      <span class="min-w-0 truncate text-[11.5px] font-medium text-[#d9d9df]">
+        {{ currentBeat?.text ?? "Filling in as it decides" }}
+      </span>
     </div>
 
     <div class="min-w-2 flex-1" />

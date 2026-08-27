@@ -940,6 +940,98 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent) !important;
   }
 
+  .v-application .v-navigation-drawer.reel-editor-rail {
+    background-color: #fff !important;
+  }
+
+  .v-application .v-navigation-drawer.reel-editor-rail .v-navigation-drawer__content {
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .reel-editor-rail .reel-rail-tab.v-btn {
+    min-width: 0;
+    padding-inline: 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }
+
+  .reel-editor-rail .reel-rail-tab.v-btn .v-btn__overlay {
+    opacity: 0;
+  }
+
+  .reel-editor-rail .reel-rail-act.v-btn {
+    min-width: 0;
+    height: 26px !important;
+    padding-inline: 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    border-radius: 7px !important;
+    box-shadow: none !important;
+  }
+
+  .reel-editor-rail .reel-rail-act.v-btn .v-btn__overlay {
+    opacity: 0;
+  }
+
+  .reel-editor-rail .reel-rail-act.v-btn .v-btn__prepend {
+    margin-inline-end: 5px;
+  }
+
+  .reel-editor-rail .reel-rail-act--cut.v-btn {
+    background: #fdf0f5 !important;
+    color: #a8386a !important;
+    border: 1px solid #f2dae4 !important;
+  }
+
+  .reel-editor-rail .reel-rail-act--back.v-btn {
+    background: #eaf6ef !important;
+    color: #157a4c !important;
+    border: 1px solid #cfe7db !important;
+  }
+
+  .reel-editor-rail .reel-rail-commit.v-btn {
+    min-width: 0;
+    height: 32px !important;
+    padding-inline: 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }
+
+  .reel-editor-rail .reel-rail-commit.v-btn .v-btn__overlay {
+    opacity: 0;
+  }
+
+  .reel-editor-rail .reel-rail-commit--idle.v-btn {
+    background: #fff !important;
+    color: #5b50e8 !important;
+    border: 1px solid #d9d9df !important;
+  }
+
+  .reel-editor-rail .reel-rail-commit--structure.v-btn {
+    background: #fff !important;
+    color: #5b50e8 !important;
+    border: 1px solid #d9d9df !important;
+  }
+
+  .reel-editor-rail .reel-rail-commit--run.v-btn {
+    background: #5b50e8 !important;
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgb(23 23 30 / 0.22) !important;
+  }
+
+  .reel-editor-rail .reel-rail-commit--busy.v-btn {
+    background: #f2f2f5 !important;
+    color: #9a9aa6 !important;
+  }
+
 }
 
 /* Unlayered so this beats Vuetify theme `background` (vuetify/styles loads last). */

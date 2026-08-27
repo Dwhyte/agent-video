@@ -2,12 +2,14 @@
 import ReelInspectBar from "~/components/reels/editor/ReelInspectBar.vue";
 import ReelTimelineHeader from "~/components/reels/editor/ReelTimelineHeader.vue";
 import ReelTimelineLane from "~/components/reels/editor/ReelTimelineLane.vue";
-import { useReelTimeline } from "~/composables/useReelTimeline";
-import type { TimelineBlockModel } from "~/composables/useReelTimeline";
+import type {
+  ReelTimelineController,
+  TimelineBlockModel,
+} from "~/composables/useReelTimeline";
 
 const props = defineProps<{
+  timeline: ReelTimelineController;
   currentTime: number;
-  running: boolean;
   isPlaying: boolean;
 }>();
 
@@ -19,16 +21,10 @@ const emit = defineEmits<{
 const tlBodyRef = ref<HTMLElement | null>(null);
 let disconnectTimelineObserver: (() => void) | undefined;
 
-const timeline = useReelTimeline({
-  running: toRef(props, "running"),
-  currentTime: toRef(props, "currentTime"),
-  onSeek: (seconds) => emit("seek", seconds),
-  onTogglePlay: () => emit("togglePlay"),
-});
-
 watch(tlBodyRef, (element) => {
   disconnectTimelineObserver?.();
-  disconnectTimelineObserver = timeline.observeTimelineWidth(element) ?? undefined;
+  disconnectTimelineObserver =
+    props.timeline.observeTimelineWidth(element) ?? undefined;
 });
 
 onBeforeUnmount(() => {
@@ -38,9 +34,9 @@ onBeforeUnmount(() => {
 function handleLaneDrag(
   event: PointerEvent,
   block: TimelineBlockModel,
-  kind: Parameters<typeof timeline.onBlockPointerDown>[2],
+  kind: Parameters<typeof props.timeline.onBlockPointerDown>[2],
 ): void {
-  timeline.onBlockPointerDown(event, block, kind);
+  props.timeline.onBlockPointerDown(event, block, kind);
 }
 </script>
 
@@ -65,7 +61,7 @@ function handleLaneDrag(
     <ReelTimelineHeader
       :current-time="currentTime"
       :total="timeline.total.value"
-      :running="running"
+      :running="timeline.isRunning.value"
       :is-playing="isPlaying"
       :sel-kind="timeline.selKind.value"
       :selection-name="timeline.selectionMeta.value.name"
@@ -75,6 +71,8 @@ function handleLaneDrag(
       :tools="timeline.tools.value"
       :delete-hint="timeline.deleteHint.value"
       :active-panel="timeline.panel.value"
+      :current-beat="timeline.currentBeat.value"
+      :active-lane="timeline.activeLane.value"
       @toggle-play="emit('togglePlay')"
       @step-back="timeline.stepEvent(-1)"
       @step-forward="timeline.stepEvent(1)"
@@ -109,7 +107,7 @@ function handleLaneDrag(
         :key="lane.k"
         :lane="lane"
         :geometry="timeline.geometry.value"
-        :running="running"
+        :running="timeline.isRunning.value"
         :show-drop="timeline.dropIdx.value >= 0 && Boolean(timeline.drag.value)"
         :drop-left="timeline.dropLeft.value"
         @block-drag="(event, block, kind) => handleLaneDrag(event, block, kind)"

@@ -49,7 +49,15 @@ function onTrimRight(block: TimelineBlockModel, event: PointerEvent): void {
     <div class="flex w-24 shrink-0 items-center gap-[7px] pr-2.5">
       <span
         class="grid size-5 shrink-0 place-items-center rounded-md bg-white/[0.07] text-white"
-        :style="{ color: lane.color }"
+        :class="
+          running && lane.activeDuringRun
+            ? 'ring-2 ring-offset-1 ring-offset-[#14151b]'
+            : undefined
+        "
+        :style="{
+          color: lane.color,
+          '--tw-ring-color': running && lane.activeDuringRun ? lane.color : undefined,
+        }"
       >
         <IconifyIcon :name="lane.icon" class="size-[13px]" />
       </span>

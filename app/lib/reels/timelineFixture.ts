@@ -381,6 +381,161 @@ export const TIMELINE_TOOL_SETS: Record<TimelineSelKind, TimelineToolDef[]> = {
 export const TIMELINE_HOUSE_GAP = 2.1;
 export const TIMELINE_MUSIC_LABEL = "Happy Birthday · Busy Signal";
 
+export type TimelineTranscriptLine = {
+  id: string;
+  at: number;
+  clip: string;
+  text: string;
+  cut?: boolean;
+  why?: string;
+};
+
+export type TimelineJudgeBeat = {
+  at: number;
+  kind: string;
+  lane: "shot" | "cap" | "pic" | "music";
+  text: string;
+};
+
+export type TimelineFailureSource = {
+  id: string;
+  why: string;
+};
+
+export type TimelinePaceOption = {
+  v: string;
+  label: string;
+  icon: string;
+};
+
+export const TIMELINE_TRANSCRIPT: TimelineTranscriptLine[] = [
+  { id: "l1", at: 0.4, clip: "c3", text: "So the bottleneck is editing." },
+  {
+    id: "l2",
+    at: 3.1,
+    clip: "c3",
+    text: "um, I mean — hold on",
+    cut: true,
+    why: "Dead air and a restart.",
+  },
+  { id: "l3", at: 4.2, clip: "c3", text: "Four hours for a thirty-second reel." },
+  { id: "l4", at: 7.3, clip: "c3", text: "The bottleneck was never the idea." },
+  { id: "l5", at: 10.2, clip: "c1", text: "I can't live my life like that." },
+  {
+    id: "l6",
+    at: 12.9,
+    clip: "c1",
+    text: "you know? like, whatever",
+    cut: true,
+    why: "Filler after the line lands.",
+  },
+  { id: "l7", at: 14.1, clip: "c1", text: "So we built the editor first." },
+  { id: "l8", at: 17.4, clip: "c1", text: "You keep the taste." },
+  { id: "l9", at: 20.3, clip: "c2", text: "It keeps the busywork." },
+  {
+    id: "l10",
+    at: 23.0,
+    clip: "c2",
+    text: "sorry — let me start that over",
+    cut: true,
+    why: "Restart before the good take.",
+  },
+  { id: "l11", at: 25.1, clip: "c2", text: "Five clips in, one reel out." },
+  { id: "l12", at: 28.2, clip: "c2", text: "Link in bio." },
+  { id: "m1", at: 0.0, clip: "c4", text: "The bottleneck is editing, right?" },
+  { id: "m2", at: 2.8, clip: "c4", text: "Four hours a reel, every single time." },
+  {
+    id: "m3",
+    at: 6.9,
+    clip: "c4",
+    text: "so, yeah. anyway.",
+    cut: true,
+    why: "Trails off — this is the weaker ending.",
+  },
+];
+
+export const TIMELINE_JUDGE_BEATS: TimelineJudgeBeat[] = [
+  {
+    at: 0.6,
+    kind: "Pick take",
+    lane: "shot",
+    text: 'Using take 3 — "the bottleneck is editing." Strongest ending.',
+  },
+  {
+    at: 4.5,
+    kind: "Pick take",
+    lane: "shot",
+    text: "Take 1 next. The admission earns the pivot.",
+  },
+  {
+    at: 8.5,
+    kind: "Trim",
+    lane: "shot",
+    text: "Cutting dead air and two restarts.",
+  },
+  {
+    at: 12.5,
+    kind: "Caption",
+    lane: "cap",
+    text: "Captioning at house pace — a change every ~2s.",
+  },
+  {
+    at: 17.5,
+    kind: "Add stills",
+    lane: "pic",
+    text: "Four stills under the claims. One still, one claim.",
+  },
+  {
+    at: 22.0,
+    kind: "Music",
+    lane: "music",
+    text: "Laying the bed and ducking it under the voice.",
+  },
+  {
+    at: 26.5,
+    kind: "Trim",
+    lane: "cap",
+    text: "Trimming the tail. End on the line, not the smile.",
+  },
+];
+
+export const TIMELINE_FAILURE = {
+  title: "The run stopped while generating clips.",
+  line: "It read all six sources and picked its takes. Two files it could not cut from.",
+  bad: [
+    {
+      id: "c4",
+      why: "Variable frame rate — our reader can't seek it frame-accurately. The file is fine; our reader isn't.",
+    },
+    {
+      id: "sr",
+      why: "Transcribing timed out at 3:40 of 3:52. Without the words it can't caption or find the beat.",
+    },
+  ] satisfies TimelineFailureSource[],
+};
+
+export const TIMELINE_NO_LINES: Record<string, string> = {
+  screen:
+    "No spoken lines. Length is the editor's call — it holds it as long as the claim needs.",
+  still: "A still has no lines. It sits under whatever is being said.",
+};
+
+export const TIMELINE_PACES: TimelinePaceOption[] = [
+  { v: "House · ~2.1s", label: "House", icon: "lucide:home" },
+  { v: "Fast · ~1.5s", label: "Fast", icon: "lucide:zap" },
+  { v: "Slow · ~3.0s", label: "Slow", icon: "lucide:turtle" },
+];
+
+export const TIMELINE_REVEAL_WINDOWS = {
+  shot: [0.02, 0.42] as const,
+  cap: [0.38, 0.74] as const,
+  pic: [0.56, 0.88] as const,
+  music: [0.72, 0.84] as const,
+};
+
+export type EditorMode = "ready" | "running" | "failed";
+export type RunKind = "judge" | "execute";
+
 export function getTimelineClip(id: string): TimelineClip | undefined {
   return TIMELINE_CLIPS.find((clip) => clip.id === id);
 }
@@ -414,6 +569,9 @@ export function computeShotStarts(
 
 export function createInitialTimelineState() {
   return {
+    mode: "ready" as EditorMode,
+    runKind: "judge" as RunKind,
+    version: 2,
     order: [...TIMELINE_ORDER0] as string[],
     committed: [...TIMELINE_ORDER0] as string[],
     lens: { ...TIMELINE_LENS0 },
@@ -424,12 +582,27 @@ export function createInitialTimelineState() {
     selId: "v6" as string | null,
     dropIdx: -1,
     ripple: null as string | null,
+    tab: "script" as "script" | "unused",
+    line: null as string | null,
+    open: [] as string[],
+    composer: "",
+    pace: TIMELINE_PACES[0]?.v ?? "House · ~2.1s",
+    failDrop: [] as string[],
+    runTime: 0,
     pins: [] as Array<{
       id: number;
       tag: string;
       text: string;
       key?: string;
+      book?: string;
+      tail?: string;
+      composer?: boolean;
+      reset?: boolean;
     }>,
     nextPin: 1,
   };
+}
+
+export function linesForClip(clipId: string): TimelineTranscriptLine[] {
+  return TIMELINE_TRANSCRIPT.filter((line) => line.clip === clipId);
 }

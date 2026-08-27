@@ -63,12 +63,14 @@ function onTrimRight(event: PointerEvent): void {
 
 <template>
   <div
-    class="absolute inset-y-0 box-border overflow-hidden rounded-lg"
+    class="absolute inset-y-0 box-border overflow-hidden rounded-lg transition-[opacity,transform,box-shadow] duration-[280ms] ease-out"
     :class="[
       running ? 'cursor-default' : block.kind === 'shot' ? 'cursor-grab' : 'cursor-move',
-      block.selected
-        ? 'shadow-[0_0_0_2px_#fff]'
-        : 'shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]',
+      block.glow
+        ? 'shadow-[0_0_0_2px_#fff,0_0_20px_var(--tl-glow)]'
+        : block.selected
+          ? 'shadow-[0_0_0_2px_#fff]'
+          : 'shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]',
     ]"
     :style="{
       left: leftPx,
@@ -79,8 +81,12 @@ function onTrimRight(event: PointerEvent): void {
           ? 'rgba(255,255,255,0.14)'
           : 'rgba(255,255,255,0.18)'
       }`,
+      opacity: block.visible ? (running && !block.glow ? 0.8 : 1) : 0,
+      transform: block.visible ? 'none' : 'scaleX(0.5)',
+      transformOrigin: 'left',
+      '--tl-glow': kindColor,
       pointerEvents: running ? 'none' : 'auto',
-      zIndex: block.selected ? 3 : 1,
+      zIndex: block.selected || block.glow ? 3 : 1,
     }"
     :title="block.title"
     @mousedown.prevent
