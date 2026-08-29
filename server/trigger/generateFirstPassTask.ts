@@ -271,9 +271,9 @@ export const generateFirstPassTask = task({
         }),
       )
 
-      logger.info('First pass complete', { reelId: reel.id, stubMode })
+      logger.info('First pass complete', { reelId: reel.id })
 
-      return { ok: true as const, reelId: reel.id, stubMode }
+      return { ok: true as const, reelId: reel.id }
     } catch (error) {
       logger.error('First pass failed', { reelId: reel.id, error })
       await failRun(run, reel.userId)

@@ -43,6 +43,10 @@ export function toUserMessage(
       return 'Sign in to continue.'
     }
 
+    if (error.data?.code === 'INTERNAL_SERVER_ERROR') {
+      return fallback
+    }
+
     if (typeof error.message === 'string' && error.message.length > 0) {
       if (!looksLikeZodJson(error.message)) {
         return error.message
