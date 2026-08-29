@@ -1,6 +1,7 @@
 import { formatTimestamp } from "~/lib/mediaUpload";
 import {
-  TIMELINE_CLIPS,
+  getAllTimelineClips,
+  setActiveTimelineClips,
   TIMELINE_FAILURE,
   TIMELINE_HOUSE_GAP,
   TIMELINE_JUDGE_BEATS,
@@ -24,6 +25,8 @@ import {
   type TimelineSelKind,
   type TimelineTranscriptLine,
 } from "~/lib/reels/timelineFixture";
+import { timelineClipsFromSources } from "~/lib/reels/sourceClipTimeline";
+import type { ReelSourceClip } from "~/types/reel";
 import {
   TIMELINE_GUTTER,
   TIMELINE_LANE_HEIGHTS,
@@ -130,6 +133,8 @@ type TimelineDragState = {
 
 type UseReelTimelineOptions = {
   reelStatus: Ref<string | undefined>;
+  sourceClips?: Ref<ReelSourceClip[]>;
+  composition?: Ref<Record<string, unknown> | null | undefined>;
   currentTime: Ref<number>;
   onSeek: (seconds: number) => void;
   onTogglePlay: () => void;
@@ -429,7 +434,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
   });
 
   const unusedClips = computed(() =>
-    TIMELINE_CLIPS.filter((clip) => !state.order.includes(clip.id)),
+    getAllTimelineClips().filter((clip) => !state.order.includes(clip.id)),
   );
 
   const unusedCount = computed(() => unusedClips.value.length);
@@ -544,10 +549,11 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     const t = runTime.value;
     const dur = total.value;
 
-    return TIMELINE_CLIPS.map((clip, index) => {
-      const doneAt = (index + 1) * (dur / (TIMELINE_CLIPS.length + 1.4));
+    return getAllTimelineClips().map((clip, index) => {
+      const clipCount = getAllTimelineClips().length;
+      const doneAt = (index + 1) * (dur / (clipCount + 1.4));
       const done = t > doneAt;
-      const active = !done && t > doneAt - dur / (TIMELINE_CLIPS.length + 1.4);
+      const active = !done && t > doneAt - dur / (clipCount + 1.4);
       const inCut = state.order.includes(clip.id);
 
       return {
@@ -600,7 +606,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
   );
 
   const failKeepers = computed(() =>
-    TIMELINE_CLIPS.filter(
+    getAllTimelineClips().filter(
       (clip) => !TIMELINE_FAILURE.bad.some((bad) => bad.id === clip.id),
     ),
   );
@@ -1578,6 +1584,62 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     }
   }
 
+  function hydrateFromSourceClips(
+    clips: ReelSourceClip[],
+    composition?: Record<string, unknown> | null,
+  ): void {
+    setActiveTimelineClips(timelineClipsFromSources(clips));
+
+    const picture = (
+      composition as
+        | { tracks?: { picture?: Array<{ id: string; length: number }> } }
+        | null
+        | undefined
+    )?.tracks?.picture;
+
+    if (picture && picture.length > 0) {
+      state.order = picture.map((item) => item.id);
+      state.committed = [...state.order];
+      const lens: Record<string, number> = {};
+
+      for (const item of picture) {
+        lens[item.id] = item.length;
+      }
+
+      state.lens = lens;
+      state.baseLens = { ...lens };
+      return;
+    }
+
+    if (clips.length === 0) {
+      return;
+    }
+
+    const sorted = [...clips].sort((left, right) => left.sort - right.sort);
+    state.order = sorted.map((clip) => clip.id);
+    state.committed = [...state.order];
+
+    const lens: Record<string, number> = {};
+
+    for (const clip of sorted) {
+      const timelineClip = getTimelineClip(clip.id);
+      lens[clip.id] = timelineClip?.src ?? 3;
+    }
+
+    state.lens = lens;
+    state.baseLens = { ...lens };
+  }
+
+  if (options.sourceClips) {
+    watch(
+      [() => options.sourceClips!.value, () => options.composition?.value],
+      ([clips, composition]) => {
+        hydrateFromSourceClips(clips ?? [], composition ?? null);
+      },
+      { immediate: true, deep: true },
+    );
+  }
+
   onMounted(() => {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -1662,6 +1724,7 @@ export function useReelTimeline(options: UseReelTimelineOptions) {
     onRecover,
     onKeepVersion,
     syncFromReelStatus,
+    hydrateFromSourceClips,
   };
 }
 

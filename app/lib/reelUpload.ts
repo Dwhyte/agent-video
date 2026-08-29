@@ -1,5 +1,16 @@
 import { filesize } from 'filesize'
 import { formatTimestamp } from '~/lib/mediaUpload'
+import {
+  formatMaxUploadSizeLabel,
+  isUploadSizeAllowed,
+  MAX_UPLOAD_BYTES_MESSAGE,
+} from '~/lib/uploadLimits'
+
+export {
+  formatMaxUploadSizeLabel,
+  isUploadSizeAllowed,
+  MAX_UPLOAD_BYTES_MESSAGE,
+}
 
 export const MAX_REEL_SOURCES = 20
 

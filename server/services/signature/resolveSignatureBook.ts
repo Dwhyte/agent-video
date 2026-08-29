@@ -7,7 +7,7 @@ const DEFAULT_INSTRUCTIONS =
 
 export type ResolvedSignature = {
   book: SignatureBook | null
-  label: 'Reel' | 'Project' | 'House' | 'Default'
+  label: 'Reel' | 'House' | 'Default'
   instructions: string
 }
 
@@ -67,52 +67,14 @@ export async function resolveSignatureBook(reel: Reel): Promise<ResolvedSignatur
     }
   }
 
-  const [projectBook, houseBook] = await Promise.all([
-    prisma.signatureBook.findUnique({
-      where: {
-        ownerType_ownerId: {
-          ownerType: 'project',
-          ownerId: reel.projectId,
-        },
+  const houseBook = await prisma.signatureBook.findUnique({
+    where: {
+      ownerType_ownerId: {
+        ownerType: 'user',
+        ownerId: reel.userId,
       },
-    }),
-    prisma.signatureBook.findUnique({
-      where: {
-        ownerType_ownerId: {
-          ownerType: 'user',
-          ownerId: reel.userId,
-        },
-      },
-    }),
-  ])
-
-  if (projectBook && hasContent(projectBook)) {
-    if (projectBook.mode === 'supersede') {
-      return {
-        book: projectBook,
-        label: 'Project',
-        instructions: flattenBlocks(projectBook),
-      }
-    }
-
-    if (
-      projectBook.mode === 'addon'
-      && houseBook
-      && hasContent(houseBook)
-    ) {
-      return {
-        book: projectBook,
-        label: 'Project',
-        instructions: `${flattenBlocks(houseBook)}\n\n${flattenBlocks(projectBook)}`,
-      }
-    }
-
-    return {
-      book: projectBook,
-      label: 'Project',
-      instructions: flattenBlocks(projectBook),
-    }
-  }
+    },
+  })
 
   if (houseBook && hasContent(houseBook)) {
     return {

@@ -49,6 +49,17 @@ const displayLabel = computed(
   () => selectedItem.value?.title ?? props.placeholder,
 );
 
+const buttonVariant = computed(() => {
+  switch (props.variant) {
+    case "filled":
+      return "flat";
+    case "outlined-tonal":
+      return "tonal";
+    default:
+      return props.variant;
+  }
+});
+
 const filteredItems = computed(() => {
   if (!props.searchable) {
     return props.items;
@@ -95,7 +106,7 @@ function selectItem(item: AppSelectorItem): void {
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
-        :variant="variant"
+        :variant="buttonVariant"
         rounded="lg"
         density="compact"
         block

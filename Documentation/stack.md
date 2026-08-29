@@ -1,9 +1,9 @@
-# Stack — we go Node
+# Stack — Agent Video (Nuxt)
 
 **Repo:** `/Users/manchild/code/NodeApps/AgentVideo`  
-**Not the build target:** `/Users/manchild/code/PHPApps/AgentVideo`
+**Sibling reference (not build target):** `/Users/manchild/code/PHPApps/AgentVideo`
 
-Decided 2026-08-23. The product is a Vue theater + a JS composition engine + long Judge/Execute jobs. That is a TypeScript graph. PHP can call those APIs; it cannot be the preview SDK.
+**Updated:** 2026-08-28
 
 ## This repo
 
@@ -11,30 +11,45 @@ Decided 2026-08-23. The product is a Vue theater + a JS composition engine + lon
 - tRPC + Pinia Colada
 - Better Auth (magic link + Google OAuth)
 - Prisma + PostgreSQL
-- Trigger.dev (`generate-first-pass`, later Execute / Judge runs)
+- Trigger.dev (`generate-first-pass`, `revise-from-pins`, `render-reel-version`)
 - Soketi + Pusher protocol — live reel status
 - Cloudflare R2 (local `.data/uploads` fallback)
+- Remotion Player island (`app/remotion/`) for live preview
+- In-process `renderMedia` in Trigger for **Publish** bake (Lambda optional later)
 
-## Buy / already have (do not invent)
+## Architecture lock
 
-| Need | Use |
-|---|---|
-| Multi upload | Extend existing R2 / upload flow (Uppy-equivalent or current presign). Multi-file → **one reel**. |
-| Source captions | STT HTTP (Whisper / Deepgram). Not a new product surface. |
-| Preview + drag + bake | **Creatomate** interactive preview + render **or** **CE.SDK headless** (Vue). **Hide their timeline.** |
-| Judge | Trigger task + LLM + composition JSON |
-| Execute | Same engine, **no** LLM choices — assemble the cut list |
-| Realtime beats | Existing Soketi broadcast (`private-reels.{reelId}`) |
+SignatureBook constrains. The mapper / LLM writes **composition JSON** on `Version`. Remotion executes that JSON on frames. Nuxt + tRPC + Trigger own domain, jobs, and files.
+
+```
+Vue editor → Version.composition (schema 1)
+           → Remotion Player (preview, free)
+           → Publish → render-reel-version → renderMedia → MP4 on R2
+```
+
+Preview never encodes. **Bake on Publish**, not every Run.
 
 ## Do not use as the compose backend
 
-- Public **VidIQ MCP** (analytics + long→shorts). Keep as a later optional tool, not the editor.
-- **Opus / Reap MCP** — same wrong job (repurpose long-form).
-- **Remotion** — React. We are Vue.
-- **Konva + FFmpeg** — preview-only trap; bake is the real work.
+- **VidIQ** (or any hosted compositor) as the editor
+- **Creatomate / CE.SDK** as the compositor
+- **Laravel rewrite** for the product shell
+- **Cloudflare Workers / Nitro-on-Pages** as the encoder
+- **Desktop app** for bake
+- **FFmpeg** as the compositor (probe/transcode only is fine)
 
-MCPs do not give click-to-drag captions. Agent writes JSON → engine previews → user nudges → same JSON renders.
+## Remotion integration
 
-## Laravel leftover
+- Compositions are React (`.tsx`) under `app/remotion/`
+- Vue wrapper in `ReelPlayerStage` per [Remotion Vue guide](https://www.remotion.dev/docs/vue)
+- Same `inputProps` for Player and bake; clip URLs resolved at serialize/render time (not stored on Version)
+- Vite React plugin scoped to `app/remotion/**/*.tsx`; disable `oxc.jsx.refresh` for Vue SFCs
 
-Do not port Fortify, `laravel/ai` as the editor, or Reverb. Chrome and domain names can be reused; jobs and composition JSON live here next to Trigger.
+## Docs
+
+| Doc | Use |
+|---|---|
+| [prd.md](./prd.md) | Product requirements |
+| [agentic-composition-flow.md](./agentic-composition-flow.md) | Composition + agent + Remotion flow |
+| [reels/reel-editor.md](./reels/reel-editor.md) | Editor UI + timeline |
+| [locked-product.md](./locked-product.md) | Bin / Judge / Execute product lock |

@@ -42,6 +42,14 @@ const isPublishing = ref(false);
 const isDesktop = computed(() => display.mdAndUp.value);
 
 const reelStatus = computed(() => reel.value?.status);
+const sourceClips = computed(() => reel.value?.sourceClips ?? []);
+const composition = computed(
+  () =>
+    (reel.value?.currentVersion?.composition as
+      | Record<string, unknown>
+      | null
+      | undefined) ?? null,
+);
 
 const playerCurrentTime = ref(0);
 const playerIsPlaying = ref(false);
@@ -51,6 +59,8 @@ const playerDuration = ref(0);
 
 const timeline = useReelTimeline({
   reelStatus,
+  sourceClips,
+  composition,
   currentTime: playerCurrentTime,
   onSeek: (seconds) => {
     playerStageRef.value?.seekTo(seconds);
@@ -146,7 +156,7 @@ watch(
   [reelTitle, statusLabel],
   () => {
     setAppHeader({
-      breadcrumbs: [{ label: `Projects - ${reelTitle.value}`, to: "/" }],
+      breadcrumbs: [{ label: reelTitle.value, to: "/reels" }],
       title: reelTitle.value,
       subtitle: statusLabel.value,
       backDisabled: false,
@@ -327,6 +337,7 @@ async function publishReel(): Promise<void> {
             class="h-full min-h-0 w-auto shrink-0"
             :media-url="selectedVersion?.mediaUrl ?? null"
             :media-mime-type="selectedVersion?.mediaMimeType ?? null"
+            :remotion-input-props="selectedVersion?.remotionInputProps ?? null"
             :duration-seconds="playerDuration"
             :status="reel.status"
             :disabled="!canInteract"

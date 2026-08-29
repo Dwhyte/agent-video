@@ -1,14 +1,34 @@
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  ListPartsCommand,
   PutObjectCommand,
   S3Client,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3'
-import { unlink } from 'node:fs/promises'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
+import { mkdir, unlink, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { Readable } from 'node:stream'
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web'
+import {
+  MAX_UPLOAD_BYTES,
+  MULTIPART_THRESHOLD_BYTES,
+} from '../../../shared/uploadLimits'
+
+export type PresignableUploadRequest =
+  | { method: 'PUT'; key: string; uploadId?: never; partNumber?: never }
+  | { method: 'PUT'; key: string; uploadId: string; partNumber: number }
+  | { method: 'POST'; key: string; uploadId?: never }
+  | { method: 'POST'; key: string; uploadId: string }
+  | { method: 'GET'; key: string; uploadId: string }
+  | { method: 'DELETE'; key: string; uploadId?: string }
 
 export type PresignFileInput = {
   filename: string
@@ -17,13 +37,23 @@ export type PresignFileInput = {
 }
 
 export type UploadSlot = {
-  method: 'PUT' | 'POST'
-  url: string
-  headers: Record<string, string>
   storageKey: string
   originalFilename: string
   mimeType: string
   sizeBytes: number
+}
+
+export type LegacyUploadSlot = UploadSlot & {
+  method: 'PUT'
+  url: string
+  headers: Record<string, string>
+}
+
+export type UploadCapabilities = {
+  directToR2: boolean
+  maxBytes: number
+  multipart: boolean
+  multipartThresholdBytes: number
 }
 
 const PRESIGN_EXPIRY_SECONDS = 600
@@ -73,59 +103,195 @@ function getS3Client(): S3Client {
   })
 }
 
+export function getUploadCapabilities(): UploadCapabilities {
+  return {
+    directToR2: isR2Configured(),
+    maxBytes: MAX_UPLOAD_BYTES,
+    multipart: isR2Configured(),
+    multipartThresholdBytes: MULTIPART_THRESHOLD_BYTES,
+  }
+}
+
 export function generateStorageKey(filename: string, prefix = 'uploads'): string {
   return `${prefix}/${randomUUID()}.${extensionFromFilename(filename)}`
 }
 
-export async function createUploadUrls(
-  files: PresignFileInput[],
-): Promise<UploadSlot[]> {
-  if (isR2Configured()) {
-    const client = getS3Client()
-    const bucket = getR2Config().bucket
-    const uploads: UploadSlot[] = []
+function localDirectPutUrl(storageKey: string): string {
+  const params = new URLSearchParams({ storageKey })
 
-    for (const file of files) {
-      const storageKey = generateStorageKey(file.filename)
-      const command = new PutObjectCommand({
-        Bucket: bucket,
-        Key: storageKey,
-        ContentType: file.contentType,
-      })
+  return `/api/uploads/direct?${params.toString()}`
+}
 
-      const url = await getSignedUrl(client, command, {
-        expiresIn: PRESIGN_EXPIRY_SECONDS,
-      })
-
-      uploads.push({
-        method: 'PUT',
-        url,
-        headers: {
-          'Content-Type': file.contentType,
-        },
-        storageKey,
-        originalFilename: file.filename,
-        mimeType: file.contentType,
-        sizeBytes: file.size,
-      })
-    }
-
-    return uploads
-  }
-
+export function allocateUploadSlots(files: PresignFileInput[]): UploadSlot[] {
   return files.map((file) => {
     const storageKey = generateStorageKey(file.filename)
 
     return {
-      method: 'POST',
-      url: '/api/uploads/direct',
-      headers: {},
       storageKey,
       originalFilename: file.filename,
       mimeType: file.contentType,
       sizeBytes: file.size,
     }
   })
+}
+
+export async function signUploadRequest(
+  request: PresignableUploadRequest,
+  contentType?: string,
+): Promise<{ url: string }> {
+  if (!isSafeUploadStorageKey(request.key)) {
+    throw new Error('Invalid storage key.')
+  }
+
+  if (!isR2Configured()) {
+    if (request.method === 'PUT' && !request.uploadId) {
+      return { url: localDirectPutUrl(request.key) }
+    }
+
+    throw new Error('Multipart upload requires R2.')
+  }
+
+  const client = getS3Client()
+  const bucket = getR2Config().bucket
+
+  if (request.method === 'PUT' && !request.uploadId) {
+    const command = new PutObjectCommand({
+      Bucket: bucket,
+      Key: request.key,
+      ContentType: contentType ?? 'application/octet-stream',
+    })
+
+    return {
+      url: await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      }),
+    }
+  }
+
+  if (request.method === 'PUT' && request.uploadId && request.partNumber) {
+    const command = new UploadPartCommand({
+      Bucket: bucket,
+      Key: request.key,
+      UploadId: request.uploadId,
+      PartNumber: request.partNumber,
+    })
+
+    return {
+      url: await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      }),
+    }
+  }
+
+  if (request.method === 'POST' && !request.uploadId) {
+    const command = new CreateMultipartUploadCommand({
+      Bucket: bucket,
+      Key: request.key,
+      ContentType: contentType ?? 'application/octet-stream',
+    })
+
+    return {
+      url: await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      }),
+    }
+  }
+
+  if (request.method === 'POST' && request.uploadId) {
+    const command = new CompleteMultipartUploadCommand({
+      Bucket: bucket,
+      Key: request.key,
+      UploadId: request.uploadId,
+    })
+
+    return {
+      url: await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      }),
+    }
+  }
+
+  if (request.method === 'GET' && request.uploadId) {
+    const command = new ListPartsCommand({
+      Bucket: bucket,
+      Key: request.key,
+      UploadId: request.uploadId,
+    })
+
+    return {
+      url: await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      }),
+    }
+  }
+
+  if (request.method === 'DELETE') {
+    if (request.uploadId) {
+      const command = new AbortMultipartUploadCommand({
+        Bucket: bucket,
+        Key: request.key,
+        UploadId: request.uploadId,
+      })
+
+      return {
+        url: await getSignedUrl(client, command, {
+          expiresIn: PRESIGN_EXPIRY_SECONDS,
+        }),
+      }
+    }
+
+    const command = new DeleteObjectCommand({
+      Bucket: bucket,
+      Key: request.key,
+    })
+
+    return {
+      url: await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      }),
+    }
+  }
+
+  throw new Error('Unsupported upload sign request.')
+}
+
+export async function createUploadUrls(
+  files: PresignFileInput[],
+): Promise<LegacyUploadSlot[]> {
+  const slots = allocateUploadSlots(files)
+
+  if (!isR2Configured()) {
+    return slots.map((slot) => ({
+      method: 'PUT',
+      url: localDirectPutUrl(slot.storageKey),
+      headers: { 'Content-Type': slot.mimeType },
+      ...slot,
+    }))
+  }
+
+  const client = getS3Client()
+  const bucket = getR2Config().bucket
+
+  return Promise.all(
+    slots.map(async (slot) => {
+      const command = new PutObjectCommand({
+        Bucket: bucket,
+        Key: slot.storageKey,
+        ContentType: slot.mimeType,
+      })
+
+      const url = await getSignedUrl(client, command, {
+        expiresIn: PRESIGN_EXPIRY_SECONDS,
+      })
+
+      return {
+        method: 'PUT' as const,
+        url,
+        headers: { 'Content-Type': slot.mimeType },
+        ...slot,
+      }
+    }),
+  )
 }
 
 export async function storeDirectUpload(
@@ -135,6 +301,45 @@ export async function storeDirectUpload(
   const absolutePath = join(LOCAL_UPLOAD_ROOT, storageKey)
   await mkdir(dirname(absolutePath), { recursive: true })
   await writeFile(absolutePath, buffer)
+}
+
+export async function storeDirectUploadStream(
+  storageKey: string,
+  body: NodeWebReadableStream | Readable,
+): Promise<void> {
+  const absolutePath = join(LOCAL_UPLOAD_ROOT, storageKey)
+  await mkdir(dirname(absolutePath), { recursive: true })
+
+  const nodeStream =
+    body instanceof Readable
+      ? body
+      : Readable.fromWeb(body as import('stream/web').ReadableStream)
+
+  await pipeline(nodeStream, createWriteStream(absolutePath))
+}
+
+export async function storeUploadBuffer(
+  storageKey: string,
+  buffer: Buffer,
+  contentType: string,
+): Promise<void> {
+  if (isR2Configured()) {
+    const client = getS3Client()
+    const bucket = getR2Config().bucket
+
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: storageKey,
+        Body: buffer,
+        ContentType: contentType,
+      }),
+    )
+
+    return
+  }
+
+  await storeDirectUpload(storageKey, buffer)
 }
 
 export async function resolveMediaReadUrl(storageKey: string): Promise<string> {

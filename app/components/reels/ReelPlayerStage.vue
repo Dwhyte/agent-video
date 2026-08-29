@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { PinActionTag } from '@prisma/client'
 import ReelPlayerHud, { type HudPin } from '~/components/reels/ReelPlayerHud.vue'
+import PlayerViewWrapper from '~/remotion/PlayerViewWrapper.vue'
+import type { RemotionInputProps } from '~/remotion/types'
 import { isImageMedia } from '~/lib/mediaKind'
 
 const HUD_HIDE_DELAY_MS = 1200
@@ -12,6 +14,7 @@ const props = defineProps<{
   status: string
   disabled?: boolean
   pins?: HudPin[]
+  remotionInputProps?: RemotionInputProps | null
 }>()
 
 const emit = defineEmits<{
@@ -23,6 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const videoRef = ref<HTMLVideoElement | null>(null)
+const remotionRef = ref<InstanceType<typeof PlayerViewWrapper> | null>(null)
 const stageRef = ref<HTMLElement | null>(null)
 const currentTime = ref(0)
 const isPlaying = ref(false)
@@ -35,17 +39,21 @@ const wasPlayingBeforePinMenu = ref(false)
 
 let hideHudTimer: ReturnType<typeof setTimeout> | null = null
 
-const isProcessing = computed(() => props.status === 'processing')
-const isStill = computed(() =>
-  isImageMedia(props.mediaMimeType, props.mediaUrl),
+const usesRemotion = computed(
+  () => props.remotionInputProps !== null && props.remotionInputProps !== undefined,
 )
+const isProcessing = computed(() => props.status === 'processing')
+const isStill = computed(
+  () => !usesRemotion.value && isImageMedia(props.mediaMimeType, props.mediaUrl),
+)
+const hasStage = computed(() => usesRemotion.value || Boolean(props.mediaUrl))
 const canPin = computed(
   () => props.status === 'ready' && !props.disabled && !isStill.value,
 )
 const hudPins = computed(() => props.pins ?? [])
 
 const isHudVisible = computed(() => {
-  if (isProcessing.value || !props.mediaUrl || isStill.value) {
+  if (isProcessing.value || !hasStage.value || isStill.value) {
     return false
   }
 
@@ -68,6 +76,15 @@ watch(
   () => props.durationSeconds,
   (value) => {
     if (value > 0) {
+      resolvedDuration.value = value
+    }
+  },
+)
+
+watch(
+  () => props.remotionInputProps?.duration,
+  (value) => {
+    if (value !== undefined && value > 0) {
       resolvedDuration.value = value
     }
   },
@@ -112,16 +129,13 @@ function onPinMenuOpen(open: boolean): void {
   if (open) {
     clearHideHudTimer()
     wasPlayingBeforePinMenu.value = isPlaying.value
-
-    if (videoRef.value && !videoRef.value.paused) {
-      videoRef.value.pause()
-    }
+    pause()
 
     return
   }
 
-  if (wasPlayingBeforePinMenu.value && videoRef.value) {
-    void videoRef.value.play()
+  if (wasPlayingBeforePinMenu.value) {
+    togglePlay()
   }
 
   wasPlayingBeforePinMenu.value = false
@@ -133,38 +147,24 @@ function onPinMenuOpen(open: boolean): void {
   }
 }
 
-function onTimeUpdate(): void {
-  if (!videoRef.value) {
-    return
-  }
-
-  currentTime.value = videoRef.value.currentTime
-  emit('timeUpdate', currentTime.value)
+function onTimeUpdate(seconds: number): void {
+  currentTime.value = seconds
+  emit('timeUpdate', seconds)
 }
 
-function onLoadedMetadata(): void {
-  if (!videoRef.value) {
-    return
+function onDurationChange(seconds: number): void {
+  if (seconds > 0) {
+    resolvedDuration.value = seconds
   }
 
-  currentTime.value = videoRef.value.currentTime
-  emit('timeUpdate', currentTime.value)
-
-  if (Number.isFinite(videoRef.value.duration) && videoRef.value.duration > 0) {
-    resolvedDuration.value = videoRef.value.duration
-    emit('durationChange', videoRef.value.duration)
-  }
+  emit('durationChange', seconds)
 }
 
-function onPlayStateChange(): void {
-  if (!videoRef.value) {
-    return
-  }
+function onPlayingChange(playing: boolean): void {
+  isPlaying.value = playing
+  emit('playingChange', playing)
 
-  isPlaying.value = !videoRef.value.paused
-  emit('playingChange', isPlaying.value)
-
-  if (isPlaying.value) {
+  if (playing) {
     if (!isPointerOver.value && !isPinMenuOpen.value) {
       scheduleHideHud()
     }
@@ -173,7 +173,46 @@ function onPlayStateChange(): void {
   }
 }
 
+function onMutedChange(muted: boolean): void {
+  isMuted.value = muted
+  emit('mutedChange', muted)
+}
+
+function onVideoTimeUpdate(): void {
+  if (!videoRef.value) {
+    return
+  }
+
+  onTimeUpdate(videoRef.value.currentTime)
+}
+
+function onLoadedMetadata(): void {
+  if (!videoRef.value) {
+    return
+  }
+
+  onTimeUpdate(videoRef.value.currentTime)
+
+  if (Number.isFinite(videoRef.value.duration) && videoRef.value.duration > 0) {
+    onDurationChange(videoRef.value.duration)
+  }
+}
+
+function onVideoPlayStateChange(): void {
+  if (!videoRef.value) {
+    return
+  }
+
+  onPlayingChange(!videoRef.value.paused)
+}
+
 function pause(): void {
+  if (usesRemotion.value) {
+    remotionRef.value?.pause()
+
+    return
+  }
+
   if (!videoRef.value || videoRef.value.paused) {
     return
   }
@@ -182,6 +221,12 @@ function pause(): void {
 }
 
 function togglePlay(): void {
+  if (usesRemotion.value) {
+    remotionRef.value?.togglePlay()
+
+    return
+  }
+
   if (!videoRef.value) {
     return
   }
@@ -202,13 +247,18 @@ function stepForward(): void {
 }
 
 function toggleMute(): void {
+  if (usesRemotion.value) {
+    remotionRef.value?.toggleMute()
+
+    return
+  }
+
   if (!videoRef.value) {
     return
   }
 
   videoRef.value.muted = !videoRef.value.muted
-  isMuted.value = videoRef.value.muted
-  emit('mutedChange', isMuted.value)
+  onMutedChange(videoRef.value.muted)
 }
 
 function toggleFullscreen(): void {
@@ -228,14 +278,20 @@ function toggleFullscreen(): void {
 }
 
 function seekTo(seconds: number): void {
+  const clamped = Math.max(0, Math.min(seconds, resolvedDuration.value))
+
+  if (usesRemotion.value) {
+    remotionRef.value?.seekTo(clamped)
+
+    return
+  }
+
   if (!videoRef.value) {
     return
   }
 
-  const clamped = Math.max(0, Math.min(seconds, resolvedDuration.value))
   videoRef.value.currentTime = clamped
-  currentTime.value = clamped
-  emit('timeUpdate', currentTime.value)
+  onTimeUpdate(clamped)
 }
 
 function onScrub(value: number): void {
@@ -273,65 +329,75 @@ defineExpose({
       @pointerenter="onPointerEnter"
       @pointerleave="onPointerLeave"
     >
-        <img
-          v-if="mediaUrl && isStill"
-          :src="mediaUrl"
-          alt=""
-          class="size-full object-cover"
-        />
-        <video
-          v-else-if="mediaUrl"
-          ref="videoRef"
-          :src="mediaUrl"
-          class="size-full object-cover"
-          playsinline
-          @timeupdate="onTimeUpdate"
-          @loadedmetadata="onLoadedMetadata"
-          @play="onPlayStateChange"
-          @pause="onPlayStateChange"
-        />
-        <div
-          v-else
-          class="flex size-full items-center justify-center bg-shell-ink"
-        >
-          <v-icon icon="lucide:clapperboard" size="40" class="text-white/40" />
-        </div>
+      <PlayerViewWrapper
+        v-if="usesRemotion && remotionInputProps"
+        ref="remotionRef"
+        :input-props="remotionInputProps"
+        class="size-full"
+        @frame-update="onTimeUpdate"
+        @playing-change="onPlayingChange"
+        @muted-change="onMutedChange"
+        @duration-change="onDurationChange"
+      />
+      <img
+        v-else-if="mediaUrl && isStill"
+        :src="mediaUrl"
+        alt=""
+        class="size-full object-cover"
+      />
+      <video
+        v-else-if="mediaUrl"
+        ref="videoRef"
+        :src="mediaUrl"
+        class="size-full object-cover"
+        playsinline
+        @timeupdate="onVideoTimeUpdate"
+        @loadedmetadata="onLoadedMetadata"
+        @play="onVideoPlayStateChange"
+        @pause="onVideoPlayStateChange"
+      />
+      <div
+        v-else
+        class="flex size-full items-center justify-center bg-shell-ink"
+      >
+        <v-icon icon="lucide:clapperboard" size="40" class="text-white/40" />
+      </div>
 
-        <v-chip
-          v-if="mediaUrl"
-          size="x-small"
-          variant="flat"
-          class="absolute left-3 top-3 z-20 bg-black/60 text-white"
-          :ripple="false"
-        >
-          Preview
-        </v-chip>
+      <v-chip
+        v-if="hasStage"
+        size="x-small"
+        variant="flat"
+        class="absolute left-3 top-3 z-20 bg-black/60 text-white"
+        :ripple="false"
+      >
+        Preview
+      </v-chip>
 
-        <ReelPlayerHud
-          v-if="mediaUrl && !isProcessing && !isStill"
-          :visible="isHudVisible"
-          :current-time="currentTime"
-          :duration="resolvedDuration"
-          :can-pin="canPin"
-          :pins="hudPins"
-          @scrub="onScrub"
-          @pin-select="onPinSelect"
-          @pin-menu-open="onPinMenuOpen"
-          @scrubbing-change="isScrubbing = $event"
+      <ReelPlayerHud
+        v-if="hasStage && !isProcessing && !isStill"
+        :visible="isHudVisible"
+        :current-time="currentTime"
+        :duration="resolvedDuration"
+        :can-pin="canPin"
+        :pins="hudPins"
+        @scrub="onScrub"
+        @pin-select="onPinSelect"
+        @pin-menu-open="onPinMenuOpen"
+        @scrubbing-change="isScrubbing = $event"
+      />
+
+      <div
+        v-if="isProcessing"
+        class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70"
+      >
+        <v-progress-circular
+          indeterminate
+          color="white"
+          size="32"
+          width="2"
         />
-
-        <div
-          v-if="isProcessing"
-          class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70"
-        >
-          <v-progress-circular
-            indeterminate
-            color="white"
-            size="32"
-            width="2"
-          />
-          <p class="mt-3 text-sm font-medium text-white">Running signature</p>
-        </div>
+        <p class="mt-3 text-sm font-medium text-white">Running signature</p>
+      </div>
     </div>
   </div>
 </template>

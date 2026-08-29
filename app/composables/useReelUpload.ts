@@ -1,9 +1,10 @@
 import type { PendingReelFile } from '~/lib/reelUpload'
 import {
-  cancelActiveUpload,
+  cancelActiveDirectUpload,
   UploadCancelledError,
-  uploadFileWithProgress,
-} from '~/lib/uploadWithProgress'
+  uploadFilesDirect,
+} from '~/lib/directUpload'
+import { toUserMessage } from '~/lib/toUserMessage'
 
 export type UploadReelResult = {
   id: string
@@ -46,7 +47,7 @@ export function useReelUpload() {
     }
 
     cancelRequested.value = true
-    cancelActiveUpload()
+    cancelActiveDirectUpload()
     isUploadingAsset.value = false
     isSubmitting.value = false
     progress.value = 0
@@ -58,7 +59,6 @@ export function useReelUpload() {
 
   async function uploadSelectedFiles(
     files: PendingReelFile[],
-    projectId: string,
     options?: UploadReelOptions,
   ): Promise<UploadReelResult> {
     if (files.length === 0) {
@@ -72,65 +72,26 @@ export function useReelUpload() {
     progress.value = 0
 
     try {
-      const slots = await $trpc.uploads.createPresignedUrls.mutate({
-        files: files.map((entry) => ({
-          filename: entry.file.name,
-          contentType: entry.file.type || guessContentType(entry.file.name),
-          size: entry.file.size,
-        })),
-      })
-
-      if (slots.length !== files.length) {
-        throw new Error('Upload slots did not match selected files.')
-      }
-
       isUploadingAsset.value = true
 
-      const uploadedSources: Array<{
-        storageKey: string
-        originalFilename: string
-        mimeType: string
-        sizeBytes: number
-        durationSeconds: number | null
-      }> = []
+      const uploadedSources = await uploadFilesDirect({
+        trpc: $trpc,
+        files: files.map((entry) => ({ id: entry.id, file: entry.file })),
+        isCancelled: () => cancelRequested.value,
+        onFileQueued: options?.onFileQueued,
+        onFileUploaded: options?.onFileUploaded,
+        onFileProgress: (fileId, value) => {
+          options?.onFileProgress?.(fileId, value)
 
-      for (let index = 0; index < files.length; index += 1) {
-        if (cancelRequested.value) {
-          throw new UploadCancelledError()
-        }
+          const fileIndex = files.findIndex((entry) => entry.id === fileId)
 
-        const entry = files[index]!
-        const slot = slots[index]!
-
-        options?.onFileQueued?.(entry.id)
-        options?.onFileProgress?.(entry.id, 0)
-
-        try {
-          await uploadFileWithProgress(slot, entry.file, (value) => {
-            options?.onFileProgress?.(entry.id, value)
+          if (fileIndex >= 0) {
             progress.value = Math.round(
-              ((index + value / 100) / files.length) * 100,
+              ((fileIndex + value / 100) / files.length) * 100,
             )
-          })
-        } catch (error) {
-          if (error instanceof UploadCancelledError || cancelRequested.value) {
-            throw new UploadCancelledError()
           }
-
-          throw error
-        }
-
-        options?.onFileProgress?.(entry.id, 100)
-        options?.onFileUploaded?.(entry.id, slot.storageKey)
-
-        uploadedSources.push({
-          storageKey: slot.storageKey,
-          originalFilename: entry.file.name,
-          mimeType: entry.file.type || guessContentType(entry.file.name),
-          sizeBytes: entry.file.size,
-          durationSeconds: entry.durationSeconds,
-        })
-      }
+        },
+      })
 
       if (cancelRequested.value) {
         throw new UploadCancelledError()
@@ -143,8 +104,10 @@ export function useReelUpload() {
       const trimmedName = options?.name?.trim()
 
       const reel = await $trpc.reels.createFromUpload.mutate({
-        sources: uploadedSources,
-        projectId,
+        sources: uploadedSources.map((source, index) => ({
+          ...source,
+          durationSeconds: files[index]?.durationSeconds ?? null,
+        })),
         name: trimmedName || null,
         prompt: trimmedPrompt || null,
         autoRun: options?.autoRun === false ? false : true,
@@ -157,8 +120,7 @@ export function useReelUpload() {
       }
 
       if (!finalizeError.value) {
-        assetError.value =
-          error instanceof Error ? error.message : 'Upload failed.'
+        assetError.value = toUserMessage(error, 'Upload failed. Try again.')
       }
 
       throw error
@@ -180,24 +142,6 @@ export function useReelUpload() {
     uploadSelectedFiles,
     cancelUpload,
     resetCancelState,
-  }
-}
-
-function guessContentType(filename: string): string {
-  const extension = filename.split('.').pop()?.toLowerCase() ?? ''
-
-  switch (extension) {
-    case 'mov':
-      return 'video/quicktime'
-    case 'mp4':
-      return 'video/mp4'
-    case 'jpg':
-    case 'jpeg':
-      return 'image/jpeg'
-    case 'png':
-      return 'image/png'
-    default:
-      return 'application/octet-stream'
   }
 }
 

@@ -2,17 +2,24 @@
 import { useDisplay } from "vuetify";
 
 import AppActionButton from "~/components/AppActionButton.vue";
-import ReelFilterChips from "~/components/reels/ReelFilterChips.vue";
+import ReelLibraryFilters from "~/components/reels/ReelLibraryFilters.vue";
 import ReelList from "~/components/reels/ReelList.vue";
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
-import ReelProjectsPanel from "~/components/reels/ReelProjectsPanel.vue";
 import AppHeaderQueueActions from "~/components/shell/AppHeaderQueueActions.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useSnackbar } from "~/composables/useSnackbar";
-import { reelFilterHaystack, reelIsActive, reelMatchesStatusFilter } from "~/lib/reel-labels";
-import { groupReelsForScope } from "~/lib/reel-list-groups";
+import {
+  compareReelsForSort,
+  reelFilterHaystack,
+  reelIsActive,
+  reelMatchesSignatureFilter,
+  reelMatchesStatusFilter,
+  reelMatchesTagFilter,
+  type ReelSortDirection,
+  type ReelSortField,
+} from "~/lib/reel-labels";
 import { usePageViewStore } from "~/stores/pageView";
 import { useRealtimeStore } from "~/stores/realtime";
 import { useWorkspaceRunsStore } from "~/stores/workspaceRuns";
@@ -28,20 +35,10 @@ definePageMeta({
   appHeaderBottomBorder: true,
 });
 
-type ProjectOption = {
-  id: string;
-  name: string;
-  isSystem: boolean;
-};
-
 const display = useDisplay();
 const isDesktop = computed(() => display.mdAndUp.value);
 const { $trpc } = useNuxtApp();
-const {
-  openUploadDialog,
-  setDestinationProjectId,
-  consumeLastCreatedProjectId,
-} = useCreateSheet();
+const { openUploadDialog } = useCreateSheet();
 const { tick: reelsRefreshTick } = useReelsRefresh();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const { showSnackbar } = useSnackbar();
@@ -50,11 +47,14 @@ const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
 
 const reels = ref<ReelSummary[]>([]);
-const projects = ref<ProjectOption[]>([]);
 const isLoading = ref(true);
 const filterQuery = ref("");
 const statusFilter = ref<string | null>(null);
-const selectedProjectId = ref<string | null>(null);
+const tagFilter = ref<string | null>(null);
+const signatureFilter = ref<string | null>(null);
+const sortField = ref<ReelSortField>("updatedAt");
+const sortDirection = ref<ReelSortDirection>("desc");
+const mobileFilterOpen = ref(false);
 const startingRunIds = ref<Set<string>>(new Set());
 
 const viewMode = computed({
@@ -64,21 +64,15 @@ const viewMode = computed({
 
 const mergedReels = computed(() => workspaceRuns.mergeReels(reels.value));
 
-const scopedReels = computed(() => {
-  if (selectedProjectId.value === null) {
-    return mergedReels.value;
-  }
-
-  return mergedReels.value.filter(
-    (reel) => reel.projectId === selectedProjectId.value,
-  );
-});
-
 const visibleReels = computed(() => {
   const needle = filterQuery.value.trim().toLowerCase();
 
-  return scopedReels.value
+  return mergedReels.value
     .filter((reel) => reelMatchesStatusFilter(reel, statusFilter.value))
+    .filter((reel) => reelMatchesTagFilter(reel, tagFilter.value))
+    .filter((reel) =>
+      reelMatchesSignatureFilter(reel, signatureFilter.value),
+    )
     .filter((reel) => {
       if (needle === "") {
         return true;
@@ -86,74 +80,43 @@ const visibleReels = computed(() => {
 
       return reelFilterHaystack(reel).includes(needle);
     })
-    .sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    .sort((left, right) =>
+      compareReelsForSort(
+        left,
+        right,
+        sortField.value,
+        sortDirection.value,
+      ),
     );
 });
-
-const reelGroups = computed(() =>
-  groupReelsForScope(visibleReels.value, selectedProjectId.value),
-);
-
-const selectedProject = computed(() =>
-  projects.value.find((project) => project.id === selectedProjectId.value),
-);
-
-const mobileProjectItems = computed(() => [
-  { title: "All reels", value: null },
-  ...projects.value.map((project) => ({
-    title: project.name,
-    value: project.id,
-  })),
-]);
 
 const emptyMessage = computed(() => {
   if (reels.value.length === 0) {
     return "No reels yet";
   }
 
-  if (scopedReels.value.length === 0) {
-    return "No reels in this project";
-  }
-
   return "No matching reels";
 });
 
 function updateHeaderBreadcrumb(): void {
-  const runningCount = scopedReels.value.filter((reel) =>
+  const runningCount = mergedReels.value.filter((reel) =>
     reelIsActive(reel),
   ).length;
   const running = runningCount > 0 ? runningCount : undefined;
-  const label =
-    selectedProjectId.value === null
-      ? "All reels"
-      : (selectedProject.value?.name ?? "Project");
 
   setAppHeader({
-    breadcrumbs: [{ label, runningCount: running }],
+    breadcrumbs: [{ label: "Reels", runningCount: running }],
+    hasPageActions: true,
   });
 }
 
 watch(
-  [scopedReels, selectedProjectId, () => selectedProject.value?.name],
+  mergedReels,
   () => {
     updateHeaderBreadcrumb();
   },
   { immediate: true },
 );
-
-watch(
-  selectedProjectId,
-  (projectId) => {
-    setDestinationProjectId(projectId);
-  },
-  { immediate: true },
-);
-
-async function loadProjects(): Promise<void> {
-  projects.value = await $trpc.projects.list.query();
-}
 
 function reusePosterUrls(
   next: ReelSummary[],
@@ -198,18 +161,6 @@ async function loadReels(options?: { silent?: boolean }): Promise<void> {
   }
 }
 
-async function loadPageData(options?: { silent?: boolean }): Promise<void> {
-  await Promise.all([loadReels(options), loadProjects()]);
-}
-
-function applyLastCreatedProject(): void {
-  const createdId = consumeLastCreatedProjectId();
-
-  if (createdId) {
-    selectedProjectId.value = createdId;
-  }
-}
-
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 watch(
@@ -229,14 +180,12 @@ watch(
   { immediate: true },
 );
 
-onMounted(async () => {
-  await loadPageData();
-  applyLastCreatedProject();
+onMounted(() => {
+  void loadReels();
 });
 
-watch(reelsRefreshTick, async () => {
-  await loadPageData({ silent: true });
-  applyLastCreatedProject();
+watch(reelsRefreshTick, () => {
+  void loadReels({ silent: true });
 });
 
 onBeforeUnmount(() => {
@@ -248,7 +197,6 @@ onBeforeUnmount(() => {
 });
 
 function handleNewReel(): void {
-  setDestinationProjectId(selectedProjectId.value);
   openUploadDialog();
 }
 
@@ -280,55 +228,51 @@ async function startRun(reelId: string): Promise<void> {
 <template>
   <div class="flex min-h-full flex-1 flex-col">
     <Teleport v-if="isDesktop" defer to="#app-header-actions">
-      <div class="flex min-w-0 w-full items-center gap-4">
-        <ReelFilterChips
-          v-model="statusFilter"
-          class="min-w-0 flex-1"
-          :reels="scopedReels"
+      <div class="flex shrink-0 items-center gap-1.5">
+        <AppHeaderQueueActions
+          v-model:query="filterQuery"
+          v-model:view="viewMode"
+          show-filter-button
         />
-        <div class="flex shrink-0 items-center gap-1.5">
-          <AppHeaderQueueActions
-            v-model:query="filterQuery"
-            v-model:view="viewMode"
-          />
-          <v-btn
-            variant="tonal"
-            rounded="lg"
-            color="primary"
-            density="comfortable"
-            aria-label="New reel"
-            @click="handleNewReel"
-          >
-            <!-- <template #append>
-              <v-icon icon="lucide:plus" size="18" />
-            </template> -->
-            New reel
-          </v-btn>
-        </div>
+        <v-btn
+          variant="tonal"
+          rounded="lg"
+          color="primary"
+          density="comfortable"
+          aria-label="New reel"
+          @click="handleNewReel"
+        >
+          New reel
+        </v-btn>
       </div>
     </Teleport>
 
-    <ReelProjectsPanel
-      :projects="projects"
-      :reels="mergedReels"
-      :selected-project-id="selectedProjectId"
-      @select="selectedProjectId = $event"
-    />
+    <Teleport v-if="isDesktop" defer to="#app-header-filter">
+      <ReelLibraryFilters
+        v-model:status="statusFilter"
+        v-model:tag="tagFilter"
+        v-model:signature="signatureFilter"
+        v-model:sort-field="sortField"
+        v-model:sort-direction="sortDirection"
+        :reels="mergedReels"
+      />
+    </Teleport>
 
     <div v-if="!isDesktop" class="flex flex-col gap-3 px-4 pt-3">
-      <v-select
-        :model-value="selectedProjectId"
-        :items="mobileProjectItems"
-        item-title="title"
-        item-value="value"
-        label="Project"
-        variant="outlined"
-        density="compact"
-        hide-details
-        rounded="lg"
-        @update:model-value="selectedProjectId = $event"
-      />
-      <div class="flex justify-end">
+      <div class="flex items-center justify-end gap-2">
+        <v-btn
+          icon
+          variant="tonal"
+          rounded="lg"
+          density="comfortable"
+          class="reels-mobile-filter-toggle shrink-0"
+          :class="{ 'reels-mobile-filter-toggle--active': mobileFilterOpen }"
+          aria-label="Filter reels"
+          :aria-expanded="mobileFilterOpen"
+          @click="mobileFilterOpen = !mobileFilterOpen"
+        >
+          <v-icon icon="lucide:list-filter" size="18" />
+        </v-btn>
         <AppActionButton
           :block="false"
           prepend-icon="lucide:plus"
@@ -336,6 +280,22 @@ async function startRun(reelId: string): Promise<void> {
         >
           New reel
         </AppActionButton>
+      </div>
+
+      <div
+        class="reels-mobile-filter-row"
+        :class="{ 'reels-mobile-filter-row--open': mobileFilterOpen }"
+      >
+        <div class="reels-mobile-filter-row__inner min-h-0 overflow-hidden">
+          <ReelLibraryFilters
+            v-model:status="statusFilter"
+            v-model:tag="tagFilter"
+            v-model:signature="signatureFilter"
+            v-model:sort-field="sortField"
+            v-model:sort-direction="sortDirection"
+            :reels="mergedReels"
+          />
+        </div>
       </div>
     </div>
 
@@ -347,20 +307,9 @@ async function startRun(reelId: string): Promise<void> {
       v-else
       class="flex w-full flex-1 flex-col gap-4 px-4 py-4 md:px-6 md:py-6"
     >
-      <ReelFilterChips
-        v-if="!isDesktop"
-        v-model="statusFilter"
-        :reels="scopedReels"
-      />
-      <p
-        class="text-muted-foreground text-[11px] font-medium tracking-wide uppercase"
-      >
-        Newest first
-      </p>
-
       <ReelList
         v-if="viewMode === 'list'"
-        :groups="reelGroups"
+        :reels="visibleReels"
         :empty-message="emptyMessage"
         :starting-run-ids="startingRunIds"
         @run="startRun"
@@ -370,37 +319,20 @@ async function startRun(reelId: string): Promise<void> {
 
       <Transition v-else name="reel-grid-empty" mode="out-in">
         <p
-          v-if="reelGroups.length === 0"
+          v-if="visibleReels.length === 0"
           key="empty"
           class="text-muted-foreground py-10 text-center text-sm"
         >
           {{ emptyMessage }}
         </p>
 
-        <TransitionGroup
+        <ReelPosterGrid
           v-else
-          key="groups"
-          name="reel-grid-group"
-          tag="div"
-          class="flex flex-col gap-6"
-        >
-          <section v-for="group in reelGroups" :key="group.key">
-            <div class="mb-2 flex items-center gap-3">
-              <h2
-                class="text-muted-foreground shrink-0 text-[11px] font-semibold tracking-wide uppercase"
-              >
-                {{ group.label }}
-                <span class="tabular-nums">{{ group.count }}</span>
-              </h2>
-              <div class="bg-border h-px min-w-0 flex-1" aria-hidden="true" />
-            </div>
-            <ReelPosterGrid
-              :reels="group.reels"
-              :starting-run-ids="startingRunIds"
-              @run="startRun"
-            />
-          </section>
-        </TransitionGroup>
+          key="grid"
+          :reels="visibleReels"
+          :starting-run-ids="startingRunIds"
+          @run="startRun"
+        />
       </Transition>
     </div>
   </div>
@@ -408,41 +340,45 @@ async function startRun(reelId: string): Promise<void> {
 
 <style scoped>
 .reel-grid-empty-enter-active,
-.reel-grid-empty-leave-active,
-.reel-grid-group-enter-active {
+.reel-grid-empty-leave-active {
   transition:
     opacity 180ms ease,
     transform 180ms ease;
 }
 
-.reel-grid-group-leave-active {
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
-}
-
 .reel-grid-empty-enter-from,
-.reel-grid-empty-leave-to,
-.reel-grid-group-enter-from {
+.reel-grid-empty-leave-to {
   opacity: 0;
   transform: translateY(6px);
 }
 
-.reel-grid-group-leave-to {
-  opacity: 0;
-  transform: scale(0.98);
+.reels-mobile-filter-toggle {
+  color: var(--muted-foreground);
 }
 
-.reel-grid-group-move {
-  transition: transform 180ms ease;
+.reels-mobile-filter-toggle--active {
+  background-color: var(--foreground) !important;
+  color: var(--background) !important;
+}
+
+.reels-mobile-filter-toggle--active :deep(.v-btn__overlay) {
+  opacity: 0;
+}
+
+.reels-mobile-filter-row {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 180ms ease;
+}
+
+.reels-mobile-filter-row--open {
+  grid-template-rows: 1fr;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reel-grid-empty-enter-active,
   .reel-grid-empty-leave-active,
-  .reel-grid-group-enter-active,
-  .reel-grid-group-leave-active,
-  .reel-grid-group-move {
+  .reels-mobile-filter-row {
     transition: none;
   }
 }

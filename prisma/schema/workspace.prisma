@@ -1,27 +1,11 @@
 enum SignatureBookOwnerType {
   user
-  project
   reel
 }
 
 enum SignatureBookMode {
   supersede
   addon
-}
-
-model Project {
-  id        String   @id @default(cuid())
-  userId    String   @map("user_id")
-  name      String
-  isSystem  Boolean  @default(false) @map("is_system")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reels Reel[]
-
-  @@index([userId, createdAt(sort: Desc)])
-  @@map("projects")
 }
 
 model SignatureBook {

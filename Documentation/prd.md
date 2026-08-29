@@ -3,9 +3,10 @@
 **Internal name:** Agent Video (repo: `NodeApps/AgentVideo`)  
 **Status:** in build · locked product 2026-08-23 · **First draft:** 2026-08-19  
 **Audience:** Darren (build in Cursor)  
-**Stack:** Node — [stack.md](./stack.md)  
-**Locked spec:** [locked-product.md](./locked-product.md) *(read first)*  
-**Design brief:** [claude-design-brief.md](./claude-design-brief.md)
+**Stack:** Node — [stack.md](./stack.md) · [agentic-composition-flow.md](./agentic-composition-flow.md)  
+**Editor companion:** [reels/reel-editor.md](./reels/reel-editor.md)
+
+**Lock:** SignatureBook constrains; mapper/LLM writes JSON; Remotion executes; Nuxt/tRPC/Trigger own domain, jobs, and files.
 
 The Aug 19 one-file / Clippo / VidIQ-as-editor PRD is **superseded**. Keep problem, SignatureBook, pins, metrics. Change ingest, runs, and the editor.
 
@@ -44,7 +45,7 @@ Batch jobs. UI still *plays* the edit. Spinner overlay is a placeholder to delet
 | Reel editor | Player + dock + spinner | Theater + bin + beats/Ask + canvas 11b |
 | Agent chrome | **AI Chat** stub | Kill. Rail = beats / Ask. |
 | Create | One file | Multi-select. “5 clips → 1 reel.” |
-| Compose | Stub MP4 + VidIQ map unused | JS engine (Creatomate or CE.SDK headless). VidIQ is not the editor. |
+| Compose | Stub MP4 + native `<video>` | **Composition JSON** is the edit; Remotion Player preview; pin → patch; Publish bakes MP4. VidIQ is not in the pipeline. |
 | Assets / Discovery | Stubs | Out of this pass. |
 
 ---
@@ -176,7 +177,7 @@ Core additions vs today:
 - **LayerOverride** — reel-level transform/style keyed by layer role / caption id
 - Drop treating `rawFootageKey` as the only input (keep nullable for back-compat or migrate to sources)
 
-Compose: **Creatomate or CE.SDK** JSON, not VidIQ as the editor. Existing `mapPinToTool` may remain for a later optional path.
+Compose: **composition JSON + Remotion Player + in-process bake**. VidIQ is not in the pipeline.
 
 ---
 

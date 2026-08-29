@@ -2,9 +2,8 @@
 import {
   reelCanOpenEditor,
   reelIsActive,
-  reelRunLabel,
+  reelPosterCaption,
   reelRunProgressWidth,
-  reelTitle,
 } from '~/lib/reel-labels'
 import { isImageMedia } from '~/lib/mediaKind'
 import type { ReelSummary } from '~/types/reel'
@@ -76,14 +75,6 @@ function isStillPreview(reel: ReelSummary): boolean {
             <div v-else class="flex size-full items-center justify-center bg-[#17171e]">
               <v-icon icon="lucide:clapperboard" size="28" class="text-white/40" />
             </div>
-            <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent px-3 pb-3 pt-8">
-              <p class="truncate text-[13px] font-medium text-white">
-                {{ reelTitle(reel) }}
-              </p>
-              <p class="mt-0.5 truncate text-xs text-white/70">
-                {{ reelRunLabel(reel) }}
-              </p>
-            </div>
             <div
               v-if="reelIsActive(reel) && reelRunProgressWidth(reel)"
               class="bg-white/20 absolute inset-x-0 bottom-0 h-[3px]"
@@ -102,14 +93,6 @@ function isStillPreview(reel: ReelSummary): boolean {
           <div class="relative aspect-9/16 w-[148px] md:w-[168px]">
             <div class="flex size-full items-center justify-center bg-[#17171e]">
               <v-icon icon="lucide:clapperboard" size="28" class="text-white/40" />
-            </div>
-            <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent px-3 pb-3 pt-8">
-              <p class="truncate text-[13px] font-medium text-white">
-                {{ reelTitle(reel) }}
-              </p>
-              <p class="mt-0.5 truncate text-xs text-white/70">
-                {{ reelRunLabel(reel) }}
-              </p>
             </div>
             <div
               v-if="reelIsActive(reel) && reelRunProgressWidth(reel)"
@@ -135,6 +118,10 @@ function isStillPreview(reel: ReelSummary): boolean {
           </div>
         </div>
       </div>
+
+      <p class="text-muted-foreground mt-1.5 w-[148px] truncate text-sm md:w-[168px]">
+        {{ reelPosterCaption(reel) }}
+      </p>
     </div>
   </TransitionGroup>
 </template>

@@ -3,6 +3,7 @@ import { useDisplay } from "vuetify";
 
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
+import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useFirstName } from "~/composables/useFirstName";
 import { useGreeting } from "~/composables/useGreeting";
 import { useMe } from "~/features/auth/queries";
@@ -25,7 +26,8 @@ const { $trpc } = useNuxtApp();
 const { data: user } = useMe();
 const firstName = useFirstName(user);
 const { greeting, greetingIcon, greetingColor } = useGreeting();
-const { projectOpen, openUploadDialog } = useCreateSheet();
+const { openUploadDialog } = useCreateSheet();
+const { tick: reelsRefreshTick } = useReelsRefresh();
 const workspaceRuns = useWorkspaceRunsStore();
 
 const reels = ref<ReelSummary[]>([]);
@@ -46,10 +48,8 @@ onMounted(() => {
   void loadReels();
 });
 
-watch(projectOpen, (open, wasOpen) => {
-  if (wasOpen && !open) {
-    void loadReels();
-  }
+watch(reelsRefreshTick, () => {
+  void loadReels();
 });
 </script>
 

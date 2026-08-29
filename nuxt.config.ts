@@ -1,4 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,6 +74,7 @@ export default defineNuxtConfig({
     r2Bucket: process.env.R2_BUCKET ?? "",
     r2Endpoint: process.env.R2_ENDPOINT ?? "",
     r2PublicUrl: process.env.R2_PUBLIC_URL ?? "",
+    remotionFallbackVideoUrl: process.env.REMOTION_FALLBACK_VIDEO_URL ?? "",
     pusherAppId: process.env.PUSHER_APP_ID ?? "",
     pusherAppKey: process.env.PUSHER_APP_KEY ?? "",
     pusherAppSecret: process.env.PUSHER_APP_SECRET ?? "",
@@ -116,6 +118,16 @@ export default defineNuxtConfig({
 
   compatibilityDate: "2026-06-30",
 
+  alias: {
+    "#shared": resolve(packageRoot, "shared"),
+  },
+
+  typescript: {
+    tsConfig: {
+      exclude: ["app/remotion/**/*.tsx", "app/remotion/**/*.ts"],
+    },
+  },
+
   vite: {
     vue: {
       template: {
@@ -126,6 +138,25 @@ export default defineNuxtConfig({
       https: localHttps ?? undefined,
       hmr: localHttps ? { protocol: "wss" } : undefined,
     },
-    plugins: [tailwindcss(), vuetify({ autoImport: true })],
+    plugins: [
+      tailwindcss(),
+      vuetify({ autoImport: true }),
+      react({
+        include: /app\/remotion\/.*\.tsx$/,
+      }),
+      {
+        name: "disable-oxc-refresh-in-vue",
+        configResolved(config) {
+          const viteConfig = config as typeof config & {
+            oxc?: { jsx?: { refresh?: boolean } }
+          }
+          const jsx = viteConfig.oxc?.jsx
+
+          if (jsx && typeof jsx === "object") {
+            jsx.refresh = false
+          }
+        },
+      },
+    ],
   },
 });

@@ -6,6 +6,7 @@ type AppHeaderContext = {
   breadcrumbs: AppHeaderBreadcrumb[] | null
   backDisabled: boolean
   hasPageActions: boolean
+  filterRowOpen: boolean
 }
 
 const title = ref<string | null>(null)
@@ -13,6 +14,7 @@ const subtitle = ref<string | null>(null)
 const breadcrumbs = ref<AppHeaderBreadcrumb[] | null>(null)
 const backDisabled = ref(false)
 const hasPageActions = ref(false)
+const filterRowOpen = ref(false)
 
 export function useAppHeaderContext(): {
   title: typeof title
@@ -20,8 +22,11 @@ export function useAppHeaderContext(): {
   breadcrumbs: typeof breadcrumbs
   backDisabled: typeof backDisabled
   hasPageActions: typeof hasPageActions
+  filterRowOpen: typeof filterRowOpen
   setAppHeader: (context: Partial<AppHeaderContext>) => void
   resetAppHeader: () => void
+  toggleFilterRow: () => void
+  setFilterRowOpen: (open: boolean) => void
 } {
   function setAppHeader(context: Partial<AppHeaderContext>): void {
     if (context.title !== undefined) {
@@ -43,6 +48,10 @@ export function useAppHeaderContext(): {
     if (context.hasPageActions !== undefined) {
       hasPageActions.value = context.hasPageActions
     }
+
+    if (context.filterRowOpen !== undefined) {
+      filterRowOpen.value = context.filterRowOpen
+    }
   }
 
   function resetAppHeader(): void {
@@ -51,6 +60,15 @@ export function useAppHeaderContext(): {
     breadcrumbs.value = null
     backDisabled.value = false
     hasPageActions.value = false
+    filterRowOpen.value = false
+  }
+
+  function toggleFilterRow(): void {
+    filterRowOpen.value = !filterRowOpen.value
+  }
+
+  function setFilterRowOpen(open: boolean): void {
+    filterRowOpen.value = open
   }
 
   return {
@@ -59,7 +77,10 @@ export function useAppHeaderContext(): {
     breadcrumbs,
     backDisabled,
     hasPageActions,
+    filterRowOpen,
     setAppHeader,
     resetAppHeader,
+    toggleFilterRow,
+    setFilterRowOpen,
   }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppActionButton from '~/components/AppActionButton.vue'
-import { uploadFile } from '~/lib/mediaUpload'
+import { uploadFilesDirect } from '~/lib/directUpload'
+import { toUserMessage } from '~/lib/toUserMessage'
 
 definePageMeta({
   layout: 'app',
@@ -46,33 +47,20 @@ async function onFileSelected(event: Event): Promise<void> {
   isUploading.value = true
 
   try {
-    const slots = await $trpc.uploads.createPresignedUrls.mutate({
-      files: [
-        {
-          filename: file.name,
-          contentType: file.type || 'image/png',
-          size: file.size,
-        },
-      ],
+    const [uploaded] = await uploadFilesDirect({
+      trpc: $trpc,
+      files: [{ id: file.name, file }],
     })
-    const slot = slots[0]
-
-    if (!slot) {
-      throw new Error('Upload slot was not returned.')
-    }
-
-    await uploadFile(slot, file)
 
     await $trpc.assets.createFromUpload.mutate({
-      storageKey: slot.storageKey,
+      storageKey: uploaded!.storageKey,
       tags: ['upload'],
       caption: file.name,
     })
 
     await loadAssets()
   } catch (error) {
-    uploadError.value =
-      error instanceof Error ? error.message : 'Upload failed.'
+    uploadError.value = toUserMessage(error, 'Upload failed. Try again.')
   } finally {
     isUploading.value = false
     input.value = ''

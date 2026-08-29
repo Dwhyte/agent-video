@@ -4,19 +4,18 @@ import {
   formatReelRelativeTime,
   reelActionVerb,
   reelIsActive,
+  reelPosterCaption,
   reelRunProgress,
   reelRunProgressWidth,
   reelStateLine,
   reelStateMeta,
-  reelTitle,
   reelVersionTag,
 } from "~/lib/reel-labels";
 import { isImageMedia } from "~/lib/mediaKind";
-import type { ReelListGroup } from "~/lib/reel-list-groups";
 import type { ReelSummary } from "~/types/reel";
 
 const props = defineProps<{
-  groups: ReelListGroup[];
+  reels: ReelSummary[];
   emptyMessage: string;
   startingRunIds: Set<string>;
 }>();
@@ -33,14 +32,8 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   return startingRunIds.has(reelId);
 }
 
-function rowStaggerIndex(groupIndex: number, reelIndex: number): number {
-  let offset = 0;
-
-  for (let i = 0; i < groupIndex; i += 1) {
-    offset += props.groups[i]?.reels.length ?? 0;
-  }
-
-  return Math.min(offset + reelIndex, ROW_STAGGER_CAP);
+function rowStaggerIndex(reelIndex: number): number {
+  return Math.min(reelIndex, ROW_STAGGER_CAP);
 }
 
 function isStillPreview(reel: ReelSummary): boolean {
@@ -74,7 +67,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
 <template>
   <Transition name="reel-list-empty" mode="out-in">
     <p
-      v-if="groups.length === 0"
+      v-if="reels.length === 0"
       key="empty"
       class="text-muted-foreground py-10 text-center text-sm"
     >
@@ -83,36 +76,18 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
 
     <TransitionGroup
       v-else
-      key="groups"
-      name="reel-list-group"
-      tag="div"
-      class="flex flex-col gap-6"
+      key="rows"
+      appear
+      name="reel-list-row"
+      tag="ul"
+      class="relative flex flex-col gap-2"
+      role="list"
     >
-      <section v-for="(group, groupIndex) in groups" :key="group.key">
-        <div class="mb-2 flex items-center gap-3">
-          <h2
-            class="text-muted-foreground shrink-0 text-[11px] font-semibold tracking-wide uppercase"
-          >
-            {{ group.label }}
-            <span class="tabular-nums">{{ group.count }}</span>
-          </h2>
-          <div class="bg-border h-px min-w-0 flex-1" aria-hidden="true" />
-        </div>
-
-        <TransitionGroup
-          appear
-          name="reel-list-row"
-          tag="ul"
-          class="relative flex flex-col gap-2"
-          role="list"
-        >
-          <li
-            v-for="(reel, reelIndex) in group.reels"
-            :key="reel.id"
-            :style="{
-              '--stagger-index': rowStaggerIndex(groupIndex, reelIndex),
-            }"
-          >
+      <li
+        v-for="(reel, reelIndex) in reels"
+        :key="reel.id"
+        :style="{ '--stagger-index': rowStaggerIndex(reelIndex) }"
+      >
             <article
               class="border-border bg-card flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
               :class="{
@@ -153,7 +128,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
               <div class="reel-row__body min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-2">
                   <p class="text-foreground truncate text-[13px] font-medium">
-                    {{ reelTitle(reel) }}
+                    {{ reelPosterCaption(reel) }}
                   </p>
                   <span
                     v-if="reelVersionTag(reel)"
@@ -234,8 +209,6 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
               </div>
             </article>
           </li>
-        </TransitionGroup>
-      </section>
     </TransitionGroup>
   </Transition>
 </template>

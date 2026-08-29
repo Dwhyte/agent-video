@@ -1,6 +1,19 @@
 <script setup lang="ts">
+import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
+
+withDefaults(
+  defineProps<{
+    showFilterButton?: boolean;
+  }>(),
+  {
+    showFilterButton: false,
+  },
+);
+
 const query = defineModel<string>("query", { default: "" });
 const view = defineModel<"list" | "grid">("view", { default: "list" });
+
+const { filterRowOpen, toggleFilterRow } = useAppHeaderContext();
 
 const viewOptions = [
   { title: "List", value: "list" },
@@ -29,6 +42,22 @@ const viewLabel = computed(() => (view.value === "grid" ? "Grid" : "List"));
         <v-icon icon="lucide:search" size="18" color="black/50" />
       </template>
     </v-text-field>
+
+    <v-btn
+      v-if="showFilterButton"
+      icon
+      rounded="lg"
+      density="comfortable"
+      class="shrink-0"
+      :variant="filterRowOpen ? 'tonal' : 'text'"
+      :color="filterRowOpen ? 'primary' : 'inherit'"
+      :class="{ 'app-header-filter-toggle--active': filterRowOpen }"
+      aria-label="Toggle filters"
+      :aria-expanded="filterRowOpen"
+      @click="toggleFilterRow"
+    >
+      <v-icon icon="lucide:list-filter" size="18" />
+    </v-btn>
 
     <v-menu location="bottom end" offset="6" :close-on-content-click="true">
       <template #activator="{ props: activatorProps }">

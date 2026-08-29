@@ -1,26 +1,30 @@
 import { z } from 'zod'
+import {
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_BYTES_MESSAGE,
+} from '../../shared/uploadLimits'
 
-export const presignFileInputSchema = z.object({
-  filename: z.string().min(1).max(255),
-  contentType: z.string().min(1).max(255),
-  size: z.number().int().positive().max(500 * 1024 * 1024),
-})
+export {
+  createPresignedUrlsInputSchema,
+  presignFileInputSchema,
+} from './uploads'
 
-export const createPresignedUrlsInputSchema = z.object({
-  files: z.array(presignFileInputSchema).min(1).max(20),
-})
+const uploadSizeSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(MAX_UPLOAD_BYTES, { error: MAX_UPLOAD_BYTES_MESSAGE })
 
 export const createReelSourceInputSchema = z.object({
   storageKey: z.string().min(1),
   originalFilename: z.string().min(1).max(255),
   mimeType: z.string().min(1).max(255),
-  sizeBytes: z.number().int().positive().max(500 * 1024 * 1024),
+  sizeBytes: uploadSizeSchema,
   durationSeconds: z.number().min(0).nullable().optional(),
 })
 
 export const createReelInputSchema = z.object({
   sources: z.array(createReelSourceInputSchema).min(1).max(20),
-  projectId: z.string().min(1),
   name: z.string().max(255).nullable().optional(),
   prompt: z.string().max(5000).nullable().optional(),
   autoRun: z.boolean().optional(),
@@ -28,10 +32,6 @@ export const createReelInputSchema = z.object({
 
 export const reelIdInputSchema = z.object({
   reelId: z.string().min(1),
-})
-
-export const listReelsInputSchema = z.object({
-  projectId: z.string().min(1).optional(),
 })
 
 export const pinActionTagSchema = z.enum([

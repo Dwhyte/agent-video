@@ -4,7 +4,7 @@ import {
   serializeSignatureBook,
   upsertHouseSignatureBook,
 } from '../../services/signature/signatureBookService'
-import { upsertHouseSignatureBookInputSchema } from '../../schemas/projects'
+import { upsertHouseSignatureBookInputSchema } from '../../schemas/signatureBooks'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, router } from '../trpc'
 

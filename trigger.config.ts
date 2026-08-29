@@ -15,9 +15,15 @@ export default defineConfig({
     },
   },
   build: {
+    // Remotion/rspack ship native bindings; bundling them rewrites
+    // `require = createRequire(...)` and throws "Assignment to constant variable".
     external: [
       '@prisma/client',
       '.prisma/client',
+      '@remotion/bundler',
+      '@remotion/renderer',
+      '@rspack/binding',
+      '@rspack/core',
     ],
   },
 })

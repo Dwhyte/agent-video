@@ -536,8 +536,20 @@ export const TIMELINE_REVEAL_WINDOWS = {
 export type EditorMode = "ready" | "running" | "failed";
 export type RunKind = "judge" | "execute";
 
+let activeClipRegistry: TimelineClip[] | null = null;
+
+export function setActiveTimelineClips(clips: TimelineClip[]): void {
+  activeClipRegistry = clips.length > 0 ? clips : null;
+}
+
 export function getTimelineClip(id: string): TimelineClip | undefined {
-  return TIMELINE_CLIPS.find((clip) => clip.id === id);
+  const registry = activeClipRegistry ?? TIMELINE_CLIPS;
+
+  return registry.find((clip) => clip.id === id);
+}
+
+export function getAllTimelineClips(): TimelineClip[] {
+  return activeClipRegistry ?? TIMELINE_CLIPS;
 }
 
 export function computeTimelineTotal(

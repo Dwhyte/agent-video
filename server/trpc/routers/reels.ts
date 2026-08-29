@@ -12,21 +12,18 @@ import {
 import {
   createPinInputSchema,
   createReelInputSchema,
-  listReelsInputSchema,
   reelIdInputSchema,
 } from '../../schemas/reels'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, router } from '../trpc'
 
 export const reelsRouter = router({
-  list: protectedProcedure
-    .input(listReelsInputSchema.optional())
-    .query(({ ctx, input }) =>
-      withTrpcError(async () => {
-        const reels = await listReelsForUser(ctx.userId, input?.projectId)
-        return Promise.all(reels.map((reel) => serializeReelSummary(reel)))
-      }),
-    ),
+  list: protectedProcedure.query(({ ctx }) =>
+    withTrpcError(async () => {
+      const reels = await listReelsForUser(ctx.userId)
+      return Promise.all(reels.map((reel) => serializeReelSummary(reel)))
+    }),
+  ),
 
   get: protectedProcedure.input(reelIdInputSchema).query(({ ctx, input }) =>
     withTrpcError(async () => {
@@ -41,7 +38,6 @@ export const reelsRouter = router({
       withTrpcError(async () => {
         const reel = await createReelFromUpload(
           ctx.userId,
-          input.projectId,
           input.sources,
           {
             name: input.name,

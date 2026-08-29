@@ -29,6 +29,7 @@ enum RunPhase {
 }
 
 enum VersionSource {
+  upload
   initial_generate
   revision
 }
@@ -57,23 +58,21 @@ enum SourceClipKind {
 model Reel {
   id            String     @id @default(cuid())
   userId        String     @map("user_id")
-  projectId     String     @map("project_id")
   rawFootageKey String     @map("raw_footage_key")
   name          String?
+  tags          String[]   @default([])
   prompt        String?
   status        ReelStatus @default(uploading)
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project  Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   versions    Version[]
   assets      Asset[]
   runs        Run[]
   sourceClips SourceClip[]
 
   @@index([userId, createdAt(sort: Desc)])
-  @@index([projectId, createdAt(sort: Desc)])
   @@map("reels")
 }
 
@@ -83,7 +82,7 @@ model SourceClip {
   storageKey       String         @map("storage_key")
   originalFilename String         @map("original_filename")
   mimeType         String         @map("mime_type")
-  sizeBytes        Int            @map("size_bytes")
+  sizeBytes        BigInt         @map("size_bytes")
   kind             SourceClipKind
   durationSeconds  Float?         @map("duration_seconds")
   sort             Int
@@ -128,6 +127,8 @@ model Version {
   versionNumber     Int           @map("version_number")
   source            VersionSource
   mediaKey          String        @map("media_key")
+  composition       Json?
+  renderStale       Boolean       @default(true) @map("render_stale")
   vidiqRefs         Json          @default("{}") @map("vidiq_refs")
   createdFromPinIds String[]      @default([]) @map("created_from_pin_ids")
   createdAt         DateTime      @default(now()) @map("created_at")
@@ -181,9 +182,10 @@ model Asset {
 model TasteLogEntry {
   id              String       @id @default(cuid())
   pinId           String       @map("pin_id")
-  actionTag       PinActionTag @map("action_tag")
-  vidiqCall       Json         @map("vidiq_call")
-  versionBeforeId String       @map("version_before_id")
+  actionTag                 PinActionTag @map("action_tag")
+  vidiqCall                 Json?        @map("vidiq_call")
+  resultingCompositionPatch Json?        @map("resulting_composition_patch")
+  versionBeforeId           String       @map("version_before_id")
   versionAfterId  String?      @map("version_after_id")
   success         Boolean
   createdAt       DateTime     @default(now()) @map("created_at")

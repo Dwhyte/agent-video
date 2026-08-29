@@ -1,3 +1,4 @@
+import { formatFileSize } from '~/lib/reelUpload'
 import type { ReelSummary } from '~/types/reel'
 
 export type ReelBucket =
@@ -76,14 +77,25 @@ export function reelMatchesStatusFilter(
   return reel.status === statusFilter
 }
 
-export function reelTitle(reel: Pick<ReelSummary, 'id' | 'name'>): string {
+export function reelTitle(
+  reel: Pick<ReelSummary, 'id' | 'name' | 'createdAt' | 'sourceBytesTotal'>,
+): string {
   const trimmedName = reel.name?.trim()
 
   if (trimmedName) {
     return trimmedName
   }
 
-  return `Reel ${reel.id.slice(0, 8)}`
+  const relative = formatReelRelativeTime(reel.createdAt)
+  const size = formatFileSize(reel.sourceBytesTotal ?? 0)
+
+  return `${relative} · ${size}`
+}
+
+export function reelPosterCaption(
+  reel: Pick<ReelSummary, 'createdAt' | 'sourceBytesTotal'>,
+): string {
+  return `${formatReelRelativeTime(reel.createdAt)} · ${formatFileSize(reel.sourceBytesTotal ?? 0)}`
 }
 
 export function reelVersionTag(reel: ReelSummary): string | null {
@@ -314,7 +326,7 @@ export function formatReelRelativeTime(value: string): string {
 export function reelFilterHaystack(reel: ReelSummary): string {
   return [
     reelTitle(reel),
-    reel.projectName,
+    ...(reel.tags ?? []),
     reelStateLine(reel),
     reelStateMeta(reel),
     reelBucketLabel(reelBucket(reel.status)),
@@ -322,4 +334,55 @@ export function reelFilterHaystack(reel: ReelSummary): string {
   ]
     .join(' ')
     .toLowerCase()
+}
+
+export function reelMatchesTagFilter(
+  reel: ReelSummary,
+  tag: string | null,
+): boolean {
+  if (tag === null) {
+    return true
+  }
+
+  return (reel.tags ?? []).includes(tag)
+}
+
+export function reelMatchesSignatureFilter(
+  reel: ReelSummary,
+  signature: string | null,
+): boolean {
+  if (signature === null) {
+    return true
+  }
+
+  return reel.signatureLabel === signature
+}
+
+export type ReelSortField = 'updatedAt' | 'createdAt' | 'size'
+
+export type ReelSortDirection = 'asc' | 'desc'
+
+export function compareReelsForSort(
+  left: ReelSummary,
+  right: ReelSummary,
+  field: ReelSortField,
+  direction: ReelSortDirection,
+): number {
+  let delta = 0
+
+  if (field === 'size') {
+    delta = (left.sourceBytesTotal ?? 0) - (right.sourceBytesTotal ?? 0)
+  } else if (field === 'createdAt') {
+    delta =
+      new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
+  } else {
+    delta =
+      new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime()
+  }
+
+  if (delta === 0) {
+    delta = left.id.localeCompare(right.id)
+  }
+
+  return direction === 'asc' ? delta : -delta
 }

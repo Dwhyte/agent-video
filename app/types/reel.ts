@@ -2,9 +2,7 @@ export type ReelSummary = {
   id: string
   name: string | null
   status: string
-  projectId: string
-  projectName: string
-  projectIsSystem: boolean
+  tags: string[]
   latestVersionNumber: number | null
   mediaUrl: string | null
   mediaMimeType: string | null
@@ -13,7 +11,19 @@ export type ReelSummary = {
   agentHeadline: string | null
   signatureLabel: string | null
   sourceCount: number
+  sourceBytesTotal: number
   runPhase: string | null
+}
+
+export type ReelSourceClip = {
+  id: string
+  originalFilename: string
+  mimeType: string
+  kind: string
+  durationSeconds: number | null
+  sizeBytes: number
+  sort: number
+  previewUrl: string | null
 }
 
 export type ReelRunOverlay = {

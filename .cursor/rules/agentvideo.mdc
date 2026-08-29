@@ -5,36 +5,41 @@ alwaysApply: true
 
 # AgentVideo
 
-Nuxt 4 app for Agent Video - Agentic Reel Editing — Vuetify 4 + Tailwind v4, tRPC, BetterAuth, Prisma, Trigger.dev, VidIQ MCP.
+Nuxt 4 app for Agentic Reel Editing — Vuetify 4 + Tailwind v4, tRPC, Better Auth, Prisma, Trigger.dev, Remotion Player island.
 
 ## Stack
 
 - Nuxt 4 + Vue 3 + Vuetify 4 + Tailwind v4
 - tRPC + Pinia Colada
-- BetterAuth (magic link + Google OAuth)
+- Better Auth (magic link + Google OAuth)
 - Prisma + PostgreSQL
-- Trigger.dev for `generate-first-pass` and `revise-from-pins`
-- Soketi (Pusher protocol) + `pusher-js` for app-wide live updates (reel status, version ready)
-- Cloudflare R2 presigned uploads (local fallback in `.data/uploads`)
-- VidIQ MCP via deterministic `callTool` (not an LLM agent)
+- Trigger.dev — `generate-first-pass`, `revise-from-pins`, `render-reel-version`
+- Soketi — live reel status
+- Cloudflare R2 / local uploads for footage and baked MP4s
+- Remotion — React island under `app/remotion/` for Player; in-process bake in Trigger
 
 ## Conventions
 
 - Vue SFC order: `<script setup>` → `<template>` → `<style>`
-- Server business logic in `server/services/`
+- Business logic in `server/services/`
 - Background tasks in `server/trigger/`
-- Realtime broadcasts in `server/lib/broadcast.ts`; subscribe via `useReelChannel`
-- Primary CTAs: `AppActionButton`
-- Nav config: `app/constants/appNav.ts` (`/`, `/projects`, `/reels`, `/assets`, `/discover`, `/settings`)
+- Realtime: Soketi broadcasts; subscribe via `useReelChannel`
+- Nav: `app/constants/appNav.ts`
 
 ## Domain
 
-- **Reel** — raw footage upload → processing → ready → approved
-- **Version** — v1 first-pass, vN+1 revisions from pin batches
+- **Reel** — multi-source session → processing → ready → approved
+- **Version** — `composition` JSON (schema 1) + `mediaKey` (last bake) + `renderStale`
 - **Pin** — timestamp + required action tag + optional note
 - **Asset** — image bank with exclude toggle
-- **TasteLogEntry** — pin → VidIQ call audit trail
+- **TasteLogEntry** — pin → `resultingCompositionPatch` audit trail
+
+## Composition
+
+- Schema 1 tracks: `picture`, `caption`, `overlay`, `audio` — see `server/services/reels/composition/`
+- Mutations: `applyPatches` / `execute` + `mapPin`
+- VidIQ is **not** in the pipeline
 
 ## Skills
 
-See `.cursor/skills/` for Tailwind, Vuetify, Trigger.dev, and **Soketi realtime** (`soketi-realtime`) guidance.
+See `.cursor/skills/` for Tailwind, Vuetify, Trigger.dev, and Soketi guidance.

@@ -1,5 +1,5 @@
 import { logger, task } from '@trigger.dev/sdk'
-import type { ReelStatus, Run, RunPhase, RunStatus } from '@prisma/client'
+import type { Prisma, ReelStatus, Run, RunPhase, RunStatus } from '@prisma/client'
 import {
   broadcastReelRunUpdated,
   buildReelRunUpdatedPayload,
@@ -7,16 +7,16 @@ import {
 import { prisma } from '../lib/prisma'
 import { runFirstPassAgentHeadline } from '../services/ai/firstPassAgent'
 import { resolveSignatureBook } from '../services/signature/resolveSignatureBook'
-import {
-  callVidIqTool,
-  isVidIqConfigured,
-  mapPinToTool,
-} from '../services/vidiq/mapPinToTool'
 import { resolveMediaMimeType } from '../lib/mediaKind'
 import { resolveMediaReadUrl } from '../services/uploads/mediaUploadService'
-
-const STUB_MEDIA_URL =
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+import {
+  applyPatches,
+  compositionFromSourceClips,
+  execute,
+  mapPin,
+  normalize,
+  resolve,
+} from '../services/reels/composition'
 
 function pause(): Promise<void> {
   if (process.env.NODE_ENV === 'test' || process.env.VITEST) {
@@ -101,9 +101,13 @@ export const generateFirstPassTask = task({
       where: { id: payload.reelId },
       include: {
         sourceClips: {
+          orderBy: { sort: 'asc' },
           select: {
+            id: true,
             storageKey: true,
             mimeType: true,
+            durationSeconds: true,
+            sort: true,
           },
         },
       },
@@ -188,41 +192,43 @@ export const generateFirstPassTask = task({
       })
       await pause()
 
-      const stubMode = !isVidIqConfigured()
-      let vidiqRefs: Record<string, unknown> = { stub: true }
-      let mediaKey = reel.rawFootageKey
-
-      if (!stubMode) {
-        const clips = await callVidIqTool('vidiq_generate_clips', {
-          sourceKey: reel.rawFootageKey,
-        })
-        const compose = await callVidIqTool('vidiq_compose', {
-          sourceKey: reel.rawFootageKey,
-          clips: clips.result,
-        })
-
-        vidiqRefs = {
-          generate_clips: clips.result,
-          compose: compose.result,
-        }
-      } else {
-        void STUB_MEDIA_URL
-      }
+      const mediaKey = reel.rawFootageKey
+      const composition = compositionFromSourceClips(reel.sourceClips)
 
       const createdVersion = await prisma.$transaction(async (tx) => {
-        const latest = await tx.version.findFirst({
+        const existing = await tx.version.findFirst({
           where: { reelId: reel.id },
           orderBy: { versionNumber: 'desc' },
-          select: { versionNumber: true },
         })
+
+        if (existing) {
+          const updated = await tx.version.update({
+            where: { id: existing.id },
+            data: {
+              mediaKey,
+              composition: composition as unknown as Prisma.InputJsonValue,
+              renderStale: true,
+              source: 'initial_generate',
+            },
+          })
+
+          await tx.reel.update({
+            where: { id: reel.id },
+            data: { status: 'ready' },
+          })
+
+          return updated
+        }
 
         const version = await tx.version.create({
           data: {
             reelId: reel.id,
-            versionNumber: (latest?.versionNumber ?? 0) + 1,
+            versionNumber: 1,
             source: 'initial_generate',
             mediaKey,
-            vidiqRefs,
+            composition: composition as unknown as Prisma.InputJsonValue,
+            renderStale: true,
+            vidiqRefs: {},
             createdFromPinIds: [],
           },
         })
@@ -289,9 +295,13 @@ export const reviseFromPinsTask = task({
         reel: {
           include: {
             sourceClips: {
+              orderBy: { sort: 'asc' },
               select: {
+                id: true,
                 storageKey: true,
                 mimeType: true,
+                durationSeconds: true,
+                sort: true,
               },
             },
           },
@@ -330,70 +340,74 @@ export const reviseFromPinsTask = task({
       }),
     )
 
-    const stubMode = !isVidIqConfigured()
-    const mappedCalls: Record<string, unknown>[] = []
+    const baseComposition =
+      resolve(version.composition as Parameters<typeof resolve>[0])
+      ?? compositionFromSourceClips(version.reel.sourceClips)
+
+    let workingComposition = normalize(baseComposition)
     const resolvedPinIds: string[] = []
     const unmappedPinIds: string[] = []
 
     const pinResults: Array<{
       pinId: string
       actionTag: typeof version.pins[number]['actionTag']
-      vidiqCall: Record<string, unknown>
+      resultingCompositionPatch: Record<string, unknown> | null
       success: boolean
       status: 'resolved' | 'unmapped'
     }> = []
 
     for (const pin of version.pins) {
-      const mapped = mapPinToTool({
-        actionTag: pin.actionTag,
-        note: pin.note,
-        timestampStart: pin.timestampStart,
-        timestampEnd: pin.timestampEnd,
-      })
+      const mapped = mapPin(
+        workingComposition,
+        pin.actionTag,
+        pin.timestampStart,
+        pin.note,
+      )
 
-      if (!mapped.ok) {
+      if (mapped.status === 'unmappable') {
         unmappedPinIds.push(pin.id)
         pinResults.push({
           pinId: pin.id,
           actionTag: pin.actionTag,
-          vidiqCall: { unmapped: true, reason: mapped.reason },
+          resultingCompositionPatch: null,
           success: false,
           status: 'unmapped',
         })
         continue
       }
 
-      const callResult = stubMode
-        ? { success: true, result: { stub: true, ...mapped.call } }
-        : await callVidIqTool(mapped.call.tool, mapped.call.params)
+      try {
+        if (mapped.ops.length > 0) {
+          workingComposition = execute(workingComposition, mapped.ops)
+        }
 
-      mappedCalls.push({
-        pinId: pin.id,
-        ...mapped.call,
-        result: callResult.result,
-      })
+        if (mapped.patches.length > 0) {
+          workingComposition = applyPatches(workingComposition, mapped.patches)
+        }
 
-      if (callResult.success) {
         resolvedPinIds.push(pin.id)
-      } else {
-        unmappedPinIds.push(pin.id)
-      }
-
-      pinResults.push({
-        pinId: pin.id,
-        actionTag: pin.actionTag,
-        vidiqCall: mapped.call,
-        success: callResult.success,
-        status: callResult.success ? 'resolved' : 'unmapped',
-      })
-    }
-
-    const composeResult = stubMode
-      ? { success: true, result: { stub: true } }
-      : await callVidIqTool('vidiq_compose', {
-          sourceKey: version.mediaKey,
-          edits: mappedCalls,
+        pinResults.push({
+          pinId: pin.id,
+          actionTag: pin.actionTag,
+          resultingCompositionPatch: mapped.resultingCompositionPatch,
+          success: true,
+          status: 'resolved',
         })
+      } catch (error) {
+        unmappedPinIds.push(pin.id)
+        pinResults.push({
+          pinId: pin.id,
+          actionTag: pin.actionTag,
+          resultingCompositionPatch: null,
+          success: false,
+          status: 'unmapped',
+        })
+        logger.warn('Pin apply failed', {
+          pinId: pin.id,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
 
     const nextVersion = await prisma.$transaction(async (tx) => {
       const created = await tx.version.create({
@@ -402,11 +416,9 @@ export const reviseFromPinsTask = task({
           versionNumber: version.versionNumber + 1,
           source: 'revision',
           mediaKey: version.mediaKey,
-          vidiqRefs: {
-            stub: stubMode,
-            edits: mappedCalls,
-            compose: composeResult.result,
-          },
+          composition: workingComposition as unknown as Prisma.InputJsonValue,
+          renderStale: true,
+          vidiqRefs: {},
           createdFromPinIds: resolvedPinIds,
         },
       })
@@ -421,10 +433,11 @@ export const reviseFromPinsTask = task({
           data: {
             pinId: result.pinId,
             actionTag: result.actionTag,
-            vidiqCall: result.vidiqCall,
+            resultingCompositionPatch:
+              result.resultingCompositionPatch as Prisma.InputJsonValue | null,
             versionBeforeId: version.id,
             versionAfterId: created.id,
-            success: result.success && composeResult.success,
+            success: result.success,
           },
         })
       }
@@ -444,7 +457,7 @@ export const reviseFromPinsTask = task({
       data: {
         status: 'succeeded',
         phase: 'attach_version',
-        headline: 'First pass ready.',
+        headline: 'Revision ready.',
         versionAfterId: nextVersion.id,
         finishedAt: new Date(),
       },
@@ -469,13 +482,15 @@ export const reviseFromPinsTask = task({
     logger.info('Revision complete', {
       reelId: payload.reelId,
       versionId: nextVersion.id,
-      stubMode,
+      resolvedPinIds,
+      unmappedPinIds,
     })
 
     return {
       ok: true as const,
       versionId: nextVersion.id,
-      stubMode,
+      resolvedPinIds,
+      unmappedPinIds,
     }
   },
 })

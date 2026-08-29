@@ -68,7 +68,7 @@ async function loadHouseBook(): Promise<void> {
           Write cut habits, captions, and b-roll — or press / for options.
         </p>
         <p class="mt-8 max-w-xl text-sm leading-relaxed text-[#8b8b8b]">
-          Runs pull from here unless a project book overrides.
+          Runs pull from your house SignatureBook unless a reel prompt overrides.
           <span v-if="houseBook" class="block pt-2 text-xs text-[#b0b0b0]">
             {{ Array.isArray(houseBook.blocks) ? houseBook.blocks.length : 0 }} blocks saved
           </span>

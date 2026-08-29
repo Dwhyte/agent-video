@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import AppPaperDialog from "~/components/adaptive/AppPaperDialog.vue";
-import AppSelector from "~/components/adaptive/AppSelector.vue";
 import UploadSourceProgressRow from "~/components/create/UploadSourceProgressRow.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
@@ -10,20 +9,19 @@ import {
 } from "~/composables/useReelUpload";
 import {
   createPendingReelFile,
+  formatFileSize,
+  formatMaxUploadSizeLabel,
   isAllowedReelSource,
+  isUploadSizeAllowed,
   MAX_REEL_SOURCES,
+  MAX_UPLOAD_BYTES_MESSAGE,
   type PendingReelFile,
   REEL_UPLOAD_ACCEPT,
   revokePendingReelFiles,
   summarizeCaptionedSources,
   summarizePendingFiles,
 } from "~/lib/reelUpload";
-
-type ProjectOption = {
-  id: string;
-  name: string;
-  isSystem: boolean;
-};
+import { toUserMessage } from "~/lib/toUserMessage";
 
 type UploadPhase = "pick" | "uploading" | "ready";
 
@@ -37,13 +35,8 @@ const READY_SUBTITLE = "Opening the reel — the editor starts on picking takes.
 
 const { $trpc } = useNuxtApp();
 const router = useRouter();
-const {
-  uploadOpen,
-  closeCreateUpload,
-  destinationProjectId,
-  setDestinationProjectId,
-  consumePendingUploadFiles,
-} = useCreateSheet();
+const { uploadOpen, closeCreateUpload, consumePendingUploadFiles } =
+  useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
 const {
   isBusy,
@@ -57,45 +50,25 @@ const {
   resetCancelState,
 } = useReelUpload();
 
-const projects = ref<ProjectOption[]>([]);
-const isLoadingProjects = ref(false);
-const selectedProjectId = ref<string | null>(null);
-const pickerMode = ref<"existing" | "new">("existing");
-const inlineProjectName = ref("");
-const inlineProjectError = ref<string | null>(null);
 const prompt = ref("");
-const reelName = ref("");
 const runSignatureNow = ref(true);
 const pendingFiles = ref<PendingReelFile[]>([]);
 const fileLimitError = ref<string | null>(null);
+const uploadErrorMessage = ref<string | null>(null);
 const isDragOver = ref(false);
 const sourceListEl = ref<HTMLElement | null>(null);
 
 const phase = ref<UploadPhase>("pick");
-const sessionCreatedProjectId = ref<string | null>(null);
 const uploadedStorageKeys = ref<string[]>([]);
 const createdReelId = ref<string | null>(null);
 const cancelConfirmOpen = ref(false);
 const discardConfirmOpen = ref(false);
 const isCancelling = ref(false);
 
-const projectItems = computed(() =>
-  projects.value.map((project) => ({
-    title: project.name,
-    value: project.id,
-  })),
-);
-
-const showProjectSearch = computed(() => projects.value.length >= 8);
-
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
 
 const hasDraftWork = computed(
-  () =>
-    pendingFiles.value.length > 0 ||
-    reelName.value.trim() !== "" ||
-    prompt.value.trim() !== "" ||
-    pickerMode.value === "new",
+  () => pendingFiles.value.length > 0 || prompt.value.trim() !== "",
 );
 
 const SOURCE_STAGGER_MS = 60;
@@ -190,29 +163,20 @@ const showUploadAndRun = computed(
 
 const canUpload = computed(
   () =>
-    phase.value === "pick" &&
-    pendingFiles.value.length > 0 &&
-    !isBusy.value &&
-    (pickerMode.value === "existing"
-      ? selectedProjectId.value !== null
-      : inlineProjectName.value.trim() !== ""),
+    phase.value === "pick" && pendingFiles.value.length > 0 && !isBusy.value,
 );
 
 const dialogCloseDisabled = computed(
   () => phase.value !== "pick" || isBusy.value,
 );
 
-const cancelConfirmBody = computed(() => {
-  if (sessionCreatedProjectId.value) {
-    return "This stops the import. Files already sent to storage will be removed when possible, and the new project will be deleted if it has no reels.";
-  }
-
-  return "This stops the import. Files already sent to storage will be removed when possible.";
-});
+const cancelConfirmBody = computed(
+  () =>
+    "This stops the import. Files already sent to storage will be removed when possible.",
+);
 
 watch(uploadOpen, (open) => {
   if (open) {
-    void loadProjects();
     resetDialogState();
     const seeded = consumePendingUploadFiles();
 
@@ -237,16 +201,12 @@ onUnmounted(() => {
 function resetDialogState(): void {
   revokePendingReelFiles(pendingFiles.value);
   pendingFiles.value = [];
-  pickerMode.value = "existing";
-  inlineProjectName.value = "";
-  inlineProjectError.value = null;
   fileLimitError.value = null;
+  uploadErrorMessage.value = null;
   prompt.value = "";
-  reelName.value = "";
   runSignatureNow.value = true;
   isDragOver.value = false;
   phase.value = "pick";
-  sessionCreatedProjectId.value = null;
   uploadedStorageKeys.value = [];
   createdReelId.value = null;
   cancelConfirmOpen.value = false;
@@ -268,65 +228,6 @@ function handleWindowKeydown(event: KeyboardEvent): void {
   void handleUpload();
 }
 
-function handleProjectPick(value: string | null): void {
-  if (!value) {
-    return;
-  }
-
-  pickerMode.value = "existing";
-  selectedProjectId.value = value;
-  inlineProjectName.value = "";
-  inlineProjectError.value = null;
-  setDestinationProjectId(value);
-}
-
-function handleNewProject(): void {
-  pickerMode.value = "new";
-  selectedProjectId.value = null;
-}
-
-async function loadProjects(): Promise<void> {
-  isLoadingProjects.value = true;
-
-  try {
-    projects.value = await $trpc.projects.list.query();
-
-    const preferred =
-      destinationProjectId.value ??
-      projects.value.find((project) => project.isSystem)?.id ??
-      projects.value[0]?.id ??
-      null;
-
-    selectedProjectId.value = preferred;
-  } finally {
-    isLoadingProjects.value = false;
-  }
-}
-
-async function resolveProjectId(): Promise<string> {
-  if (pickerMode.value === "new") {
-    const created = await $trpc.projects.create.mutate({
-      name: inlineProjectName.value.trim(),
-    });
-    sessionCreatedProjectId.value = created.id;
-    projects.value = [
-      created,
-      ...projects.value.filter((p) => p.id !== created.id),
-    ];
-    selectedProjectId.value = created.id;
-    pickerMode.value = "existing";
-    setDestinationProjectId(created.id);
-    inlineProjectName.value = "";
-    return created.id;
-  }
-
-  if (!selectedProjectId.value) {
-    throw new Error("Choose a project.");
-  }
-
-  return selectedProjectId.value;
-}
-
 function handleChooseFile(): void {
   if (phase.value !== "pick") {
     return;
@@ -343,13 +244,20 @@ async function addFilesFromList(
   }
 
   fileLimitError.value = null;
-  inlineProjectError.value = null;
+  uploadErrorMessage.value = null;
 
   const incoming = Array.from(fileList).filter(isAllowedReelSource);
   const rejectedCount = Array.from(fileList).length - incoming.length;
+  const oversize = incoming.filter((file) => !isUploadSizeAllowed(file.size));
 
   if (incoming.length === 0) {
     fileLimitError.value = "Use MOV, MP4, JPG, or PNG files.";
+    return;
+  }
+
+  if (oversize.length > 0) {
+    const first = oversize[0]!;
+    fileLimitError.value = `${first.name} is ${formatFileSize(first.size)}. ${MAX_UPLOAD_BYTES_MESSAGE}`;
     return;
   }
 
@@ -366,10 +274,13 @@ async function addFilesFromList(
   const created = await Promise.all(
     accepted.map((file) => createPendingReelFile(file)),
   );
-  pendingFiles.value = [...created, ...pendingFiles.value];
+  pendingFiles.value = [...pendingFiles.value, ...created];
 
   await nextTick();
-  sourceListEl.value?.scrollTo({ top: 0, behavior: "smooth" });
+  sourceListEl.value?.scrollTo({
+    top: sourceListEl.value.scrollHeight,
+    behavior: "smooth",
+  });
 
   if (overflow > 0) {
     fileLimitError.value = `Only ${MAX_REEL_SOURCES} files fit in one reel. Extra files were skipped.`;
@@ -479,28 +390,12 @@ async function confirmCancelUpload(): Promise<void> {
     cancelUpload();
 
     const keys = [...uploadedStorageKeys.value];
-    const projectId = sessionCreatedProjectId.value;
 
     if (keys.length > 0) {
       await $trpc.uploads.discard.mutate({ storageKeys: keys });
     }
 
-    if (projectId) {
-      await $trpc.projects.deleteIfUnused.mutate({ projectId });
-      projects.value = projects.value.filter(
-        (project) => project.id !== projectId,
-      );
-
-      if (selectedProjectId.value === projectId) {
-        selectedProjectId.value =
-          projects.value.find((project) => project.isSystem)?.id ??
-          projects.value[0]?.id ??
-          null;
-      }
-    }
-
     uploadedStorageKeys.value = [];
-    sessionCreatedProjectId.value = null;
     createdReelId.value = null;
     phase.value = "pick";
     resetFilesToReady();
@@ -553,10 +448,9 @@ async function handleUpload(): Promise<void> {
     return;
   }
 
-  inlineProjectError.value = null;
+  uploadErrorMessage.value = null;
   fileLimitError.value = null;
   uploadedStorageKeys.value = [];
-  sessionCreatedProjectId.value = null;
   createdReelId.value = null;
 
   pendingFiles.value = pendingFiles.value.map((file) => ({
@@ -568,9 +462,7 @@ async function handleUpload(): Promise<void> {
   phase.value = "uploading";
 
   try {
-    const projectId = await resolveProjectId();
-    const reel = await uploadSelectedFiles(pendingFiles.value, projectId, {
-      name: reelName.value,
+    const reel = await uploadSelectedFiles(pendingFiles.value, {
       prompt: prompt.value,
       autoRun: runSignatureNow.value,
       onFileQueued: markFileQueued,
@@ -589,8 +481,7 @@ async function handleUpload(): Promise<void> {
 
     phase.value = "pick";
     resetFilesToReady();
-    inlineProjectError.value =
-      error instanceof Error ? error.message : "Upload failed.";
+    uploadErrorMessage.value = toUserMessage(error, "Upload failed. Try again.");
   }
 }
 
@@ -651,7 +542,8 @@ async function handleOpenReel(): Promise<void> {
             Choose files
           </v-btn>
           <p class="text-muted-foreground text-xs">
-            MOV, MP4, JPG, PNG · up to {{ MAX_REEL_SOURCES }} per reel
+            MOV, MP4, JPG, PNG · up to {{ formatMaxUploadSizeLabel() }} each ·
+            {{ MAX_REEL_SOURCES }} per reel
           </p>
         </div>
 
@@ -721,77 +613,6 @@ async function handleOpenReel(): Promise<void> {
           </v-alert>
 
           <template v-if="phase === 'pick'">
-            <div class="grid gap-3 sm:grid-cols-[1fr_180px]">
-              <div class="flex flex-col gap-1">
-                <label
-                  for="reelName"
-                  class="text-body-sm font-medium text-[#111111]"
-                  >Reel name</label
-                >
-
-                <v-text-field
-                  v-model="reelName"
-                  placeholder="Reel name"
-                  maxlength="255"
-                  :disabled="isBusy"
-                  aria-label="Reel name"
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label
-                  for="project"
-                  class="text-body-sm font-medium text-[#111111]"
-                  >Reel Destination
-                </label>
-                <AppSelector
-                  :model-value="selectedProjectId"
-                  :items="projectItems"
-                  :placeholder="
-                    pickerMode === 'new' ? 'New project...' : 'Select project'
-                  "
-                  :disabled="isBusy"
-                  :loading="isLoadingProjects"
-                  :searchable="showProjectSearch"
-                  aria-label="Project"
-                  @update:model-value="handleProjectPick"
-                >
-                  <template #footer>
-                    <v-list-item rounded="lg" @click="handleNewProject">
-                      <v-list-item-title
-                        class="flex min-w-0 items-center gap-2"
-                      >
-                        <div class="rounded bg-success/10 p-1">
-                          <v-icon
-                            icon="lucide:plus"
-                            class="shrink-0"
-                            color="success"
-                          />
-                        </div>
-
-                        <span class="block truncate tracking-tight">
-                          New project
-                        </span>
-                      </v-list-item-title>
-                    </v-list-item>
-                  </template>
-                </AppSelector>
-              </div>
-            </div>
-            <div v-if="pickerMode === 'new'" class="flex flex-col gap-3">
-              <label
-                for="inlineProjectName"
-                class="text-body-sm font-medium text-[#111111]"
-              >
-                Project name
-              </label>
-              <v-text-field
-                v-model="inlineProjectName"
-                placeholder="Enter project name"
-                :error-messages="inlineProjectError ? [inlineProjectError] : []"
-                autofocus
-                @keyup.enter="handleUpload"
-              />
-            </div>
             <div class="space-y-1">
               <label class="text-body-sm font-medium text-[#111111]">
                 Direction for this reel
@@ -823,8 +644,13 @@ async function handleOpenReel(): Promise<void> {
         {{ fileLimitError }}
       </v-alert>
 
-      <v-alert v-if="uploadError" type="error" variant="tonal" rounded="lg">
-        {{ uploadError }}
+      <v-alert
+        v-if="uploadError || uploadErrorMessage"
+        type="error"
+        variant="tonal"
+        rounded="lg"
+      >
+        {{ uploadError || uploadErrorMessage }}
       </v-alert>
     </div>
 
@@ -888,10 +714,7 @@ async function handleOpenReel(): Promise<void> {
           @click="handleUpload"
         >
           <span v-if="phase === 'uploading'">{{ uploadButtonLabel }}</span>
-          <span
-            v-else
-            class="inline-flex items-center overflow-hidden"
-          >
+          <span v-else class="inline-flex items-center overflow-hidden">
             <span
               class="upload-cta-track grid min-w-0"
               :class="

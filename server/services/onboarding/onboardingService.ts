@@ -1,6 +1,6 @@
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
-import { ensureUserWorkspace } from '../projects/projectService'
+import { ensureUserWorkspace } from '../workspace/ensureUserWorkspace'
 
 export async function getUserById(userId: string) {
   return prisma.user.findUnique({

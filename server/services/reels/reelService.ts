@@ -1,5 +1,5 @@
 import { tasks } from '@trigger.dev/sdk'
-import type { PinActionTag, ReelStatus } from '@prisma/client'
+import type { PinActionTag, Prisma, ReelStatus } from '@prisma/client'
 import {
   broadcastReelRunUpdated,
   buildReelRunUpdatedPayload,
@@ -7,17 +7,27 @@ import {
 import { resolveMediaMimeType } from '../../lib/mediaKind'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
-import {
-  ensureUserWorkspace,
-  getProjectForUser,
-} from '../projects/projectService'
 import { signatureLabelForReel } from '../signature/resolveSignatureBook'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
+import { sizeBytesToNumber } from '../../lib/sizeBytes'
+import { ensureUserWorkspace } from '../workspace/ensureUserWorkspace'
+import {
+  compositionFromSourceClips,
+  fixtureDocument,
+  hydrateRemotionProps,
+  resolve,
+} from './composition'
 
 const sourceClipMediaSelect = {
   select: {
+    id: true,
     storageKey: true,
     mimeType: true,
+    originalFilename: true,
+    sizeBytes: true,
+    durationSeconds: true,
+    sort: true,
+    kind: true,
   },
 } as const
 
@@ -37,7 +47,6 @@ const reelInclude = {
 }
 
 const listReelInclude = {
-  project: true,
   versions: {
     orderBy: { versionNumber: 'desc' as const },
     take: 1,
@@ -55,19 +64,9 @@ const listReelInclude = {
   },
 }
 
-export async function listReelsForUser(
-  userId: string,
-  projectId?: string,
-) {
-  if (projectId) {
-    await getProjectForUser(userId, projectId)
-  }
-
+export async function listReelsForUser(userId: string) {
   return prisma.reel.findMany({
-    where: {
-      userId,
-      ...(projectId ? { projectId } : {}),
-    },
+    where: { userId },
     orderBy: { createdAt: 'desc' },
     include: listReelInclude,
   })
@@ -106,7 +105,6 @@ function resolveRawFootageKey(sources: CreateReelSourceInput[]): string {
 
 export async function createReelFromUpload(
   userId: string,
-  projectId: string,
   sources: CreateReelSourceInput[],
   options?: {
     name?: string | null
@@ -119,7 +117,6 @@ export async function createReelFromUpload(
   }
 
   await ensureUserWorkspace(userId)
-  await getProjectForUser(userId, projectId)
 
   const rawFootageKey = resolveRawFootageKey(sources)
   const autoRun = options?.autoRun !== false
@@ -133,9 +130,9 @@ export async function createReelFromUpload(
     const created = await tx.reel.create({
       data: {
         userId,
-        projectId,
         rawFootageKey,
         name: normalizedName,
+        tags: [],
         prompt: normalizedPrompt,
         status: reelStatus,
         sourceClips: {
@@ -143,12 +140,29 @@ export async function createReelFromUpload(
             storageKey: source.storageKey,
             originalFilename: source.originalFilename,
             mimeType: source.mimeType,
-            sizeBytes: source.sizeBytes,
+            sizeBytes: BigInt(source.sizeBytes),
             kind: sourceClipKindFromMime(source.mimeType),
             durationSeconds: source.durationSeconds ?? null,
             sort: index,
           })),
         },
+      },
+      include: {
+        sourceClips: {
+          orderBy: { sort: 'asc' },
+        },
+      },
+    })
+
+    const composition = compositionFromSourceClips(created.sourceClips)
+
+    await tx.version.create({
+      data: {
+        reelId: created.id,
+        versionNumber: 1,
+        source: 'upload',
+        mediaKey: rawFootageKey,
+        composition: composition as unknown as Prisma.InputJsonValue,
       },
     })
 
@@ -278,6 +292,12 @@ export async function startFirstPass(userId: string, reelId: string) {
 export async function approveReel(userId: string, reelId: string) {
   const reel = await prisma.reel.findFirst({
     where: { id: reelId, userId },
+    include: {
+      versions: {
+        orderBy: { versionNumber: 'desc' },
+        take: 1,
+      },
+    },
   })
 
   if (!reel) {
@@ -288,10 +308,22 @@ export async function approveReel(userId: string, reelId: string) {
     throw new ServiceError('FAILED_PRECONDITION', 'Reel is not ready to approve.')
   }
 
-  return prisma.reel.update({
+  const currentVersion = reel.versions[0]
+
+  if (!currentVersion) {
+    throw new ServiceError('FAILED_PRECONDITION', 'Reel has no version yet.')
+  }
+
+  await prisma.reel.update({
     where: { id: reelId },
-    data: { status: 'approved' },
+    data: { status: 'processing' },
   })
+
+  await tasks.trigger('render-reel-version', {
+    versionId: currentVersion.id,
+  })
+
+  return { id: reel.id, status: 'processing' as const }
 }
 
 export async function submitRevisionBatch(userId: string, reelId: string) {
@@ -369,16 +401,18 @@ export async function serializeReelSummary(
   const latestVersion = reel.versions[0]
   const latestRun = reel.runs[0]
   const signatureLabel = await signatureLabelForReel(reel, latestRun ?? null)
+  const sourceBytesTotal = reel.sourceClips.reduce(
+    (sum, clip) => sum + sizeBytesToNumber(clip.sizeBytes),
+    0,
+  )
 
   return {
     id: reel.id,
     name: reel.name,
     status: reel.status as ReelStatus,
+    tags: reel.tags,
     createdAt: reel.createdAt.toISOString(),
     updatedAt: (latestRun?.updatedAt ?? reel.updatedAt).toISOString(),
-    projectId: reel.projectId,
-    projectName: reel.project.name,
-    projectIsSystem: reel.project.isSystem,
     latestVersionNumber: latestVersion?.versionNumber ?? null,
     mediaUrl: latestVersion
       ? await resolveMediaReadUrl(latestVersion.mediaKey)
@@ -390,6 +424,7 @@ export async function serializeReelSummary(
     agentHeadline: latestRun?.headline ?? null,
     signatureLabel,
     sourceCount: reel._count.sourceClips,
+    sourceBytesTotal,
     runPhase: latestRun?.phase ?? null,
   }
 }
@@ -397,35 +432,77 @@ export async function serializeReelSummary(
 export async function serializeReelDetail(
   reel: Awaited<ReturnType<typeof getReelForUser>>,
 ) {
-  const versions = await Promise.all(
-    reel.versions.map(async (version) => ({
-      id: version.id,
-      versionNumber: version.versionNumber,
-      source: version.source,
-      mediaUrl: await resolveMediaReadUrl(version.mediaKey),
-      mediaMimeType: resolveMediaMimeType(version.mediaKey, reel.sourceClips),
-      vidiqRefs: version.vidiqRefs,
-      createdFromPinIds: version.createdFromPinIds,
-      createdAt: version.createdAt,
-      pins: version.pins.map((pin) => ({
-        id: pin.id,
-        timestampStart: pin.timestampStart,
-        timestampEnd: pin.timestampEnd,
-        actionTag: pin.actionTag,
-        note: pin.note,
-        status: pin.status,
-        createdAt: pin.createdAt,
-      })),
+  const sourceBytesTotal = reel.sourceClips.reduce(
+    (sum, clip) => sum + sizeBytesToNumber(clip.sizeBytes),
+    0,
+  )
+
+  const sourceClips = await Promise.all(
+    reel.sourceClips.map(async (clip) => ({
+      id: clip.id,
+      originalFilename: clip.originalFilename,
+      mimeType: clip.mimeType,
+      kind: clip.kind,
+      durationSeconds: clip.durationSeconds,
+      sizeBytes: sizeBytesToNumber(clip.sizeBytes),
+      sort: clip.sort,
+      previewUrl: await resolveMediaReadUrl(clip.storageKey),
     })),
+  )
+
+  const versions = await Promise.all(
+    reel.versions.map(async (version) => {
+      const compositionDocument =
+        resolve(version.composition as Parameters<typeof resolve>[0])
+        ?? (reel.sourceClips.length > 0
+          ? compositionFromSourceClips(reel.sourceClips)
+          : fixtureDocument())
+
+      const remotionInputProps = await hydrateRemotionProps(
+        compositionDocument,
+        reel.sourceClips.map((clip) => ({
+          id: clip.id,
+          storageKey: clip.storageKey,
+        })),
+        resolveMediaReadUrl,
+        process.env.REMOTION_FALLBACK_VIDEO_URL ?? null,
+      )
+
+      return {
+        id: version.id,
+        versionNumber: version.versionNumber,
+        source: version.source,
+        mediaUrl: await resolveMediaReadUrl(version.mediaKey),
+        mediaMimeType: resolveMediaMimeType(version.mediaKey, reel.sourceClips),
+        composition: version.composition,
+        remotionInputProps,
+        renderStale: version.renderStale,
+        vidiqRefs: version.vidiqRefs,
+        createdFromPinIds: version.createdFromPinIds,
+        createdAt: version.createdAt,
+        pins: version.pins.map((pin) => ({
+          id: pin.id,
+          timestampStart: pin.timestampStart,
+          timestampEnd: pin.timestampEnd,
+          actionTag: pin.actionTag,
+          note: pin.note,
+          status: pin.status,
+          createdAt: pin.createdAt,
+        })),
+      }
+    }),
   )
 
   return {
     id: reel.id,
+    name: reel.name,
     status: reel.status,
     rawFootageKey: reel.rawFootageKey,
     prompt: reel.prompt,
     createdAt: reel.createdAt,
     updatedAt: reel.updatedAt,
+    sourceBytesTotal,
+    sourceClips,
     versions,
     currentVersion: versions[0] ?? null,
   }

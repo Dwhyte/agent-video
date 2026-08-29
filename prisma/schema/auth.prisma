@@ -8,11 +8,10 @@ model User {
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  sessions  Session[]
-  accounts  Account[]
-  reels     Reel[]
-  assets    Asset[]
-  projects  Project[]
+  sessions Session[]
+  accounts Account[]
+  reels    Reel[]
+  assets   Asset[]
 
   @@map("users")
 }
