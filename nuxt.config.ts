@@ -1,8 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { transformWithEsbuild } from "vite";
 import vuetify, { transformAssetUrls } from "vite-plugin-vuetify";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
@@ -128,6 +128,19 @@ export default defineNuxtConfig({
     },
   },
 
+  hooks: {
+    "vite:extendConfig"(config) {
+      const viteConfig = config as typeof config & {
+        vueJsx?: { exclude?: Array<string | RegExp> }
+      }
+
+      viteConfig.vueJsx = {
+        ...viteConfig.vueJsx,
+        exclude: [...(viteConfig.vueJsx?.exclude ?? []), /\/app\/remotion\//],
+      }
+    },
+  },
+
   vite: {
     vue: {
       template: {
@@ -141,19 +154,46 @@ export default defineNuxtConfig({
     plugins: [
       tailwindcss(),
       vuetify({ autoImport: true }),
-      react({
-        include: /app\/remotion\/.*\.tsx$/,
-      }),
       {
-        name: "disable-oxc-refresh-in-vue",
+        name: "remotion-react-jsx",
+        enforce: "pre",
+        async transform(code, id) {
+          const filepath = id.split("?")[0] ?? "";
+
+          if (
+            !filepath.includes("/app/remotion/") ||
+            !filepath.endsWith(".tsx")
+          ) {
+            return;
+          }
+
+          const result = await transformWithEsbuild(code, filepath, {
+            loader: "tsx",
+            jsx: "automatic",
+            jsxImportSource: "react",
+          });
+
+          return {
+            code: result.code,
+            map: result.map as unknown as string,
+          };
+        },
         configResolved(config) {
           const viteConfig = config as typeof config & {
-            oxc?: { jsx?: { refresh?: boolean } }
+            oxc?: {
+              jsx?: {
+                refresh?: boolean
+                runtime?: string
+                importSource?: string
+              }
+            }
           }
           const jsx = viteConfig.oxc?.jsx
 
           if (jsx && typeof jsx === "object") {
             jsx.refresh = false
+            jsx.runtime = "automatic"
+            jsx.importSource = "react"
           }
         },
       },

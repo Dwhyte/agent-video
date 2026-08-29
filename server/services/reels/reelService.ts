@@ -110,6 +110,7 @@ export async function createReelFromUpload(
     name?: string | null
     prompt?: string | null
     autoRun?: boolean
+    holdForUpload?: boolean
   },
 ) {
   if (sources.length === 0) {
@@ -119,12 +120,18 @@ export async function createReelFromUpload(
   await ensureUserWorkspace(userId)
 
   const rawFootageKey = resolveRawFootageKey(sources)
-  const autoRun = options?.autoRun !== false
+  const holdForUpload = options?.holdForUpload === true
+  const wantRun = options?.autoRun !== false
+  const shouldTrigger = wantRun && !holdForUpload
   const normalizedName = options?.name?.trim() || null
   const normalizedPrompt = options?.prompt?.trim() || null
-  const reelStatus = autoRun ? 'processing' : 'uploaded'
-  const runStatus = autoRun ? 'queued' : 'pending'
-  const runHeadline = autoRun ? 'Queued…' : 'Ready to run'
+  const reelStatus = holdForUpload
+    ? 'uploading'
+    : shouldTrigger
+      ? 'processing'
+      : 'uploaded'
+  const runStatus = shouldTrigger ? 'queued' : 'pending'
+  const runHeadline = shouldTrigger ? 'Queued…' : 'Ready to run'
 
   const reel = await prisma.$transaction(async (tx) => {
     const created = await tx.reel.create({
@@ -184,7 +191,7 @@ export async function createReelFromUpload(
     orderBy: { createdAt: 'desc' },
   })
 
-  if (autoRun && run) {
+  if (shouldTrigger && run) {
     await broadcastReelRunUpdated(
       userId,
       reel.id,
@@ -224,7 +231,11 @@ export async function startFirstPass(userId: string, reelId: string) {
     throw new ServiceError('NOT_FOUND', 'Reel not found.')
   }
 
-  if (reel.status === 'uploading' || reel.status === 'processing') {
+  if (reel.status === 'uploading') {
+    throw new ServiceError('FAILED_PRECONDITION', 'This reel is still uploading.')
+  }
+
+  if (reel.status === 'processing') {
     throw new ServiceError('FAILED_PRECONDITION', 'This reel is already running.')
   }
 
@@ -287,6 +298,56 @@ export async function startFirstPass(userId: string, reelId: string) {
   )
 
   return { id: reel.id, status: 'processing' as const }
+}
+
+export async function completeSourceUpload(
+  userId: string,
+  reelId: string,
+  options?: { startRun?: boolean },
+) {
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, userId },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+  }
+
+  if (reel.status !== 'uploading') {
+    throw new ServiceError('FAILED_PRECONDITION', 'This reel is not uploading.')
+  }
+
+  await prisma.reel.update({
+    where: { id: reelId },
+    data: { status: 'uploaded' },
+  })
+
+  if (options?.startRun) {
+    return startFirstPass(userId, reelId)
+  }
+
+  return { id: reel.id, status: 'uploaded' as const }
+}
+
+export async function failSourceUpload(userId: string, reelId: string) {
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, userId },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+  }
+
+  if (reel.status !== 'uploading') {
+    return { id: reel.id, status: reel.status }
+  }
+
+  await prisma.reel.update({
+    where: { id: reelId },
+    data: { status: 'failed' },
+  })
+
+  return { id: reel.id, status: 'failed' as const }
 }
 
 export async function approveReel(userId: string, reelId: string) {

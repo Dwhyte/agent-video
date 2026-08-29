@@ -28,10 +28,15 @@ export const createReelInputSchema = z.object({
   name: z.string().max(255).nullable().optional(),
   prompt: z.string().max(5000).nullable().optional(),
   autoRun: z.boolean().optional(),
+  holdForUpload: z.boolean().optional(),
 })
 
 export const reelIdInputSchema = z.object({
   reelId: z.string().min(1),
+})
+
+export const completeUploadInputSchema = reelIdInputSchema.extend({
+  startRun: z.boolean().optional(),
 })
 
 export const pinActionTagSchema = z.enum([

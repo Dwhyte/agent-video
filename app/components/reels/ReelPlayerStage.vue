@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { PinActionTag } from '@prisma/client'
 import ReelPlayerHud, { type HudPin } from '~/components/reels/ReelPlayerHud.vue'
-import PlayerViewWrapper from '~/remotion/PlayerViewWrapper.vue'
 import type { RemotionInputProps } from '~/remotion/types'
 import { isImageMedia } from '~/lib/mediaKind'
+
+const PlayerViewWrapper = defineAsyncComponent(
+  () => import('~/remotion/PlayerViewWrapper.vue'),
+)
 
 const HUD_HIDE_DELAY_MS = 1200
 

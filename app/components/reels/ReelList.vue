@@ -5,6 +5,7 @@ import {
   reelActionVerb,
   reelIsActive,
   reelPosterCaption,
+  reelPosterSrc,
   reelRunProgress,
   reelRunProgressWidth,
   reelStateLine,
@@ -12,6 +13,8 @@ import {
   reelVersionTag,
 } from "~/lib/reel-labels";
 import { isImageMedia } from "~/lib/mediaKind";
+import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
+import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
 import type { ReelSummary } from "~/types/reel";
 
 const props = defineProps<{
@@ -26,6 +29,39 @@ const emit = defineEmits<{
   "run-signature": [reelId: string];
 }>();
 
+const backgroundUpload = useBackgroundReelUploadStore();
+const localSourcePreview = useLocalSourcePreviewStore();
+
+function sourceUploadPercent(reelId: string): number | null {
+  return backgroundUpload.progressFor(reelId);
+}
+
+function rowStateLine(reel: ReelSummary): string {
+  const percent = sourceUploadPercent(reel.id);
+
+  if (percent !== null) {
+    return `Uploading ${percent}%`;
+  }
+
+  return reelStateLine(reel);
+}
+
+function rowProgressWidth(reel: ReelSummary): string | null {
+  const percent = sourceUploadPercent(reel.id);
+
+  if (percent !== null) {
+    return `${percent}%`;
+  }
+
+  return reelRunProgressWidth(reel);
+}
+
+function showRowProgress(reel: ReelSummary): boolean {
+  return (
+    sourceUploadPercent(reel.id) !== null || reelRunProgress(reel) !== null
+  );
+}
+
 const ROW_STAGGER_CAP = 12;
 
 function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
@@ -36,15 +72,15 @@ function rowStaggerIndex(reelIndex: number): number {
   return Math.min(reelIndex, ROW_STAGGER_CAP);
 }
 
+function thumbSrc(reel: ReelSummary): string | null {
+  return reelPosterSrc(reel, localSourcePreview.urlFor(reel.id, 0));
+}
+
 function isStillPreview(reel: ReelSummary): boolean {
-  return isImageMedia(reel.mediaMimeType, reel.mediaUrl);
+  return isImageMedia(reel.mediaMimeType, thumbSrc(reel));
 }
 
 function handleRowClick(reel: ReelSummary): void {
-  if (reel.status === "uploaded") {
-    return;
-  }
-
   emit("open", reel.id);
 }
 
@@ -90,9 +126,6 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
       >
             <article
               class="border-border bg-card flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
-              :class="{
-                'cursor-default': reel.status === 'uploaded',
-              }"
               @click="handleRowClick(reel)"
             >
               <div
@@ -100,15 +133,15 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                 :class="{ 'opacity-60': reelIsActive(reel) }"
               >
                 <img
-                  v-if="reel.mediaUrl && isStillPreview(reel)"
-                  :src="reel.mediaUrl"
+                  v-if="thumbSrc(reel) && isStillPreview(reel)"
+                  :src="thumbSrc(reel)!"
                   alt=""
-                  class="size-full object-cover"
+                  class="pointer-events-none size-full object-cover"
                 />
                 <video
-                  v-else-if="reel.mediaUrl"
-                  :src="reel.mediaUrl"
-                  class="size-full object-cover"
+                  v-else-if="thumbSrc(reel)"
+                  :src="thumbSrc(reel)!"
+                  class="pointer-events-none size-full object-cover"
                   muted
                   playsinline
                   preload="metadata"
@@ -155,7 +188,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                           : 'text-foreground'
                     "
                   >
-                    {{ reelStateLine(reel) }}
+                    {{ rowStateLine(reel) }}
                   </span>
                   <template v-if="reelStateMeta(reel)">
                     <span class="text-muted-foreground shrink-0">·</span>
@@ -165,17 +198,17 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                   </template>
                 </p>
                 <div
-                  v-if="reelRunProgress(reel)"
+                  v-if="showRowProgress(reel)"
                   class="bg-muted mt-2 h-1 overflow-hidden rounded-full"
                   role="progressbar"
-                  :aria-valuenow="reelRunProgress(reel)!.current"
-                  :aria-valuemin="1"
-                  :aria-valuemax="reelRunProgress(reel)!.total"
-                  :aria-label="reelStateLine(reel)"
+                  :aria-valuenow="sourceUploadPercent(reel.id) ?? reelRunProgress(reel)?.current ?? 0"
+                  :aria-valuemin="sourceUploadPercent(reel.id) !== null ? 0 : 1"
+                  :aria-valuemax="sourceUploadPercent(reel.id) !== null ? 100 : (reelRunProgress(reel)?.total ?? 5)"
+                  :aria-label="rowStateLine(reel)"
                 >
                   <div
                     class="bg-primary h-full rounded-full transition-[width] duration-300 ease-out"
-                    :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+                    :style="{ width: rowProgressWidth(reel) ?? '0%' }"
                   />
                 </div>
               </div>

@@ -4,11 +4,16 @@ import { useDisplay } from "vuetify";
 import IconifyIcon from "~/components/IconifyIcon.vue";
 import ReelEditorRail from "~/components/reels/editor/ReelEditorRail.vue";
 import ReelTimeline from "~/components/reels/editor/ReelTimeline.vue";
+import ReelLoadingMediaDialog from "~/components/reels/ReelLoadingMediaDialog.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useReelChannel } from "~/composables/useReelChannel";
+import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
+import type { RemotionInputProps } from "~/remotion/types";
+import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
+import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
 import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
 
 definePageMeta({
@@ -27,6 +32,9 @@ const display = useDisplay();
 const { $trpc } = useNuxtApp();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const askStore = useReelAskStore();
+const localSourcePreview = useLocalSourcePreviewStore();
+const backgroundUpload = useBackgroundReelUploadStore();
+const { notifyReelsChanged } = useReelsRefresh();
 
 const reelId = computed(() => route.params.reelId as string);
 
@@ -42,7 +50,16 @@ const isPublishing = ref(false);
 const isDesktop = computed(() => display.mdAndUp.value);
 
 const reelStatus = computed(() => reel.value?.status);
-const sourceClips = computed(() => reel.value?.sourceClips ?? []);
+const sourceClips = computed(() => {
+  const clips = reel.value?.sourceClips ?? [];
+
+  return clips.map((clip) => ({
+    ...clip,
+    previewUrl:
+      localSourcePreview.urlFor(reelId.value, clip.sort) ?? clip.previewUrl,
+  }));
+});
+
 const composition = computed(
   () =>
     (reel.value?.currentVersion?.composition as
@@ -89,6 +106,27 @@ const selectedVersion = computed(() => {
   );
 });
 
+const playerMediaUrl = computed(
+  () =>
+    localSourcePreview.urlFor(reelId.value, 0) ??
+    selectedVersion.value?.mediaUrl ??
+    null,
+);
+
+const playerRemotionProps = computed((): RemotionInputProps | null => {
+  const props = selectedVersion.value?.remotionInputProps ?? null;
+
+  if (!props || !reel.value || reel.value.status === "uploading") {
+    return null;
+  }
+
+  return localSourcePreview.applyToRemotion(
+    reelId.value,
+    reel.value.sourceClips,
+    props,
+  );
+});
+
 const latestVersionNumber = computed(() => {
   if (!reel.value || reel.value.versions.length === 0) {
     return 0;
@@ -99,9 +137,40 @@ const latestVersionNumber = computed(() => {
   );
 });
 
+const uploadJob = computed(() => backgroundUpload.jobFor(reelId.value));
+
+const isUploadingSources = computed(
+  () =>
+    uploadJob.value?.status === "uploading" ||
+    uploadJob.value?.status === "finishing",
+);
+
+const uploadInterrupted = computed(
+  () =>
+    reel.value?.status === "uploading" &&
+    !uploadJob.value &&
+    !localSourcePreview.urlFor(reelId.value, 0),
+);
+
 const statusLabel = computed((): string => {
   if (!reel.value) {
     return "";
+  }
+
+  if (uploadJob.value?.status === "finishing") {
+    return "Finishing upload";
+  }
+
+  if (isUploadingSources.value) {
+    return `Uploading ${uploadJob.value?.progress ?? 0}%`;
+  }
+
+  if (uploadInterrupted.value) {
+    return "Upload interrupted";
+  }
+
+  if (reel.value.status === "uploading") {
+    return "Uploading";
   }
 
   if (reel.value.status === "processing" || timeline.isRunning.value) {
@@ -109,11 +178,15 @@ const statusLabel = computed((): string => {
   }
 
   if (reel.value.status === "failed") {
-    return "Run failed";
+    return uploadJob.value?.error ?? "Run failed";
   }
 
   if (reel.value.status === "approved") {
     return "Published";
+  }
+
+  if (reel.value.status === "uploaded") {
+    return "Ready to run";
   }
 
   return `Last run · v${latestVersionNumber.value}`;
@@ -129,6 +202,10 @@ const canInteract = computed(
     reel.value?.status === "ready" &&
     !isPublishing.value &&
     !timeline.isRunning.value,
+);
+
+const canPreviewLocal = computed(
+  () => Boolean(localSourcePreview.urlFor(reelId.value, 0)),
 );
 
 const hudPins = computed((): HudPin[] => {
@@ -226,12 +303,39 @@ useReelChannel(reelId, (event) => {
 });
 
 onBeforeUnmount(() => {
+  if (!backgroundUpload.isActive(reelId.value)) {
+    localSourcePreview.forget(reelId.value);
+  }
+
   resetAppHeader();
 });
 
 watch(
+  () => uploadJob.value?.status,
+  async (status, previous) => {
+    if (
+      status === previous ||
+      (status !== "complete" && status !== "failed")
+    ) {
+      return;
+    }
+
+    notifyReelsChanged();
+    await loadReel();
+  },
+);
+
+watch(
   () => route.params.reelId,
-  () => {
+  (nextId, previousId) => {
+    if (
+      typeof previousId === "string" &&
+      previousId !== nextId &&
+      !backgroundUpload.isActive(previousId)
+    ) {
+      localSourcePreview.forget(previousId);
+    }
+
     void loadReel();
   },
 );
@@ -241,6 +345,11 @@ function handlePinSelect(payload: {
   timestampStart: number;
 }): void {
   askStore.attachPin(payload);
+}
+
+async function cancelBackgroundUpload(): Promise<void> {
+  backgroundUpload.cancel(reelId.value);
+  await navigateTo("/reels");
 }
 
 async function publishReel(): Promise<void> {
@@ -261,6 +370,13 @@ async function publishReel(): Promise<void> {
 
 <template>
   <div class="flex h-full min-h-0 flex-col overflow-hidden">
+    <ReelLoadingMediaDialog
+      :model-value="isUploadingSources"
+      :progress="uploadJob?.progress ?? 0"
+      :finishing="uploadJob?.status === 'finishing'"
+      @cancel="cancelBackgroundUpload"
+    />
+
     <div v-if="isLoading" class="flex flex-1 items-center justify-center">
       <v-progress-circular indeterminate color="primary" />
     </div>
@@ -329,18 +445,39 @@ async function publishReel(): Promise<void> {
       </Teleport>
 
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <v-alert
+          v-if="uploadInterrupted"
+          type="warning"
+          variant="tonal"
+          rounded="lg"
+          class="mx-4 mt-3 md:mx-6"
+        >
+          Upload was interrupted. Refresh lost the original files — start a
+          new reel.
+        </v-alert>
+
+        <v-alert
+          v-else-if="uploadJob?.status === 'failed'"
+          type="error"
+          variant="tonal"
+          rounded="lg"
+          class="mx-4 mt-3 md:mx-6"
+        >
+          {{ uploadJob.error ?? "Upload failed. Try again." }}
+        </v-alert>
+
         <div
           class="flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
         >
           <ReelPlayerStage
             ref="playerStageRef"
             class="h-full min-h-0 w-auto shrink-0"
-            :media-url="selectedVersion?.mediaUrl ?? null"
+            :media-url="playerMediaUrl"
             :media-mime-type="selectedVersion?.mediaMimeType ?? null"
-            :remotion-input-props="selectedVersion?.remotionInputProps ?? null"
+            :remotion-input-props="playerRemotionProps"
             :duration-seconds="playerDuration"
             :status="reel.status"
-            :disabled="!canInteract"
+            :disabled="!canInteract && !canPreviewLocal"
             :pins="hudPins"
             @time-update="playerCurrentTime = $event"
             @playing-change="playerIsPlaying = $event"

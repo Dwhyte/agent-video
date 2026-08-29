@@ -3,9 +3,12 @@ import {
   reelCanOpenEditor,
   reelIsActive,
   reelPosterCaption,
+  reelPosterSrc,
   reelRunProgressWidth,
 } from '~/lib/reel-labels'
 import { isImageMedia } from '~/lib/mediaKind'
+import { useBackgroundReelUploadStore } from '~/stores/backgroundReelUpload'
+import { useLocalSourcePreviewStore } from '~/stores/localSourcePreview'
 import type { ReelSummary } from '~/types/reel'
 
 withDefaults(
@@ -28,8 +31,25 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
   return startingRunIds.has(reelId)
 }
 
+const backgroundUpload = useBackgroundReelUploadStore()
+const localSourcePreview = useLocalSourcePreviewStore()
+
+function posterSrc(reel: ReelSummary): string | null {
+  return reelPosterSrc(reel, localSourcePreview.urlFor(reel.id, 0))
+}
+
 function isStillPreview(reel: ReelSummary): boolean {
-  return isImageMedia(reel.mediaMimeType, reel.mediaUrl)
+  return isImageMedia(reel.mediaMimeType, posterSrc(reel))
+}
+
+function posterProgressWidth(reel: ReelSummary): string | null {
+  const percent = backgroundUpload.progressFor(reel.id)
+
+  if (percent !== null) {
+    return `${percent}%`
+  }
+
+  return reelRunProgressWidth(reel)
 }
 </script>
 
@@ -52,22 +72,21 @@ function isStillPreview(reel: ReelSummary): boolean {
       :style="{ '--stagger-index': index }"
     >
       <NuxtLink
-        v-if="reelCanOpenEditor(reel)"
         :to="`/reels/${reel.id}`"
-        class="block no-underline"
+        class="block cursor-pointer no-underline"
       >
         <div class="reel-poster-card__frame overflow-hidden rounded-2xl bg-shell-ink">
           <div class="relative aspect-9/16 w-[148px] md:w-[168px]">
             <img
-              v-if="reel.mediaUrl && isStillPreview(reel)"
-              :src="reel.mediaUrl"
+              v-if="posterSrc(reel) && isStillPreview(reel)"
+              :src="posterSrc(reel)!"
               alt=""
-              class="size-full object-cover opacity-80"
+              class="pointer-events-none size-full object-cover opacity-80"
             />
             <video
-              v-else-if="reel.mediaUrl"
-              :src="reel.mediaUrl"
-              class="size-full object-cover opacity-80"
+              v-else-if="posterSrc(reel)"
+              :src="posterSrc(reel)!"
+              class="pointer-events-none size-full object-cover opacity-80"
               muted
               playsinline
               preload="metadata"
@@ -76,52 +95,36 @@ function isStillPreview(reel: ReelSummary): boolean {
               <v-icon icon="lucide:clapperboard" size="28" class="text-white/40" />
             </div>
             <div
-              v-if="reelIsActive(reel) && reelRunProgressWidth(reel)"
-              class="bg-white/20 absolute inset-x-0 bottom-0 h-[3px]"
+              v-if="reelIsActive(reel) && posterProgressWidth(reel)"
+              class="bg-white/20 pointer-events-none absolute inset-x-0 bottom-0 h-[3px]"
             >
               <div
                 class="bg-primary h-full"
-                :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
+                :style="{ width: posterProgressWidth(reel) ?? '0%' }"
               />
-            </div>
-          </div>
-        </div>
-      </NuxtLink>
-
-      <div v-else>
-        <div class="reel-poster-card__frame overflow-hidden rounded-2xl bg-shell-ink">
-          <div class="relative aspect-9/16 w-[148px] md:w-[168px]">
-            <div class="flex size-full items-center justify-center bg-[#17171e]">
-              <v-icon icon="lucide:clapperboard" size="28" class="text-white/40" />
             </div>
             <div
-              v-if="reelIsActive(reel) && reelRunProgressWidth(reel)"
-              class="bg-white/20 absolute inset-x-0 bottom-0 h-[3px]"
+              v-if="!reelCanOpenEditor(reel)"
+              class="absolute inset-0 flex items-center justify-center"
             >
-              <div
-                class="bg-primary h-full"
-                :style="{ width: reelRunProgressWidth(reel) ?? '0%' }"
-              />
-            </div>
-            <div class="absolute inset-0 flex items-center justify-center">
               <v-btn
                 variant="flat"
                 color="primary"
                 size="small"
                 rounded="lg"
                 :loading="isStartingRun(reel.id, startingRunIds)"
-                @click="emit('run', reel.id)"
+                @click.prevent.stop="emit('run', reel.id)"
               >
                 Run
               </v-btn>
             </div>
           </div>
         </div>
-      </div>
 
-      <p class="text-muted-foreground mt-1.5 w-[148px] truncate text-sm md:w-[168px]">
-        {{ reelPosterCaption(reel) }}
-      </p>
+        <p class="text-muted-foreground mt-1.5 w-[148px] truncate text-sm md:w-[168px]">
+          {{ reelPosterCaption(reel) }}
+        </p>
+      </NuxtLink>
     </div>
   </TransitionGroup>
 </template>

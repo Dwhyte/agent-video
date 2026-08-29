@@ -229,7 +229,7 @@ export type ReelRunProgress = {
 }
 
 export function reelRunProgress(reel: ReelSummary): ReelRunProgress | null {
-  if (reel.status !== 'uploading' && reel.status !== 'processing') {
+  if (reel.status !== 'processing') {
     return null
   }
 
@@ -258,6 +258,22 @@ export function reelRunProgressWidth(reel: ReelSummary): string | null {
 
 export function reelCanOpenEditor(reel: ReelSummary): boolean {
   return reel.status !== 'uploaded'
+}
+
+/** Remote media is not on R2 yet — prefer a same-tab blob, else no poster. */
+export function reelPosterSrc(
+  reel: Pick<ReelSummary, 'status' | 'mediaUrl'>,
+  localUrl?: string | null,
+): string | null {
+  if (localUrl) {
+    return localUrl
+  }
+
+  if (reel.status === 'uploading') {
+    return null
+  }
+
+  return reel.mediaUrl
 }
 
 export function reelStatusColor(status: string): string {

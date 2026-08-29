@@ -3,10 +3,7 @@ import AppPaperDialog from "~/components/adaptive/AppPaperDialog.vue";
 import UploadSourceProgressRow from "~/components/create/UploadSourceProgressRow.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
-import {
-  UploadCancelledError,
-  useReelUpload,
-} from "~/composables/useReelUpload";
+import { useReelUpload } from "~/composables/useReelUpload";
 import {
   createPendingReelFile,
   formatFileSize,
@@ -18,37 +15,20 @@ import {
   type PendingReelFile,
   REEL_UPLOAD_ACCEPT,
   revokePendingReelFiles,
-  summarizeCaptionedSources,
   summarizePendingFiles,
 } from "~/lib/reelUpload";
 import { toUserMessage } from "~/lib/toUserMessage";
 
-type UploadPhase = "pick" | "uploading" | "ready";
+type UploadPhase = "pick" | "uploading";
 
 const ADD_VIDEO_SUBTITLE =
   "Many files in, one reel out. Pick every take you might use — unused ones stay in the bin.";
 
-const UPLOADING_SUBTITLE =
-  "Every file lands on the same reel. You will not get six reel cards.";
-
-const READY_SUBTITLE = "Opening the reel — the editor starts on picking takes.";
-
-const { $trpc } = useNuxtApp();
-const router = useRouter();
 const { uploadOpen, closeCreateUpload, consumePendingUploadFiles } =
   useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
-const {
-  isBusy,
-  isFinalizing,
-  canCancelUpload,
-  uploadError,
-  fileInput,
-  openUploadPicker,
-  uploadSelectedFiles,
-  cancelUpload,
-  resetCancelState,
-} = useReelUpload();
+const { isBusy, uploadError, fileInput, openUploadPicker, startBackgroundReel } =
+  useReelUpload();
 
 const prompt = ref("");
 const runSignatureNow = ref(true);
@@ -59,11 +39,8 @@ const isDragOver = ref(false);
 const sourceListEl = ref<HTMLElement | null>(null);
 
 const phase = ref<UploadPhase>("pick");
-const uploadedStorageKeys = ref<string[]>([]);
-const createdReelId = ref<string | null>(null);
-const cancelConfirmOpen = ref(false);
+const keepBlobUrls = ref(false);
 const discardConfirmOpen = ref(false);
-const isCancelling = ref(false);
 
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
 
@@ -77,74 +54,23 @@ function staggerDelay(index: number, stepMs = SOURCE_STAGGER_MS): string {
   return `${index * stepMs}ms`;
 }
 
-const dialogTitle = computed(() => {
-  if (phase.value === "uploading") {
-    return "Building one reel";
-  }
-
-  if (phase.value === "ready") {
-    return "Your reel is ready to run";
-  }
-
-  return "Add Video";
-});
-
-const dialogSubtitle = computed(() => {
-  if (phase.value === "uploading") {
-    return UPLOADING_SUBTITLE;
-  }
-
-  if (phase.value === "ready") {
-    return READY_SUBTITLE;
-  }
-
-  return ADD_VIDEO_SUBTITLE;
-});
-
-const listSummary = computed(() => {
-  if (phase.value === "ready") {
-    return summarizeCaptionedSources(pendingFiles.value);
-  }
-
-  return summarizePendingFiles(pendingFiles.value);
-});
-
-const listSummaryClass = computed(() =>
-  phase.value === "ready"
-    ? "text-success font-semibold text-sm"
-    : "text-body-sm font-medium text-[#111111]",
+const dialogTitle = computed(() =>
+  phase.value === "uploading" ? "Opening the reel" : "Add Video",
 );
 
-const rowVariant = computed(() => {
-  if (phase.value === "uploading") {
-    return "uploading" as const;
-  }
+const dialogSubtitle = computed(() => ADD_VIDEO_SUBTITLE);
 
-  if (phase.value === "ready") {
-    return "ready" as const;
-  }
+const listSummary = computed(() => summarizePendingFiles(pendingFiles.value));
 
-  return "pick" as const;
-});
+const listSummaryClass = "text-body-sm font-medium text-[#111111]";
 
-const doneUploadCount = computed(
-  () => pendingFiles.value.filter((file) => file.status === "done").length,
+const rowVariant = computed(() =>
+  phase.value === "uploading" ? ("uploading" as const) : ("pick" as const),
 );
 
 const uploadButtonLabel = computed(() => {
   if (phase.value === "uploading") {
-    const total = pendingFiles.value.length;
-    const done = doneUploadCount.value;
-
-    if (isFinalizing.value) {
-      return "Finishing reel…";
-    }
-
-    return `Importing ${Math.min(done + (canCancelUpload.value ? 1 : 0), total)} of ${total}…`;
-  }
-
-  if (phase.value === "ready") {
-    return "Open reel";
+    return "Opening reel…";
   }
 
   if (hasPendingFiles.value && runSignatureNow.value) {
@@ -170,11 +96,6 @@ const dialogCloseDisabled = computed(
   () => phase.value !== "pick" || isBusy.value,
 );
 
-const cancelConfirmBody = computed(
-  () =>
-    "This stops the import. Files already sent to storage will be removed when possible.",
-);
-
 watch(uploadOpen, (open) => {
   if (open) {
     resetDialogState();
@@ -189,17 +110,28 @@ watch(uploadOpen, (open) => {
   }
 
   window.removeEventListener("keydown", handleWindowKeydown);
-  revokePendingReelFiles(pendingFiles.value);
+
+  if (!keepBlobUrls.value) {
+    revokePendingReelFiles(pendingFiles.value);
+  }
+
+  keepBlobUrls.value = false;
   pendingFiles.value = [];
 });
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleWindowKeydown);
-  revokePendingReelFiles(pendingFiles.value);
+
+  if (!keepBlobUrls.value) {
+    revokePendingReelFiles(pendingFiles.value);
+  }
 });
 
 function resetDialogState(): void {
-  revokePendingReelFiles(pendingFiles.value);
+  if (!keepBlobUrls.value) {
+    revokePendingReelFiles(pendingFiles.value);
+  }
+
   pendingFiles.value = [];
   fileLimitError.value = null;
   uploadErrorMessage.value = null;
@@ -207,12 +139,8 @@ function resetDialogState(): void {
   runSignatureNow.value = true;
   isDragOver.value = false;
   phase.value = "pick";
-  uploadedStorageKeys.value = [];
-  createdReelId.value = null;
-  cancelConfirmOpen.value = false;
+  keepBlobUrls.value = false;
   discardConfirmOpen.value = false;
-  isCancelling.value = false;
-  resetCancelState();
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
@@ -352,17 +280,7 @@ function onUploadOpenChange(value: boolean): void {
 }
 
 function requestClose(): void {
-  if (phase.value === "uploading" && canCancelUpload.value) {
-    cancelConfirmOpen.value = true;
-    return;
-  }
-
-  if (phase.value === "ready") {
-    handleStayHere();
-    return;
-  }
-
-  if (isBusy.value) {
+  if (isBusy.value || phase.value === "uploading") {
     return;
   }
 
@@ -383,122 +301,38 @@ function handleCancel(): void {
   requestClose();
 }
 
-async function confirmCancelUpload(): Promise<void> {
-  isCancelling.value = true;
-
-  try {
-    cancelUpload();
-
-    const keys = [...uploadedStorageKeys.value];
-
-    if (keys.length > 0) {
-      await $trpc.uploads.discard.mutate({ storageKeys: keys });
-    }
-
-    uploadedStorageKeys.value = [];
-    createdReelId.value = null;
-    phase.value = "pick";
-    resetFilesToReady();
-    cancelConfirmOpen.value = false;
-    resetCancelState();
-  } finally {
-    isCancelling.value = false;
-  }
-}
-
-function markFileQueued(fileId: string): void {
-  pendingFiles.value = pendingFiles.value.map((file) =>
-    file.id === fileId ? { ...file, status: "uploading", progress: 0 } : file,
-  );
-}
-
-function updateFileProgress(fileId: string, percent: number): void {
-  pendingFiles.value = pendingFiles.value.map((file) => {
-    if (file.id !== fileId) {
-      return file;
-    }
-
-    return {
-      ...file,
-      status: percent >= 100 ? "done" : "uploading",
-      progress: percent,
-    };
-  });
-}
-
-function markFileUploaded(_fileId: string, storageKey: string): void {
-  uploadedStorageKeys.value = [...uploadedStorageKeys.value, storageKey];
-}
-
-function markFilesCaptioned(): void {
-  pendingFiles.value = pendingFiles.value.map((file) => ({
-    ...file,
-    status: "captioned",
-    progress: 100,
-  }));
-}
-
 async function handleUpload(): Promise<void> {
-  if (phase.value === "ready") {
-    await handleOpenReel();
-    return;
-  }
-
   if (!canUpload.value) {
     return;
   }
 
   uploadErrorMessage.value = null;
   fileLimitError.value = null;
-  uploadedStorageKeys.value = [];
-  createdReelId.value = null;
-
-  pendingFiles.value = pendingFiles.value.map((file) => ({
-    ...file,
-    status: "queued",
-    progress: 0,
-  }));
-
   phase.value = "uploading";
+  keepBlobUrls.value = true;
 
   try {
-    const reel = await uploadSelectedFiles(pendingFiles.value, {
+    const files = pendingFiles.value;
+    const reel = await startBackgroundReel(files, {
       prompt: prompt.value,
       autoRun: runSignatureNow.value,
-      onFileQueued: markFileQueued,
-      onFileProgress: updateFileProgress,
-      onFileUploaded: markFileUploaded,
     });
 
-    createdReelId.value = reel.id;
-    markFilesCaptioned();
-    phase.value = "ready";
+    pendingFiles.value = [];
     notifyReelsChanged();
+    await navigateTo(`/reels/${reel.id}`);
+    closeCreateUpload();
   } catch (error) {
-    if (error instanceof UploadCancelledError) {
-      return;
-    }
-
+    keepBlobUrls.value = false;
     phase.value = "pick";
     resetFilesToReady();
-    uploadErrorMessage.value = toUserMessage(error, "Upload failed. Try again.");
+    uploadErrorMessage.value = toUserMessage(
+      error,
+      "Could not start the reel. Try again.",
+    );
   }
 }
 
-function handleStayHere(): void {
-  notifyReelsChanged();
-  closeCreateUpload();
-}
-
-async function handleOpenReel(): Promise<void> {
-  if (!createdReelId.value) {
-    return;
-  }
-
-  notifyReelsChanged();
-  closeCreateUpload();
-  await router.push(`/reels/${createdReelId.value}`);
-}
 </script>
 
 <template>
@@ -598,20 +432,6 @@ async function handleOpenReel(): Promise<void> {
             </div>
           </div>
 
-          <v-alert
-            v-if="phase === 'ready'"
-            type="success"
-            variant="tonal"
-            density="compact"
-            rounded="lg"
-            icon="lucide:check"
-          >
-            {{ pendingFiles.length }}
-            {{ pendingFiles.length === 1 ? "source" : "sources" }} on one reel,
-            each captioned so you can find the take later. Unused ones stay in
-            the bin.
-          </v-alert>
-
           <template v-if="phase === 'pick'">
             <div class="space-y-1">
               <label class="text-body-sm font-medium text-[#111111]">
@@ -672,34 +492,17 @@ async function handleOpenReel(): Promise<void> {
             Run signature
           </span>
           <p class="text-muted-foreground text-xs leading-snug">
-            Costs one run. First pass starts on the reel.
+            Costs one run. First pass starts after footage lands.
           </p>
         </div>
       </div>
     </template>
 
     <template #footer>
-      <template v-if="phase === 'ready'">
-        <v-btn variant="tonal" rounded="lg" @click="handleStayHere">
-          Stay here
-        </v-btn>
-        <v-btn
-          variant="flat"
-          color="primary"
-          rounded="lg"
-          @click="handleOpenReel"
-        >
-          Open reel
-        </v-btn>
-      </template>
-
-      <template v-else>
         <v-btn
           variant="tonal"
           rounded="lg"
-          :disabled="
-            isFinalizing || (phase === 'uploading' && !canCancelUpload)
-          "
+          :disabled="isBusy || phase === 'uploading'"
           @click="handleCancel"
         >
           Cancel
@@ -762,7 +565,6 @@ async function handleOpenReel(): Promise<void> {
             </span>
           </span>
         </v-btn>
-      </template>
     </template>
 
     <input
@@ -774,44 +576,6 @@ async function handleOpenReel(): Promise<void> {
       @change="handleFileInput"
     />
   </AppPaperDialog>
-
-  <v-dialog
-    v-model="cancelConfirmOpen"
-    max-width="400"
-    persistent
-    scrim="rgba(0, 0, 0, 0.45)"
-  >
-    <v-card class="rounded-2xl bg-white">
-      <v-card-text class="px-5 pt-5 pb-2">
-        <p class="text-lg font-semibold tracking-tight text-[#111111]">
-          Cancel upload?
-        </p>
-        <p class="text-muted-foreground text-body-sm mt-2 leading-relaxed">
-          {{ cancelConfirmBody }}
-        </p>
-      </v-card-text>
-      <v-card-actions class="px-5 pt-2 pb-5">
-        <v-btn
-          variant="tonal"
-          rounded="lg"
-          :disabled="isCancelling"
-          @click="cancelConfirmOpen = false"
-        >
-          Keep uploading
-        </v-btn>
-        <v-spacer />
-        <v-btn
-          color="error"
-          variant="flat"
-          rounded="lg"
-          :loading="isCancelling"
-          @click="confirmCancelUpload"
-        >
-          Cancel upload
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
 
   <v-dialog
     v-model="discardConfirmOpen"

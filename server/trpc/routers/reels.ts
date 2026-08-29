@@ -1,7 +1,9 @@
 import {
   approveReel,
   createPin,
+  completeSourceUpload,
   createReelFromUpload,
+  failSourceUpload,
   getReelForUser,
   listReelsForUser,
   serializeReelDetail,
@@ -10,6 +12,7 @@ import {
   submitRevisionBatch,
 } from '../../services/reels/reelService'
 import {
+  completeUploadInputSchema,
   createPinInputSchema,
   createReelInputSchema,
   reelIdInputSchema,
@@ -43,10 +46,27 @@ export const reelsRouter = router({
             name: input.name,
             prompt: input.prompt,
             autoRun: input.autoRun,
+            holdForUpload: input.holdForUpload,
           },
         )
         return { id: reel.id, status: reel.status }
       }),
+    ),
+
+  completeUpload: protectedProcedure
+    .input(completeUploadInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () =>
+        completeSourceUpload(ctx.userId, input.reelId, {
+          startRun: input.startRun,
+        }),
+      ),
+    ),
+
+  failUpload: protectedProcedure
+    .input(reelIdInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => failSourceUpload(ctx.userId, input.reelId)),
     ),
 
   startFirstPass: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>

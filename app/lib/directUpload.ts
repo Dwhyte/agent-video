@@ -28,9 +28,12 @@ export type DirectUploadResult = {
   sizeBytes: number
 }
 
+export type AllocatedUploadSlot = DirectUploadResult
+
 export type DirectUploadOptions = {
   trpc: TrpcClient
   files: DirectUploadFile[]
+  slots?: AllocatedUploadSlot[]
   onFileQueued?: (fileId: string) => void
   onFileProgress?: UploadProgressHandler
   onFileUploaded?: (fileId: string, storageKey: string) => void
@@ -71,16 +74,10 @@ export function guessContentType(filename: string): string {
   }
 }
 
-export async function uploadFilesDirect(
-  options: DirectUploadOptions,
-): Promise<DirectUploadResult[]> {
-  const { trpc, files } = options
-
-  if (files.length === 0) {
-    throw new Error('No files selected.')
-  }
-
-  const capabilities = await trpc.uploads.capabilities.query()
+export async function allocateDirectUploadSlots(
+  trpc: TrpcClient,
+  files: DirectUploadFile[],
+): Promise<AllocatedUploadSlot[]> {
   const slots = await trpc.uploads.allocateStorageKeys.mutate({
     files: files.map((entry) => ({
       filename: entry.file.name,
@@ -92,6 +89,21 @@ export async function uploadFilesDirect(
   if (slots.length !== files.length) {
     throw new Error('Upload slots did not match selected files.')
   }
+
+  return slots
+}
+
+export async function uploadFilesDirect(
+  options: DirectUploadOptions,
+): Promise<DirectUploadResult[]> {
+  const { trpc, files } = options
+
+  if (files.length === 0) {
+    throw new Error('No files selected.')
+  }
+
+  const capabilities = await trpc.uploads.capabilities.query()
+  const slots = options.slots ?? await allocateDirectUploadSlots(trpc, files)
 
   const contentTypeByKey = new Map<string, string>()
 

@@ -723,6 +723,13 @@
     border-radius: inherit;
   }
 
+  .v-overlay__content.reel-loading-media-dialog {
+    overflow: hidden !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
   .app-desktop-header--bordered {
     box-shadow: none !important;
   }
