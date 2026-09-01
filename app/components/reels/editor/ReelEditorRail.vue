@@ -99,7 +99,7 @@ const commitTone = computed(() => {
               class="reel-rail-tab text-none"
               :class="
                 timeline.state.tab === 'script'
-                  ? 'bg-[#f2f2f5] text-[#5b50e8]'
+                  ? 'bg-[#f2f2f5] text-primary'
                   : 'bg-transparent text-[#565662]'
               "
               @click="timeline.state.tab = 'script'"
@@ -114,7 +114,7 @@ const commitTone = computed(() => {
               class="reel-rail-tab text-none"
               :class="
                 timeline.state.tab === 'unused'
-                  ? 'bg-[#f2f2f5] text-[#5b50e8]'
+                  ? 'bg-[#f2f2f5] text-primary'
                   : 'bg-transparent text-[#565662]'
               "
               @click="timeline.state.tab = 'unused'"
@@ -384,7 +384,7 @@ const commitTone = computed(() => {
                 class="w-[30px] shrink-0 pt-px text-[11px] font-semibold tabular-nums"
                 :class="
                   timeline.state.line === line.id
-                    ? 'text-[#5b50e8]'
+                    ? 'text-primary'
                     : 'text-[#c9c9d2]'
                 "
               >

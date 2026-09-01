@@ -45,7 +45,7 @@ const laneColor = computed(() => {
     case "music":
       return "#c2578c";
     default:
-      return "#5b50e8";
+      return "#2142e7";
   }
 });
 

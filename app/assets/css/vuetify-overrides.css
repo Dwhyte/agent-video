@@ -1037,7 +1037,7 @@
   .reel-editor-rail .reel-rail-expand--open.v-btn {
     border-color: #d9d9df !important;
     background: #f2f2f5 !important;
-    color: #5b50e8 !important;
+    color: var(--primary) !important;
   }
 
   .reel-editor-rail .reel-rail-commit.v-btn {
@@ -1057,18 +1057,18 @@
 
   .reel-editor-rail .reel-rail-commit--idle.v-btn {
     background: #fff !important;
-    color: #5b50e8 !important;
+    color: var(--primary) !important;
     border: 1px solid #d9d9df !important;
   }
 
   .reel-editor-rail .reel-rail-commit--structure.v-btn {
     background: #fff !important;
-    color: #5b50e8 !important;
+    color: var(--primary) !important;
     border: 1px solid #d9d9df !important;
   }
 
   .reel-editor-rail .reel-rail-commit--run.v-btn {
-    background: #5b50e8 !important;
+    background: var(--primary) !important;
     color: #fff !important;
     box-shadow: 0 2px 8px rgb(23 23 30 / 0.22) !important;
   }

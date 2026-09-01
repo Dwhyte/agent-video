@@ -300,7 +300,7 @@ function agentToneClass(reel: ReelSummary): string {
 }
 
 .reel-poster-card__link[data-state="ready"] .reel-poster-card__ring {
-  box-shadow: inset 0 0 0 1.5px #b9b2f4;
+  box-shadow: inset 0 0 0 1.5px var(--primary-edge);
 }
 
 .reel-poster-card__cap {
@@ -312,7 +312,7 @@ function agentToneClass(reel: ReelSummary): string {
   left: 14px;
   height: 2.5px;
   border-radius: 0 0 2px 2px;
-  background: #5b50e8;
+  background: var(--primary);
 }
 
 .reel-poster-card__link[data-state="ready"] .reel-poster-card__cap,
@@ -321,7 +321,7 @@ function agentToneClass(reel: ReelSummary): string {
 }
 
 .reel-poster-card__link[data-state="working"] .reel-poster-card__cap {
-  background: linear-gradient(90deg, transparent, #5b50e8, transparent);
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
   background-size: 220% 100%;
   animation: reel-poster-shim 1.4s linear infinite;
 }
@@ -363,11 +363,11 @@ function agentToneClass(reel: ReelSummary): string {
 
 .reel-poster-card__link[data-state="working"] .reel-poster-card__pill,
 .reel-poster-card__link[data-state="ready"] .reel-poster-card__pill {
-  color: #3e34bf;
+  color: var(--primary-deep);
 }
 
 .reel-poster-card__link[data-state="working"] .reel-poster-card__pill {
-  background: rgb(238 237 253 / 0.96);
+  background: color-mix(in srgb, var(--primary-soft) 96%, transparent);
 }
 
 .reel-poster-card__link[data-state="ready"] .reel-poster-card__pill {
@@ -376,7 +376,7 @@ function agentToneClass(reel: ReelSummary): string {
 
 .reel-poster-card__link[data-state="working"] .reel-poster-card__dot,
 .reel-poster-card__link[data-state="ready"] .reel-poster-card__dot {
-  background: #5b50e8;
+  background: var(--primary);
 }
 
 .reel-poster-card__link[data-state="working"] .reel-poster-card__dot {

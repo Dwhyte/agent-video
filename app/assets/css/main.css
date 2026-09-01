@@ -43,7 +43,7 @@
     --elevation-raised: var(--card);
     --elevation-raised-border: var(--line-soft);
     --shadow-raised: 0 2px 8px rgb(26 26 34 / 0.05);
-    --shadow-brand: 0 2px 8px rgb(91 80 232 / 0.35);
+    --shadow-brand: 0 2px 8px rgb(33 66 231 / 0.35);
     --shadow-chrome-header:
       0 1px 0 rgb(26 26 34 / 0.06), 0 2px 8px rgb(26 26 34 / 0.04);
     --marketing-hero: #fbfaff;
@@ -66,7 +66,7 @@
     --elevation-raised-border: var(--line-soft);
     --shadow-raised: none;
     --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.35);
-    --shadow-brand: 0 2px 8px rgb(91 80 232 / 0.35);
+    --shadow-brand: 0 2px 8px rgb(33 66 231 / 0.35);
     --shadow-chrome-header:
       0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px rgb(0 0 0 / 0.06);
     --shadow-chrome-sidebar:
@@ -568,10 +568,10 @@
 @keyframes ctaPulse {
   0%,
   100% {
-    box-shadow: 0 6px 18px rgb(91 80 232 / 0.34);
+    box-shadow: 0 6px 18px rgb(33 66 231 / 0.34);
   }
   50% {
-    box-shadow: 0 6px 28px rgb(91 80 232 / 0.6);
+    box-shadow: 0 6px 28px rgb(33 66 231 / 0.6);
   }
 }
 

@@ -126,7 +126,7 @@
 
   --shadow-raised: 0 2px 8px rgb(26 26 34 / 0.05);
   --shadow-overlay: 0 12px 32px rgb(26 26 34 / 0.12);
-  --shadow-brand: 0 2px 8px rgb(91 80 232 / 0.28);
+  --shadow-brand: 0 2px 8px rgb(33 66 231 / 0.28);
 
   --color-scan-bg: #08090a;
   --color-scan-fg: #f7f8f8;
@@ -170,7 +170,7 @@
     --elevation-raised-border: var(--line-soft);
     --shadow-raised: none;
     --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.35);
-    --shadow-brand: 0 2px 8px rgb(91 80 232 / 0.35);
+    --shadow-brand: 0 2px 8px rgb(33 66 231 / 0.35);
     --shadow-chrome-header: 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px rgb(0 0 0 / 0.06);
     --shadow-chrome-sidebar: 1px 0 0 rgb(255 255 255 / 0.05), 2px 0 10px rgb(0 0 0 / 0.05);
     --shadow-chrome-panel-end: -1px 0 0 rgb(255 255 255 / 0.05), -2px 0 10px rgb(0 0 0 / 0.05);
