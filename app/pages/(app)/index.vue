@@ -5,8 +5,6 @@ import AppActionButton from "~/components/AppActionButton.vue";
 import ReelLibraryFilters from "~/components/reels/ReelLibraryFilters.vue";
 import ReelList from "~/components/reels/ReelList.vue";
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
-import AppHeaderQueueActions from "~/components/shell/AppHeaderQueueActions.vue";
-import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useFirstName } from "~/composables/useFirstName";
 import { useGreeting } from "~/composables/useGreeting";
@@ -17,7 +15,6 @@ import { useReelsList } from "~/features/reels/queries";
 import {
   compareReelsForSort,
   reelFilterHaystack,
-  reelMatchesSignatureFilter,
   reelMatchesStatusFilter,
   reelMatchesTagFilter,
   type ReelSortDirection,
@@ -41,25 +38,18 @@ const firstName = useFirstName(user);
 const { greeting, greetingIcon, greetingColor } = useGreeting();
 const { openUploadDialog } = useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
-const { filterRowOpen, resetAppHeader } = useAppHeaderContext();
 const { showSnackbar } = useSnackbar();
 const pageView = usePageViewStore();
 const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
 
-const {
-  data: reelsData,
-  isPending,
-  refetch: refetchReels,
-} = useReelsList();
+const { data: reelsData, isPending, refetch: refetchReels } = useReelsList();
 const reels = computed(() => reelsData.value ?? []);
 const filterQuery = ref("");
 const statusFilter = ref<string | null>(null);
 const tagFilter = ref<string | null>(null);
-const signatureFilter = ref<string | null>(null);
 const sortField = ref<ReelSortField>("updatedAt");
 const sortDirection = ref<ReelSortDirection>("desc");
-const mobileFilterOpen = ref(false);
 const startingRunIds = ref<Set<string>>(new Set());
 
 const viewMode = computed({
@@ -75,7 +65,6 @@ const visibleReels = computed(() => {
   return mergedReels.value
     .filter((reel) => reelMatchesStatusFilter(reel, statusFilter.value))
     .filter((reel) => reelMatchesTagFilter(reel, tagFilter.value))
-    .filter((reel) => reelMatchesSignatureFilter(reel, signatureFilter.value))
     .filter((reel) => {
       if (needle === "") {
         return true;
@@ -116,8 +105,6 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  resetAppHeader();
-
   if (pollTimer) {
     clearInterval(pollTimer);
   }
@@ -155,90 +142,49 @@ async function startRun(reelId: string): Promise<void> {
 
 <template>
   <div class="flex min-h-full flex-1 flex-col">
-    <div v-if="!isDesktop" class="flex flex-col gap-3 px-4 pt-3">
-      <div class="flex items-center justify-end gap-2">
-        <v-btn
-          icon
-          variant="tonal"
-          rounded="lg"
-          density="comfortable"
-          class="reels-mobile-filter-toggle shrink-0"
-          :class="{ 'reels-mobile-filter-toggle--active': mobileFilterOpen }"
-          aria-label="Filter reels"
-          :aria-expanded="mobileFilterOpen"
-          @click="mobileFilterOpen = !mobileFilterOpen"
-        >
-          <v-icon icon="lucide:list-filter" size="18" />
-        </v-btn>
-        <AppActionButton
-          :block="false"
-          prepend-icon="lucide:plus"
-          @click="handleNewReel"
-        >
-          New reel
-        </AppActionButton>
-      </div>
-
-      <div
-        class="reels-filter-row"
-        :class="{ 'reels-filter-row--open': mobileFilterOpen }"
-      >
-        <div class="reels-filter-row__inner min-h-0 overflow-hidden">
-          <ReelLibraryFilters
-            v-model:status="statusFilter"
-            v-model:tag="tagFilter"
-            v-model:signature="signatureFilter"
-            v-model:sort-field="sortField"
-            v-model:sort-direction="sortDirection"
-            :reels="mergedReels"
-          />
-        </div>
-      </div>
-    </div>
-
-    <div class="app-page-shell flex flex-1 flex-col gap-4 pt-8 md:pt-12">
-      <div class="flex flex-col gap-3">
+    <div class="app-page-shell flex flex-1 flex-col gap-6 pt-8 md:pt-12">
+      <div class="flex flex-col gap-4">
         <div class="flex items-center justify-between gap-3">
-          <h1 class="app-page-title flex min-w-0 items-center gap-2.5">
-            <v-icon :icon="greetingIcon" :class="greetingColor" size="28" />
-            <span class="truncate">{{ greeting }}, {{ firstName }}</span>
+          <h1
+            class="app-page-title font-bold flex min-w-0 items-center gap-2.5"
+          >
+            My Library
           </h1>
 
-          <div v-if="isDesktop" class="flex shrink-0 items-center gap-1.5">
-            <AppHeaderQueueActions
-              v-model:query="filterQuery"
-              v-model:view="viewMode"
-              show-filter-button
-            />
+          <div class="flex shrink-0 items-center gap-1.5">
             <v-btn
-              variant="tonal"
+              v-if="isDesktop"
+              variant="flat"
               rounded="lg"
               color="primary"
-              density="comfortable"
+              density="compact"
+              height="32"
               aria-label="New reel"
               @click="handleNewReel"
+              prepend-icon="lucide:plus"
             >
               New reel
             </v-btn>
+            <AppActionButton
+              v-else
+              :block="false"
+              prepend-icon="lucide:plus"
+              variant="tonal"
+              @click="handleNewReel"
+            >
+              New reel
+            </AppActionButton>
           </div>
         </div>
 
-        <div
-          v-if="isDesktop"
-          class="reels-filter-row"
-          :class="{ 'reels-filter-row--open': filterRowOpen }"
-        >
-          <div class="reels-filter-row__inner min-h-0 overflow-hidden">
-            <ReelLibraryFilters
-              v-model:status="statusFilter"
-              v-model:tag="tagFilter"
-              v-model:signature="signatureFilter"
-              v-model:sort-field="sortField"
-              v-model:sort-direction="sortDirection"
-              :reels="mergedReels"
-            />
-          </div>
-        </div>
+        <ReelLibraryFilters
+          v-model:status="statusFilter"
+          v-model:tag="tagFilter"
+          v-model:sort-field="sortField"
+          v-model:sort-direction="sortDirection"
+          v-model:view="viewMode"
+          :reels="mergedReels"
+        />
       </div>
 
       <div
@@ -293,33 +239,9 @@ async function startRun(reelId: string): Promise<void> {
   transform: translateY(6px);
 }
 
-.reels-mobile-filter-toggle {
-  color: var(--muted-foreground);
-}
-
-.reels-mobile-filter-toggle--active {
-  background-color: var(--foreground) !important;
-  color: var(--background) !important;
-}
-
-.reels-mobile-filter-toggle--active :deep(.v-btn__overlay) {
-  opacity: 0;
-}
-
-.reels-filter-row {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 180ms ease;
-}
-
-.reels-filter-row--open {
-  grid-template-rows: 1fr;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .reel-grid-empty-enter-active,
-  .reel-grid-empty-leave-active,
-  .reels-filter-row {
+  .reel-grid-empty-leave-active {
     transition: none;
   }
 }

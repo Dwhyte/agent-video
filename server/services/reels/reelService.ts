@@ -466,6 +466,10 @@ export async function serializeReelSummary(
     (sum, clip) => sum + sizeBytesToNumber(clip.sizeBytes),
     0,
   )
+  const durationSeconds = reel.sourceClips.reduce(
+    (sum, clip) => sum + (clip.durationSeconds ?? 0),
+    0,
+  )
 
   return {
     id: reel.id,
@@ -486,6 +490,7 @@ export async function serializeReelSummary(
     signatureLabel,
     sourceCount: reel._count.sourceClips,
     sourceBytesTotal,
+    durationSeconds: durationSeconds > 0 ? durationSeconds : null,
     runPhase: latestRun?.phase ?? null,
   }
 }

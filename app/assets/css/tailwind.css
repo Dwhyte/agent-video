@@ -1,7 +1,8 @@
 @import './tokens/index.css';
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 
-@source "../../";
+@source "../../**/*.{vue,ts,tsx}";
+@source not "../../assets/css/**";
 
 @custom-variant light (&:where(.v-theme--light, .v-theme--light *));
 @custom-variant dark (&:where(.v-theme--dark, .v-theme--dark *));

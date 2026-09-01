@@ -12,6 +12,7 @@ export type ReelSummary = {
   signatureLabel: string | null
   sourceCount: number
   sourceBytesTotal: number
+  durationSeconds: number | null
   runPhase: string | null
 }
 

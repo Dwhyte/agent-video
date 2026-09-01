@@ -4,12 +4,12 @@ import {
   formatReelRelativeTime,
   reelActionVerb,
   reelIsActive,
-  reelPosterCaption,
   reelPosterSrc,
   reelRunProgress,
   reelRunProgressWidth,
   reelStateLine,
   reelStateMeta,
+  reelTitle,
   reelVersionTag,
 } from "~/lib/reel-labels";
 import { isImageMedia } from "~/lib/mediaKind";
@@ -161,7 +161,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
               <div class="reel-row__body min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-2">
                   <p class="text-foreground truncate text-[13px] font-medium">
-                    {{ reelPosterCaption(reel) }}
+                    {{ reelTitle(reel) }}
                   </p>
                   <span
                     v-if="reelVersionTag(reel)"

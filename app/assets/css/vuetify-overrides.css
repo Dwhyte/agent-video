@@ -410,16 +410,24 @@
     opacity: 0;
   }
 
-  .side-nav-item.v-list-item:hover:not(.v-list-item--disabled) > .v-list-item__overlay {
-    opacity: calc(
-      var(--v-hover-opacity) * var(--v-theme-overlay-multiplier)
-    );
+  .side-nav-item.v-list-item:hover:not(.v-list-item--disabled)
+    > .v-list-item__overlay {
+    opacity: calc(var(--v-hover-opacity) * var(--v-theme-overlay-multiplier));
   }
 
-  /* .side-nav-item.v-list-item--active {
-    background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
-    color: var(--foreground);
-  } */
+  .side-nav-item--active.v-list-item {
+    background-color: var(--primary-soft) !important;
+    color: var(--primary);
+  }
+
+  .side-nav-item--active.v-list-item .v-list-item-title,
+  .side-nav-item--active.v-list-item .v-icon {
+    color: var(--primary) !important;
+  }
+
+  .side-nav-item--active.v-list-item .v-list-item-title {
+    font-weight: 700 !important;
+  }
 
   .lead-filter-tabs {
     border-bottom: 1px solid var(--border);
@@ -740,36 +748,23 @@
 
   .app-header-filter-field {
     flex: 0 0 auto;
-  }
-
-  .app-header-filter-field .v-field {
-    min-height: 36px !important;
-    background-color: var(--muted) !important;
-    box-shadow: none !important;
-  }
-
-  .app-header-filter-field .v-field__input {
-    min-height: 36px;
-    padding-block: 0;
-    font-size: 13px;
-    letter-spacing: -0.01em;
-  }
-
-  .app-header-filter-field .v-field__prepend-inner {
-    padding-inline-start: 4px;
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
   }
 
   /**
-   * Dense form controls — 13px + 32px height.
-   * Must cover teleported overlays (dialogs/menus live outside .app-layout).
-   * Auth/onboarding keep their own .auth-field rules (15px / 52px).
+   * Dense form controls — 13px + 32px height (past compact density).
+   * Fill/outline comes from the field's variant. Auth/onboarding keep
+   * their own .auth-field rules (15px / 52px).
    *
    * Vuetify compact outlined uses asymmetric padding:
    *   padding-top  = --v-input-padding-top (8px)
    *   padding-bottom = --v-field-padding-bottom (8px)
    * Shrinking font-size without zeroing those vars drops the text.
    */
-  .v-application:not(.auth-layout):not(.onboarding-layout) .v-input--density-compact,
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-input--density-compact,
   .v-overlay__content .v-input--density-compact {
     --v-input-control-height: var(--app-field-min-height);
     --v-input-padding-top: 0px;
@@ -780,7 +775,14 @@
     font-size: var(--app-field-font-size);
   }
 
-  .v-application:not(.auth-layout):not(.onboarding-layout) .v-input--density-compact .v-field,
+  .v-application:not(.auth-layout):not(.onboarding-layout) .v-field,
+  .v-overlay__content .v-field {
+    min-height: var(--app-field-min-height) !important;
+  }
+
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-input--density-compact
+    .v-field,
   .v-overlay__content .v-input--density-compact .v-field {
     --v-field-padding-top: 0px;
     --v-field-padding-bottom: 0px;
@@ -825,7 +827,9 @@
     line-height: var(--text-body-sm--line-height, 1.35);
   }
 
-  .v-application:not(.auth-layout):not(.onboarding-layout) .v-textarea .v-textarea__sizer,
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-textarea
+    .v-textarea__sizer,
   .v-overlay__content .v-textarea .v-textarea__sizer {
     position: absolute;
     visibility: hidden;
@@ -863,13 +867,17 @@
     font-size: var(--app-field-font-size);
   }
 
-  .v-application:not(.auth-layout):not(.onboarding-layout) .v-alert .v-alert__content,
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .v-alert
+    .v-alert__content,
   .v-overlay__content .v-alert .v-alert__content {
     font-size: var(--app-field-font-size);
   }
 
   /* Special surfaces — restore after dense defaults */
-  .reel-ask-composer .v-field {
+  .v-application:not(.auth-layout):not(.onboarding-layout)
+    .reel-ask-composer
+    .v-field {
     min-height: 44px !important;
   }
 
@@ -880,17 +888,6 @@
     padding-block: 11px !important;
     padding-inline: 16px 8px;
     line-height: 1.25;
-    font-size: 13px !important;
-  }
-
-  .app-header-filter-field .v-field {
-    min-height: 36px !important;
-  }
-
-  .app-header-filter-field input.v-field__input {
-    min-height: 36px;
-    height: 36px;
-    line-height: 36px;
     font-size: 13px !important;
   }
 
@@ -916,12 +913,22 @@
 
   .v-overlay__content.app-field-menu .v-list-item--active,
   .v-overlay__content.app-selector-menu .v-list-item--active {
-    background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+    background: color-mix(
+      in srgb,
+      var(--foreground) 6%,
+      transparent
+    ) !important;
   }
 
-  .v-overlay__content.app-field-menu .v-list-item:hover:not(.v-list-item--disabled),
-  .v-overlay__content.app-selector-menu .v-list-item:hover:not(.v-list-item--disabled) {
-    background: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
+  .v-overlay__content.app-field-menu
+    .v-list-item:hover:not(.v-list-item--disabled),
+  .v-overlay__content.app-selector-menu
+    .v-list-item:hover:not(.v-list-item--disabled) {
+    background: color-mix(
+      in srgb,
+      var(--foreground) 4%,
+      transparent
+    ) !important;
   }
 
   .app-selector-activator.v-btn {
@@ -938,7 +945,11 @@
   }
 
   .app-selector-activator.v-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--foreground) 6%, var(--muted)) !important;
+    background: color-mix(
+      in srgb,
+      var(--foreground) 6%,
+      var(--muted)
+    ) !important;
   }
 
   .app-selector-activator.v-btn .v-btn__content {
@@ -955,7 +966,9 @@
     background-color: #fff !important;
   }
 
-  .v-application .v-navigation-drawer.reel-editor-rail .v-navigation-drawer__content {
+  .v-application
+    .v-navigation-drawer.reel-editor-rail
+    .v-navigation-drawer__content {
     overflow: hidden;
     padding: 0;
   }
@@ -1064,12 +1077,35 @@
     background: #f2f2f5 !important;
     color: #9a9aa6 !important;
   }
-
 }
 
 /* Unlayered so this beats Vuetify theme `background` (vuetify/styles loads last). */
 .v-application.app-layout {
   background-color: var(--elevation-canvas, #fcfcfd);
+}
+
+/**
+ * Header search must match the adjacent 32px v-btn. Unlayered + literal
+ * px so this beats `@layer vuetify-components` (vuetify/styles loads last)
+ * and does not depend on @theme inline tokens.
+ */
+.app-header-filter-field.v-input,
+.app-header-filter-field .v-input__control,
+.app-header-filter-field .v-field,
+.app-header-filter-field .v-field__field,
+.app-header-filter-field .v-field__input,
+.app-header-filter-field input.v-field__input {
+  box-sizing: border-box;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+}
+
+.app-header-filter-field .v-field__input,
+.app-header-filter-field input.v-field__input {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 32px !important;
 }
 
 .v-application.app-layout .v-main,
@@ -1078,8 +1114,8 @@
 }
 
 :root {
-  --v-font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --v-font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --v-font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --v-font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 html,

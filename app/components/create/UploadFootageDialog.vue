@@ -25,9 +25,15 @@ const ADD_VIDEO_SUBTITLE =
 const { uploadOpen, closeCreateUpload, consumePendingUploadFiles } =
   useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
-const { isBusy, uploadError, fileInput, openUploadPicker, startBackgroundReel } =
-  useReelUpload();
+const {
+  isBusy,
+  uploadError,
+  fileInput,
+  openUploadPicker,
+  startBackgroundReel,
+} = useReelUpload();
 
+const name = ref("");
 const prompt = ref("");
 const pendingFiles = ref<PendingReelFile[]>([]);
 const fileLimitError = ref<string | null>(null);
@@ -41,7 +47,10 @@ const skipDialogTransition = ref(false);
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
 
 const hasDraftWork = computed(
-  () => pendingFiles.value.length > 0 || prompt.value.trim() !== "",
+  () =>
+    pendingFiles.value.length > 0 ||
+    name.value.trim() !== "" ||
+    prompt.value.trim() !== "",
 );
 
 const SOURCE_STAGGER_MS = 60;
@@ -54,7 +63,9 @@ const listSummary = computed(() => summarizePendingFiles(pendingFiles.value));
 
 const listSummaryClass = "text-body-sm font-medium text-[#111111]";
 
-const canUpload = computed(() => pendingFiles.value.length > 0 && !isBusy.value);
+const canUpload = computed(
+  () => pendingFiles.value.length > 0 && !isBusy.value,
+);
 
 watch(uploadOpen, (open) => {
   if (open) {
@@ -95,6 +106,7 @@ function resetDialogState(): void {
   pendingFiles.value = [];
   fileLimitError.value = null;
   uploadErrorMessage.value = null;
+  name.value = "";
   prompt.value = "";
   isDragOver.value = false;
   keepBlobUrls.value = false;
@@ -273,6 +285,7 @@ async function handleUpload(): Promise<void> {
   try {
     const files = pendingFiles.value;
     const reel = await startBackgroundReel(files, {
+      name: name.value,
       prompt: prompt.value,
       autoRun: true,
     });
@@ -382,6 +395,26 @@ async function handleUpload(): Promise<void> {
 
           <div class="space-y-1">
             <label class="text-body-sm font-medium text-[#111111]">
+              Name for this reel
+              <span class="text-muted-foreground font-normal">— optional</span>
+            </label>
+            <v-text-field
+              v-model="name"
+              placeholder="Tuesday reel"
+              variant="outlined"
+              density="comfortable"
+              hide-details
+              single-line
+              persistent-placeholder
+              rounded="lg"
+              maxlength="255"
+              :disabled="isBusy"
+              aria-label="Name for this reel"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-body-sm font-medium text-[#111111]">
               Direction for this reel
               <span class="text-muted-foreground font-normal"
                 >— optional, on top of your house SignatureBook</span
@@ -390,10 +423,12 @@ async function handleUpload(): Promise<void> {
             <v-textarea
               v-model="prompt"
               placeholder="Lead with the objection, keep it under 25 seconds..."
+              variant="outlined"
               auto-grow
               no-resize
-              rows="1"
-              max-rows="1"
+              rows="4"
+              max-rows="4"
+              rounded="lg"
               :disabled="isBusy"
               aria-label="Direction for this reel"
             />
@@ -421,7 +456,12 @@ async function handleUpload(): Promise<void> {
     </div>
 
     <template #footer>
-      <v-btn variant="tonal" rounded="lg" :disabled="isBusy" @click="handleCancel">
+      <v-btn
+        variant="tonal"
+        rounded="lg"
+        :disabled="isBusy"
+        @click="handleCancel"
+      >
         Cancel
       </v-btn>
       <v-btn

@@ -1,4 +1,3 @@
-import { formatFileSize } from '~/lib/reelUpload'
 import type { ReelSummary } from '~/types/reel'
 
 export type ReelBucket =
@@ -86,16 +85,96 @@ export function reelTitle(
     return trimmedName
   }
 
-  const relative = formatReelRelativeTime(reel.createdAt)
-  const size = formatFileSize(reel.sourceBytesTotal ?? 0)
+  return 'Untitled reel'
+}
 
-  return `${relative} · ${size}`
+export const REEL_POSTER_CARD_WIDTH = 269
+export const REEL_POSTER_CARD_HEIGHT = 440
+
+export type ReelPosterState = 'working' | 'ready' | 'raw' | 'live' | 'failed'
+
+export function reelPosterState(status: string): ReelPosterState {
+  if (status === 'uploading' || status === 'processing') {
+    return 'working'
+  }
+
+  if (status === 'ready') {
+    return 'ready'
+  }
+
+  if (status === 'approved') {
+    return 'live'
+  }
+
+  if (status === 'uploaded') {
+    return 'raw'
+  }
+
+  return 'failed'
+}
+
+export function reelPosterStateLabel(state: ReelPosterState): string {
+  switch (state) {
+    case 'working':
+      return 'Cutting'
+    case 'ready':
+      return 'New cut'
+    case 'raw':
+      return 'Not cut'
+    case 'live':
+      return 'Posted'
+    case 'failed':
+      return 'Failed'
+  }
 }
 
 export function reelPosterCaption(
-  reel: Pick<ReelSummary, 'createdAt' | 'sourceBytesTotal'>,
+  reel: Pick<ReelSummary, 'createdAt' | 'sourceCount'>,
 ): string {
-  return `${formatReelRelativeTime(reel.createdAt)} · ${formatFileSize(reel.sourceBytesTotal ?? 0)}`
+  const count = reel.sourceCount ?? 0
+  const shots = count === 1 ? '1 shot' : `${count} shots`
+
+  return `${formatReelCardAge(reel.createdAt)} · ${shots}`
+}
+
+export function reelPosterAgentLine(reel: ReelSummary): string | null {
+  const state = reelPosterState(reel.status)
+  const headline = reel.agentHeadline?.trim()
+
+  if (state === 'live') {
+    return null
+  }
+
+  if (headline) {
+    return headline
+  }
+
+  if (state === 'working') {
+    return reel.status === 'uploading' ? 'Uploading' : 'Cutting…'
+  }
+
+  if (state === 'raw') {
+    const count = reel.sourceCount ?? 0
+    const clips = count === 1 ? '1 clip' : `${count} clips`
+
+    return `${clips} in, nothing cut yet`
+  }
+
+  if (state === 'failed') {
+    return 'Run failed'
+  }
+
+  return null
+}
+
+export function reelPosterVersion(reel: Pick<ReelSummary, 'latestVersionNumber'>): string | null {
+  const version = reel.latestVersionNumber
+
+  if (version === null || version === undefined) {
+    return null
+  }
+
+  return `v${version}`
 }
 
 export function reelVersionTag(reel: ReelSummary): string | null {
@@ -339,6 +418,45 @@ export function formatReelRelativeTime(value: string): string {
   })
 }
 
+export function formatReelCardAge(value: string): string {
+  const then = new Date(value).getTime()
+  const now = Date.now()
+  const diffMs = now - then
+
+  if (diffMs < 60_000) {
+    return 'now'
+  }
+
+  const minutes = Math.floor(diffMs / 60_000)
+
+  if (minutes < 60) {
+    return `${minutes}m`
+  }
+
+  const hours = Math.floor(minutes / 60)
+
+  if (hours < 24) {
+    return `${hours}h`
+  }
+
+  const days = Math.floor(hours / 24)
+
+  if (days < 7) {
+    return `${days}d`
+  }
+
+  const weeks = Math.floor(days / 7)
+
+  if (weeks < 8) {
+    return `${weeks}w`
+  }
+
+  return new Date(value).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+  })
+}
+
 export function reelFilterHaystack(reel: ReelSummary): string {
   return [
     reelTitle(reel),
@@ -361,17 +479,6 @@ export function reelMatchesTagFilter(
   }
 
   return (reel.tags ?? []).includes(tag)
-}
-
-export function reelMatchesSignatureFilter(
-  reel: ReelSummary,
-  signature: string | null,
-): boolean {
-  if (signature === null) {
-    return true
-  }
-
-  return reel.signatureLabel === signature
 }
 
 export type ReelSortField = 'updatedAt' | 'createdAt' | 'size'

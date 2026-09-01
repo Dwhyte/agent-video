@@ -9,6 +9,16 @@ const packageRoot = dirname(fileURLToPath(import.meta.url));
 const certPath = resolve(packageRoot, "certs/cert.pem");
 const keyPath = resolve(packageRoot, "certs/key.pem");
 
+const watchIgnored = [
+  "**/app/remotion/tsconfig.json",
+  "**/.nuxt/**",
+  "**/.output/**",
+  "**/.trigger/**",
+  "**/.data/**",
+  "**/.turbo/**",
+  "**/.cursor/**",
+];
+
 const isDev = process.env.NODE_ENV !== "production";
 const wantLocalHttps = process.env.NUXT_DEV_HTTPS === "1";
 const localHttps =
@@ -121,7 +131,7 @@ export default defineNuxtConfig({
 
   watchers: {
     chokidar: {
-      ignored: ["**/app/remotion/tsconfig.json"],
+      ignored: watchIgnored,
     },
   },
 
@@ -154,7 +164,7 @@ export default defineNuxtConfig({
       https: localHttps ?? undefined,
       hmr: localHttps ? { protocol: "wss" } : undefined,
       watch: {
-        ignored: ["**/app/remotion/tsconfig.json"],
+        ignored: watchIgnored,
       },
     },
     plugins: [

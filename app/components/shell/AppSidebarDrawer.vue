@@ -111,7 +111,9 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     extra,
   ].filter(Boolean);
 
-  if (!active && !disabled) {
+  if (active) {
+    classes.push("side-nav-item--active");
+  } else if (!disabled) {
     classes.push("side-nav-item--inactive");
   }
 
@@ -135,11 +137,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
         <AppUserMenu />
 
         <div class="px-3">
-          <v-text-field
-            placeholder="Search"
-            density="compact"
-            variant="outlined"
-          >
+          <v-text-field placeholder="Search" variant="outlined">
             <template #prepend-inner>
               <v-icon size="20"> lucide:search </v-icon>
             </template>
@@ -169,7 +167,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
                 :active="false"
                 :class="navItemClass(item.active, item.disabled)"
               >
-                <v-list-item-title class="flex items-center gap-2">
+                <v-list-item-title class="flex items-center gap-2 font-bold">
                   <v-icon
                     v-if="item.icon"
                     class="opacity-100"
