@@ -86,20 +86,28 @@ const footerItems = computed(() =>
   appSideNavFooterItems.map((item) => resolveItem(item, route.path)),
 );
 
-watch(
-  isDesktop,
-  (desktop) => {
-    drawerOpen.value = desktop;
-  },
-  { immediate: true },
-);
+const overlay = computed(() => route.meta.appSidebarOverlay === true);
+
+function syncDrawerOpenState(): void {
+  if (!isDesktop.value || overlay.value) {
+    drawerOpen.value = false;
+    return;
+  }
+
+  drawerOpen.value = true;
+}
+
+watch([isDesktop, overlay], syncDrawerOpenState, { immediate: true });
 
 watch(
   () => route.path,
   () => {
-    if (!isDesktop.value) {
+    if (!isDesktop.value || overlay.value) {
       drawerOpen.value = false;
+      return;
     }
+
+    drawerOpen.value = true;
   },
 );
 
@@ -127,7 +135,8 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     order="1"
     class="surface-chrome-sidebar"
     :width="DRAWER_WIDTH"
-    :temporary="!isDesktop"
+    :temporary="!isDesktop || overlay"
+    :disable-resize-watcher="overlay"
     :rail="SIDEBAR_RAIL"
     :rail-width="RAIL_WIDTH"
     :expand-on-hover="EXPAND_ON_HOVER"

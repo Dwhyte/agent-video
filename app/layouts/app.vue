@@ -8,6 +8,7 @@ import AppBottomNav from '~/components/shell/AppBottomNav.vue'
 import AppDesktopHeader from '~/components/shell/AppDesktopHeader.vue'
 import AppSidebarDrawer from '~/components/shell/AppSidebarDrawer.vue'
 import SignatureBookDialog from '~/components/shell/SignatureBookDialog.vue'
+import { APP_OPEN_NAV_KEY } from '~/constants/appShell'
 import { useCreateSheet } from '~/composables/useCreateSheet'
 import { useAppRealtime } from '~/composables/useAppRealtime'
 import { useMe } from '~/features/auth/queries'
@@ -26,6 +27,7 @@ const { openUploadDialog } = useCreateSheet()
 
 const isDesktop = computed(() => display.mdAndUp.value)
 const hideAppHeader = computed(() => Boolean(route.meta.hideAppHeader))
+const showAppHeader = computed(() => isDesktop.value && !hideAppHeader.value)
 const hideBottomNav = ref(Boolean(route.meta.hideBottomNav))
 const mainScrollRef = ref<HTMLElement | null>(null)
 let chromeTimer: ReturnType<typeof setTimeout> | null = null
@@ -55,8 +57,10 @@ watch(
   () => {
     mainScrollRef.value?.scrollTo({ top: 0 })
 
-    if (!isDesktop.value) {
+    if (!isDesktop.value || route.meta.appSidebarOverlay) {
       drawerOpen.value = false
+    } else if (isDesktop.value) {
+      drawerOpen.value = true
     }
   },
 )
@@ -70,11 +74,13 @@ onBeforeUnmount(() => {
 function openNav(): void {
   drawerOpen.value = true
 }
+
+provide(APP_OPEN_NAV_KEY, openNav)
 </script>
 
 <template>
   <v-app id="app" class="app-layout h-svh overflow-hidden">
-    <AppDesktopHeader v-if="isDesktop && !hideAppHeader" />
+    <AppDesktopHeader v-if="showAppHeader" @open-nav="openNav" />
     <AppSidebarDrawer v-model="drawerOpen" />
     <v-main class="app-main-canvas flex h-dvh flex-col overflow-hidden">
       <div

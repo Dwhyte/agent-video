@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { useDisplay } from "vuetify";
-
 import IconifyIcon from "~/components/IconifyIcon.vue";
+import ReelEditorHeader from "~/components/reels/editor/ReelEditorHeader.vue";
 import ReelEditorRail from "~/components/reels/editor/ReelEditorRail.vue";
-import ReelTimeline from "~/components/reels/editor/ReelTimeline.vue";
 import ReelLoadingMediaDialog from "~/components/reels/ReelLoadingMediaDialog.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
+import { appWorkspaceLabel } from "~/constants/appNav";
 import { useReelChannel } from "~/composables/useReelChannel";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
@@ -20,16 +19,18 @@ import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
 definePageMeta({
   layout: "app",
   middleware: ["auth"],
+  hideAppHeader: true,
   hideBottomNav: true,
+  appSidebarOverlay: true,
   appHeaderMode: "stack",
   appHeaderBackTo: "/",
+  appHeaderBackButton: false,
   appHeaderLayout: "breadcrumbs",
   appHeaderHideDefaults: true,
   appHeaderBottomBorder: true,
 });
 
 const route = useRoute();
-const display = useDisplay();
 const { $trpc } = useNuxtApp();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const askStore = useReelAskStore();
@@ -48,8 +49,6 @@ const {
 
 const selectedVersionId = ref<string | null>(null);
 const isPublishing = ref(false);
-
-const isDesktop = computed(() => display.mdAndUp.value);
 
 const reelStatus = computed(() => reel.value?.status);
 const sourceClips = computed(() => {
@@ -71,8 +70,6 @@ const composition = computed(
 );
 
 const playerCurrentTime = ref(0);
-const playerIsPlaying = ref(false);
-const playerIsMuted = ref(false);
 const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
 const playerDuration = ref(0);
 
@@ -88,9 +85,9 @@ const timeline = useReelTimeline({
     playerStageRef.value?.togglePlay();
   },
   onRunPlayingChange: (playing) => {
-    if (playing && !playerIsPlaying.value) {
+    if (playing) {
       playerStageRef.value?.togglePlay();
-    } else if (!playing) {
+    } else {
       playerStageRef.value?.pause();
     }
   },
@@ -235,7 +232,10 @@ watch(
   [reelTitle, statusLabel],
   () => {
     setAppHeader({
-      breadcrumbs: [{ label: reelTitle.value, to: "/" }],
+      breadcrumbs: [
+        { label: appWorkspaceLabel, to: "/" },
+        { label: reelTitle.value },
+      ],
       title: reelTitle.value,
       subtitle: statusLabel.value,
       backDisabled: false,
@@ -368,6 +368,27 @@ async function publishReel(): Promise<void> {
       @cancel="cancelBackgroundUpload"
     />
 
+    <ReelEditorHeader v-if="!reelError">
+      <template #actions>
+        <v-btn
+          variant="tonal"
+          rounded="lg"
+          density="comfortable"
+          class="bg-muted/40 shrink-0"
+          aria-label="Publish"
+          color="primary"
+          :disabled="!canPublish"
+          :loading="isPublishing"
+          @click="publishReel"
+        >
+          <template #prepend>
+            <IconifyIcon name="lucide:badge-check" class="size-[18px]" />
+          </template>
+          Publish
+        </v-btn>
+      </template>
+    </ReelEditorHeader>
+
     <div v-if="isPending" class="flex flex-1 items-center justify-center">
       <v-progress-circular indeterminate color="primary" />
     </div>
@@ -384,56 +405,6 @@ async function publishReel(): Promise<void> {
 
     <template v-else-if="reel">
       <ReelEditorRail :timeline="timeline" />
-
-      <div
-        v-if="!isDesktop"
-        class="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3"
-      >
-        <div class="min-w-0">
-          <h1 class="text-foreground truncate text-base font-semibold">
-            {{ reelTitle }}
-          </h1>
-          <p class="text-muted-foreground text-xs">
-            {{ statusLabel }}
-          </p>
-        </div>
-
-        <v-btn
-          variant="tonal"
-          rounded="lg"
-          density="comfortable"
-          class="bg-muted/40 shrink-0"
-          aria-label="Publish"
-          color="primary"
-          :disabled="!canPublish"
-          :loading="isPublishing"
-          @click="publishReel"
-        >
-          <template #prepend>
-            <IconifyIcon name="lucide:badge-check" class="size-[18px]" />
-          </template>
-          Publish
-        </v-btn>
-      </div>
-
-      <Teleport defer to="#app-header-actions" :disabled="!isDesktop">
-        <v-btn
-          variant="tonal"
-          rounded="lg"
-          density="comfortable"
-          class="bg-muted/40 shrink-0"
-          aria-label="Publish"
-          color="primary"
-          :disabled="!canPublish"
-          :loading="isPublishing"
-          @click="publishReel"
-        >
-          <template #prepend>
-            <IconifyIcon name="lucide:badge-check" class="size-[18px]" />
-          </template>
-          Publish
-        </v-btn>
-      </Teleport>
 
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <v-alert
@@ -471,20 +442,10 @@ async function publishReel(): Promise<void> {
             :disabled="!canInteract && !canPreviewLocal"
             :pins="hudPins"
             @time-update="playerCurrentTime = $event"
-            @playing-change="playerIsPlaying = $event"
-            @muted-change="playerIsMuted = $event"
             @duration-change="playerDuration = $event"
             @pin-select="handlePinSelect"
           />
         </div>
-
-        <ReelTimeline
-          :timeline="timeline"
-          :current-time="playerCurrentTime"
-          :is-playing="playerIsPlaying"
-          @seek="playerStageRef?.seekTo($event)"
-          @toggle-play="playerStageRef?.togglePlay()"
-        />
       </div>
     </template>
   </div>

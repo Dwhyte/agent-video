@@ -55,6 +55,9 @@ export const appSideNavGroups: readonly AppSideNavGroup[] = [
   },
 ];
 
+/** Workspace label shown in reel editor breadcrumbs (first nav group). */
+export const appWorkspaceLabel = appSideNavGroups[0]?.label ?? "Just me";
+
 export const appSideNavFooterItems: readonly AppSideNavItem[] = [
   {
     key: "deleted",

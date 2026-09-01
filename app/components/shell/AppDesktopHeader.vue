@@ -6,6 +6,10 @@ import { useSignatureBook } from "~/composables/useSignatureBook";
 import { appSideNavItems, isAppNavPathActive } from "~/constants/appNav";
 import type { AppHeaderLayout } from "~/types/app-shell";
 
+const emit = defineEmits<{
+  openNav: [];
+}>();
+
 const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();
@@ -33,8 +37,10 @@ const headerLayout = computed((): AppHeaderLayout => {
 });
 
 const showBarTitle = computed(() => showBarTitleFromRoute(route.meta));
-const showBackButton = computed(() =>
-  showBackFromRoute(route.path, route.meta),
+const sidebarOverlay = computed(() => route.meta.appSidebarOverlay === true);
+const showMenuButton = computed(() => sidebarOverlay.value);
+const showBackButton = computed(
+  () => !sidebarOverlay.value && showBackFromRoute(route.path, route.meta),
 );
 const displayTitle = computed(() => title.value ?? navTitle.value);
 const displaySubtitle = computed(() => subtitle.value);
@@ -70,6 +76,10 @@ function handleBack(): void {
 function openCreate(): void {
   openUploadDialog();
 }
+
+function openMenu(): void {
+  emit("openNav");
+}
 </script>
 
 <template>
@@ -82,9 +92,29 @@ function openCreate(): void {
     :class="headerBarClass"
     elevation="0"
   >
-    <div class="flex h-[3.25rem] w-full items-center gap-2 px-6">
-      <div v-if="showBackButton" class="flex shrink-0 items-center gap-2">
+    <div
+      class="flex h-[3.25rem] w-full items-center gap-2"
+      :class="sidebarOverlay ? 'px-4' : 'px-6'"
+    >
+      <div
+        v-if="showMenuButton || showBackButton"
+        class="flex shrink-0 items-center gap-2"
+      >
         <v-btn
+          v-if="showMenuButton"
+          icon
+          variant="text"
+          rounded="lg"
+          density="comfortable"
+          class="shrink-0 bg-foreground/5"
+          aria-label="Open menu"
+          @click="openMenu"
+        >
+          <v-icon icon="lucide:menu" size="22" />
+        </v-btn>
+
+        <v-btn
+          v-else-if="showBackButton"
           icon
           variant="text"
           rounded="lg"
@@ -98,7 +128,10 @@ function openCreate(): void {
         </v-btn>
       </div>
 
-      <div class="flex min-w-0 max-w-[40%] items-center overflow-hidden">
+      <div
+        class="flex min-w-0 items-center overflow-hidden"
+        :class="sidebarOverlay ? 'max-w-[55%]' : 'max-w-[40%]'"
+      >
         <nav
           v-if="showBarTitle && headerLayout === 'breadcrumbs' && breadcrumbs"
           aria-label="Breadcrumb"
@@ -162,6 +195,20 @@ function openCreate(): void {
                   aria-hidden="true"
                 />
                 {{ crumb.runningCount }} running
+              </v-chip>
+              <v-chip
+                v-if="
+                  index === breadcrumbs.length - 1 &&
+                  displaySubtitle &&
+                  headerLayout === 'breadcrumbs'
+                "
+                variant="tonal"
+                size="x-small"
+                label
+                :ripple="false"
+                class="shrink-0 bg-muted font-medium text-muted-foreground"
+              >
+                {{ displaySubtitle }}
               </v-chip>
             </span>
           </template>

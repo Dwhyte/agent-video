@@ -19,11 +19,10 @@
     overflow: hidden;
   }
 
-  @media (max-width: 839px) {
-    .v-application
-      .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--temporary {
-      z-index: 2001;
-    }
+  /* Temporary sidebar (mobile + reel overlay): above app bar + scrim */
+  .v-application
+    .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--temporary {
+    z-index: 2001;
   }
 
   .v-application:not(.onboarding-app) .v-btn {

@@ -10,6 +10,7 @@ declare module 'vue-router' {
     appHeaderBackTo?: string
     hideAppHeader?: boolean
     hideAppHeaderTitle?: boolean
+    appSidebarOverlay?: boolean
   }
 }
 
