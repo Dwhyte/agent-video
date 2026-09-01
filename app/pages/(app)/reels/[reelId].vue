@@ -11,6 +11,7 @@ import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useReelChannel } from "~/composables/useReelChannel";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
+import { useReel } from "~/features/reels/queries";
 import type { RemotionInputProps } from "~/remotion/types";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
@@ -38,11 +39,12 @@ const { notifyReelsChanged } = useReelsRefresh();
 
 const reelId = computed(() => route.params.reelId as string);
 
-const reel = ref<Awaited<ReturnType<typeof $trpc.reels.get.query>> | null>(
-  null,
-);
-const isLoading = ref(true);
-const loadError = ref<string | null>(null);
+const {
+  data: reel,
+  error: reelError,
+  isPending,
+  refetch: refetchReel,
+} = useReel(reelId);
 
 const selectedVersionId = ref<string | null>(null);
 const isPublishing = ref(false);
@@ -243,15 +245,15 @@ watch(
   { immediate: true },
 );
 
-async function loadReel(): Promise<void> {
-  isLoading.value = true;
-  loadError.value = null;
+watch(
+  reel,
+  (loaded, previous) => {
+    if (!loaded) {
+      return;
+    }
 
-  try {
-    const loaded = await $trpc.reels.get.query({ reelId: reelId.value });
-    const priorStatus = reel.value?.status ?? null;
+    const priorStatus = previous?.status ?? null;
 
-    reel.value = loaded;
     selectedVersionId.value = loaded.currentVersion?.id ?? null;
 
     if (loaded.currentVersion?.versionNumber) {
@@ -278,17 +280,9 @@ async function loadReel(): Promise<void> {
         loaded.currentVersion?.versionNumber ?? null,
       );
     }
-  } catch (error) {
-    loadError.value =
-      error instanceof Error ? error.message : "Could not load reel.";
-  } finally {
-    isLoading.value = false;
-  }
-}
-
-onMounted(() => {
-  void loadReel();
-});
+  },
+  { immediate: true },
+);
 
 onBeforeRouteLeave(() => {
   playerStageRef.value?.pause();
@@ -299,7 +293,7 @@ useReelChannel(reelId, (event) => {
     return;
   }
 
-  void loadReel();
+  void refetchReel();
 });
 
 onBeforeUnmount(() => {
@@ -312,7 +306,7 @@ onBeforeUnmount(() => {
 
 watch(
   () => uploadJob.value?.status,
-  async (status, previous) => {
+  (status, previous) => {
     if (
       status === previous ||
       (status !== "complete" && status !== "failed")
@@ -321,7 +315,6 @@ watch(
     }
 
     notifyReelsChanged();
-    await loadReel();
   },
 );
 
@@ -335,8 +328,6 @@ watch(
     ) {
       localSourcePreview.forget(previousId);
     }
-
-    void loadReel();
   },
 );
 
@@ -361,7 +352,7 @@ async function publishReel(): Promise<void> {
 
   try {
     await $trpc.reels.approve.mutate({ reelId: reel.value.id });
-    await loadReel();
+    notifyReelsChanged();
   } finally {
     isPublishing.value = false;
   }
@@ -377,18 +368,18 @@ async function publishReel(): Promise<void> {
       @cancel="cancelBackgroundUpload"
     />
 
-    <div v-if="isLoading" class="flex flex-1 items-center justify-center">
+    <div v-if="isPending" class="flex flex-1 items-center justify-center">
       <v-progress-circular indeterminate color="primary" />
     </div>
 
     <v-alert
-      v-else-if="loadError"
+      v-else-if="reelError"
       type="error"
       variant="tonal"
       rounded="lg"
       class="m-4"
     >
-      {{ loadError }}
+      {{ reelError.message }}
     </v-alert>
 
     <template v-else-if="reel">

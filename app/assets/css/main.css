@@ -1,10 +1,10 @@
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/inter/700.css';
-@import '@fontsource/inter/800.css';
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/500.css';
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/inter/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
 
 @reference "./tailwind.css";
 
@@ -12,7 +12,7 @@
   :root,
   .auth-layout,
   .onboarding-layout {
-    --font-inter: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-inter: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-dm-sans: var(--font-inter);
     --v-font-body: var(--font-inter);
     --v-font-heading: var(--font-inter);
@@ -44,13 +44,16 @@
     --elevation-raised-border: var(--line-soft);
     --shadow-raised: 0 2px 8px rgb(26 26 34 / 0.05);
     --shadow-brand: 0 2px 8px rgb(91 80 232 / 0.35);
-    --shadow-chrome-header: 0 1px 0 rgb(26 26 34 / 0.06), 0 2px 8px rgb(26 26 34 / 0.04);
+    --shadow-chrome-header:
+      0 1px 0 rgb(26 26 34 / 0.06), 0 2px 8px rgb(26 26 34 / 0.04);
     --marketing-hero: #fbfaff;
     --marketing-hero-mid: #f4f2ff;
     --marketing-canvas: #fbfaff;
     --marketing-ink: #14121c;
-    --shadow-chrome-sidebar: 1px 0 0 rgb(26 26 34 / 0.06), 2px 0 8px rgb(26 26 34 / 0.04);
-    --shadow-chrome-panel-end: -1px 0 0 rgb(26 26 34 / 0.06), -2px 0 8px rgb(26 26 34 / 0.04);
+    --shadow-chrome-sidebar:
+      1px 0 0 rgb(26 26 34 / 0.06), 2px 0 8px rgb(26 26 34 / 0.04);
+    --shadow-chrome-panel-end:
+      -1px 0 0 rgb(26 26 34 / 0.06), -2px 0 8px rgb(26 26 34 / 0.04);
   }
 
   .dark,
@@ -64,9 +67,12 @@
     --shadow-raised: none;
     --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.35);
     --shadow-brand: 0 2px 8px rgb(91 80 232 / 0.35);
-    --shadow-chrome-header: 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px rgb(0 0 0 / 0.06);
-    --shadow-chrome-sidebar: 1px 0 0 rgb(255 255 255 / 0.05), 2px 0 10px rgb(0 0 0 / 0.05);
-    --shadow-chrome-panel-end: -1px 0 0 rgb(255 255 255 / 0.05), -2px 0 10px rgb(0 0 0 / 0.05);
+    --shadow-chrome-header:
+      0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px rgb(0 0 0 / 0.06);
+    --shadow-chrome-sidebar:
+      1px 0 0 rgb(255 255 255 / 0.05), 2px 0 10px rgb(0 0 0 / 0.05);
+    --shadow-chrome-panel-end:
+      -1px 0 0 rgb(255 255 255 / 0.05), -2px 0 10px rgb(0 0 0 / 0.05);
   }
 
   * {
@@ -77,13 +83,13 @@
     @apply bg-background font-sans text-foreground;
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     font-feature-settings:
-      'rlig' 1,
-      'calt' 1;
+      "rlig" 1,
+      "calt" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   button:not(:disabled),
-  [role='button']:not(:disabled) {
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
   a[href] {
@@ -127,7 +133,7 @@
   }
 
   .app-page-shell {
-    @apply w-full max-w-7xl px-4 pb-12 pt-4 md:px-6 md:pt-6;
+    @apply mx-auto w-full max-w-[1800px] px-4 pb-12 pt-4 md:px-6 md:pt-6;
   }
 
   .app-page-title {
@@ -200,7 +206,9 @@
 
   .site-preview-fade-enter-active,
   .site-preview-fade-leave-active {
-    transition: opacity 220ms ease, transform 220ms ease;
+    transition:
+      opacity 220ms ease,
+      transform 220ms ease;
   }
 
   .site-preview-fade-enter-from,
@@ -216,7 +224,9 @@
 
   .site-preview-collapse-enter-active,
   .site-preview-collapse-leave-active {
-    transition: max-height 220ms ease, opacity 220ms ease;
+    transition:
+      max-height 220ms ease,
+      opacity 220ms ease;
   }
 
   .site-preview-collapse-enter-from,
@@ -479,7 +489,9 @@
 }
 
 .overview-traffic-stacked-chart__canvas svg .vis-crosshair circle {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--success) 55%, transparent));
+  filter: drop-shadow(
+    0 0 6px color-mix(in srgb, var(--success) 55%, transparent)
+  );
 }
 
 .scan-surface.v-application {
@@ -621,7 +633,12 @@
 }
 
 .marketing-gradient-text {
-  background: linear-gradient(100deg, var(--primary), var(--ramp-400), var(--aeo));
+  background: linear-gradient(
+    100deg,
+    var(--primary),
+    var(--ramp-400),
+    var(--aeo)
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

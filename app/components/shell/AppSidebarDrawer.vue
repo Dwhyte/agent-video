@@ -133,6 +133,18 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     <template #prepend>
       <div class="flex flex-col gap-1 pb-2">
         <AppUserMenu />
+
+        <div class="px-3">
+          <v-text-field
+            placeholder="Search"
+            density="compact"
+            variant="outlined"
+          >
+            <template #prepend-inner>
+              <v-icon size="20"> lucide:search </v-icon>
+            </template>
+          </v-text-field>
+        </div>
       </div>
     </template>
     <v-list

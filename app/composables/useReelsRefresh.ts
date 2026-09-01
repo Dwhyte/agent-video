@@ -1,12 +1,14 @@
+import { useQueryCache } from '@pinia/colada'
+import { REEL_KEYS } from '~/features/reels/queries'
+
 export function useReelsRefresh() {
-  const tick = useState('reels-refresh-tick', () => 0)
+  const queryCache = useQueryCache()
 
   function notifyReelsChanged(): void {
-    tick.value += 1
+    void queryCache.invalidateQueries({ key: REEL_KEYS.root })
   }
 
   return {
-    tick: readonly(tick),
     notifyReelsChanged,
   }
 }

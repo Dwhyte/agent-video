@@ -13,6 +13,7 @@ import { useGreeting } from "~/composables/useGreeting";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useSnackbar } from "~/composables/useSnackbar";
 import { useMe } from "~/features/auth/queries";
+import { useReelsList } from "~/features/reels/queries";
 import {
   compareReelsForSort,
   reelFilterHaystack,
@@ -25,7 +26,6 @@ import {
 import { usePageViewStore } from "~/stores/pageView";
 import { useRealtimeStore } from "~/stores/realtime";
 import { useWorkspaceRunsStore } from "~/stores/workspaceRuns";
-import type { ReelSummary } from "~/types/reel";
 
 definePageMeta({
   layout: "app",
@@ -40,15 +40,19 @@ const { data: user } = useMe();
 const firstName = useFirstName(user);
 const { greeting, greetingIcon, greetingColor } = useGreeting();
 const { openUploadDialog } = useCreateSheet();
-const { tick: reelsRefreshTick } = useReelsRefresh();
+const { notifyReelsChanged } = useReelsRefresh();
 const { filterRowOpen, resetAppHeader } = useAppHeaderContext();
 const { showSnackbar } = useSnackbar();
 const pageView = usePageViewStore();
 const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
 
-const reels = ref<ReelSummary[]>([]);
-const isLoading = ref(true);
+const {
+  data: reelsData,
+  isPending,
+  refetch: refetchReels,
+} = useReelsList();
+const reels = computed(() => reelsData.value ?? []);
 const filterQuery = ref("");
 const statusFilter = ref<string | null>(null);
 const tagFilter = ref<string | null>(null);
@@ -71,9 +75,7 @@ const visibleReels = computed(() => {
   return mergedReels.value
     .filter((reel) => reelMatchesStatusFilter(reel, statusFilter.value))
     .filter((reel) => reelMatchesTagFilter(reel, tagFilter.value))
-    .filter((reel) =>
-      reelMatchesSignatureFilter(reel, signatureFilter.value),
-    )
+    .filter((reel) => reelMatchesSignatureFilter(reel, signatureFilter.value))
     .filter((reel) => {
       if (needle === "") {
         return true;
@@ -82,12 +84,7 @@ const visibleReels = computed(() => {
       return reelFilterHaystack(reel).includes(needle);
     })
     .sort((left, right) =>
-      compareReelsForSort(
-        left,
-        right,
-        sortField.value,
-        sortDirection.value,
-      ),
+      compareReelsForSort(left, right, sortField.value, sortDirection.value),
     );
 });
 
@@ -98,49 +95,6 @@ const emptyMessage = computed(() => {
 
   return "No matching reels";
 });
-
-function reusePosterUrls(
-  next: ReelSummary[],
-  previous: ReelSummary[],
-): ReelSummary[] {
-  if (previous.length === 0) {
-    return next;
-  }
-
-  const byId = new Map(previous.map((reel) => [reel.id, reel]));
-
-  return next.map((reel) => {
-    const existing = byId.get(reel.id);
-
-    if (
-      existing?.mediaUrl &&
-      existing.latestVersionNumber === reel.latestVersionNumber
-    ) {
-      return {
-        ...reel,
-        mediaUrl: existing.mediaUrl,
-        mediaMimeType: reel.mediaMimeType ?? existing.mediaMimeType,
-      };
-    }
-
-    return reel;
-  });
-}
-
-async function loadReels(options?: { silent?: boolean }): Promise<void> {
-  if (!options?.silent) {
-    isLoading.value = true;
-  }
-
-  try {
-    const next = await $trpc.reels.list.query();
-    reels.value = reusePosterUrls(next, reels.value);
-  } finally {
-    if (!options?.silent) {
-      isLoading.value = false;
-    }
-  }
-}
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -154,20 +108,12 @@ watch(
 
     if (status === "disconnected") {
       pollTimer = setInterval(() => {
-        void loadReels({ silent: true });
+        void refetchReels();
       }, 15_000);
     }
   },
   { immediate: true },
 );
-
-onMounted(() => {
-  void loadReels();
-});
-
-watch(reelsRefreshTick, () => {
-  void loadReels({ silent: true });
-});
 
 onBeforeUnmount(() => {
   resetAppHeader();
@@ -194,6 +140,7 @@ async function startRun(reelId: string): Promise<void> {
 
   try {
     await $trpc.reels.startFirstPass.mutate({ reelId });
+    notifyReelsChanged();
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Could not start the run.";
@@ -249,7 +196,7 @@ async function startRun(reelId: string): Promise<void> {
       </div>
     </div>
 
-    <div class="flex w-full flex-1 flex-col gap-4 px-4 py-4 md:px-6 md:py-6">
+    <div class="app-page-shell flex flex-1 flex-col gap-4 pt-8 md:pt-12">
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between gap-3">
           <h1 class="app-page-title flex min-w-0 items-center gap-2.5">
@@ -294,7 +241,10 @@ async function startRun(reelId: string): Promise<void> {
         </div>
       </div>
 
-      <div v-if="isLoading" class="flex flex-1 items-center justify-center py-16">
+      <div
+        v-if="isPending"
+        class="flex flex-1 items-center justify-center py-16"
+      >
         <v-progress-circular indeterminate color="primary" size="32" />
       </div>
 

@@ -1,0 +1,65 @@
+import { defineQueryOptions, useQuery, useQueryCache } from '@pinia/colada'
+import type { ReelSummary } from '~/types/reel'
+
+export const REEL_KEYS = {
+  root: ['reels'] as const,
+  list: () => [...REEL_KEYS.root, 'list'] as const,
+  detail: (id: string) => [...REEL_KEYS.root, 'detail', id] as const,
+}
+
+function reusePosterUrls(
+  next: ReelSummary[],
+  previous: ReelSummary[] | undefined,
+): ReelSummary[] {
+  if (!previous || previous.length === 0) {
+    return next
+  }
+
+  const byId = new Map(previous.map((reel) => [reel.id, reel]))
+
+  return next.map((reel) => {
+    const existing = byId.get(reel.id)
+
+    if (
+      existing?.mediaUrl &&
+      existing.latestVersionNumber === reel.latestVersionNumber
+    ) {
+      return {
+        ...reel,
+        mediaUrl: existing.mediaUrl,
+        mediaMimeType: reel.mediaMimeType ?? existing.mediaMimeType,
+      }
+    }
+
+    return reel
+  })
+}
+
+export const reelsListQuery = defineQueryOptions({
+  key: REEL_KEYS.list(),
+  query: () => useNuxtApp().$trpc.reels.list.query(),
+})
+
+export const reelQuery = defineQueryOptions((reelId: string) => ({
+  key: REEL_KEYS.detail(reelId),
+  query: () => useNuxtApp().$trpc.reels.get.query({ reelId }),
+}))
+
+export function useReelsList() {
+  const queryCache = useQueryCache()
+
+  return useQuery({
+    ...reelsListQuery,
+    query: async () => {
+      const next = await useNuxtApp().$trpc.reels.list.query()
+      return reusePosterUrls(
+        next,
+        queryCache.getQueryData(reelsListQuery.key),
+      )
+    },
+  })
+}
+
+export function useReel(reelId: MaybeRefOrGetter<string>) {
+  return useQuery(() => reelQuery(toValue(reelId)))
+}

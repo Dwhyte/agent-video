@@ -8,6 +8,9 @@ export const USER_KEYS = {
 export const meQuery = defineQueryOptions({
   key: USER_KEYS.me(),
   query: () => useNuxtApp().$trpc.user.me.query(),
+  staleTime: Infinity,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
 })
 
 export function useMe() {
@@ -18,15 +21,27 @@ export function useMeQuery() {
   return useMe()
 }
 
-export async function finalizeAuthSession(): Promise<AuthUser | null> {
-  const { $trpc } = useNuxtApp()
+async function loadCurrentUser(force: boolean): Promise<AuthUser | null> {
   const queryCache = useQueryCache()
 
-  await queryCache.invalidateQueries({ key: USER_KEYS.me() })
-
   try {
-    return await $trpc.user.me.query()
+    const entry = queryCache.ensure(meQuery)
+    const state = await (force ? queryCache.fetch(entry) : queryCache.refresh(entry))
+
+    if (state.status === 'error') {
+      return null
+    }
+
+    return state.data ?? null
   } catch {
     return null
   }
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  return loadCurrentUser(false)
+}
+
+export async function finalizeAuthSession(): Promise<AuthUser | null> {
+  return loadCurrentUser(true)
 }

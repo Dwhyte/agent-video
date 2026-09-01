@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useQueryCache } from '@pinia/colada'
+
 import AppActionButton from '~/components/AppActionButton.vue'
+import { ASSET_KEYS, useAssetsList } from '~/features/assets/queries'
 import { uploadFilesDirect } from '~/lib/directUpload'
 import { toUserMessage } from '~/lib/toUserMessage'
 
@@ -14,22 +17,13 @@ definePageMeta({
 })
 
 const { $trpc } = useNuxtApp()
+const queryCache = useQueryCache()
+const { data: assetsData, isPending } = useAssetsList()
 
-const assets = ref<Awaited<ReturnType<typeof $trpc.assets.list.query>>>([])
-const isLoading = ref(true)
+const assets = computed(() => assetsData.value ?? [])
 const isUploading = ref(false)
 const uploadError = ref<string | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
-
-async function loadAssets(): Promise<void> {
-  isLoading.value = true
-  assets.value = await $trpc.assets.list.query()
-  isLoading.value = false
-}
-
-onMounted(() => {
-  void loadAssets()
-})
 
 function openUploadPicker(): void {
   fileInput.value?.click()
@@ -58,7 +52,7 @@ async function onFileSelected(event: Event): Promise<void> {
       caption: file.name,
     })
 
-    await loadAssets()
+    await queryCache.invalidateQueries({ key: ASSET_KEYS.root })
   } catch (error) {
     uploadError.value = toUserMessage(error, 'Upload failed. Try again.')
   } finally {
@@ -72,7 +66,7 @@ async function toggleExcluded(
   excludedFromBank: boolean,
 ): Promise<void> {
   await $trpc.assets.setExcluded.mutate({ assetId, excludedFromBank })
-  await loadAssets()
+  await queryCache.invalidateQueries({ key: ASSET_KEYS.root })
 }
 </script>
 
@@ -116,7 +110,7 @@ async function toggleExcluded(
       {{ uploadError }}
     </v-alert>
 
-    <div v-if="isLoading" class="mt-10 flex justify-center">
+    <div v-if="isPending" class="mt-10 flex justify-center">
       <v-progress-circular indeterminate color="primary" />
     </div>
 

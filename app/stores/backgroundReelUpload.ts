@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useQueryCache } from '@pinia/colada'
 import {
   cancelActiveDirectUpload,
   UploadCancelledError,
@@ -7,6 +8,7 @@ import {
 } from '~/lib/directUpload'
 import type { PendingReelFile } from '~/lib/reelUpload'
 import { toUserMessage } from '~/lib/toUserMessage'
+import { REEL_KEYS } from '~/features/reels/queries'
 
 export type BackgroundUploadStatus =
   | 'uploading'
@@ -26,6 +28,7 @@ export type BackgroundUploadJob = {
 export const useBackgroundReelUploadStore = defineStore(
   'backgroundReelUpload',
   () => {
+    const queryCache = useQueryCache()
     const jobs = ref<Record<string, BackgroundUploadJob>>({})
     const cancelFlags = new Map<string, boolean>()
 
@@ -144,6 +147,7 @@ export const useBackgroundReelUploadStore = defineStore(
         }
 
         patch(input.reelId, { status: 'complete', progress: 100 })
+        void queryCache.invalidateQueries({ key: REEL_KEYS.root })
       } catch (error) {
         const cancelled =
           error instanceof UploadCancelledError
@@ -171,6 +175,7 @@ export const useBackgroundReelUploadStore = defineStore(
               ? toUserMessage(error, 'Footage landed, but the reel could not finish.')
               : toUserMessage(error, 'Upload failed. Try again.'),
         })
+        void queryCache.invalidateQueries({ key: REEL_KEYS.root })
       } finally {
         cancelFlags.delete(input.reelId)
       }
