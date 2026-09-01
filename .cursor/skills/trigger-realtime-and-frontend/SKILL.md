@@ -17,7 +17,7 @@ library: trigger.dev
 
 # Realtime and Frontend
 
-**AgentVideo:** reel status, version ready, and queue UI use **Soketi** (`soketi-realtime` skill), not Trigger run subscriptions. Use this skill only for Trigger run handles, metadata streams, and frontend task triggering.
+**AgentVideo:** reel status, version ready, and queue UI use **Supabase Realtime Broadcast** (`supabase-realtime` skill), not Trigger run subscriptions. Use this skill only for Trigger run handles, metadata streams, and frontend task triggering.
 
 The full, version-pinned reference ships **inside your installed `@trigger.dev/sdk`**. Read it before writing code — it always matches the SDK version in this project, so it never drifts:
 

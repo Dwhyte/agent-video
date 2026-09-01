@@ -3,7 +3,7 @@ import { showBackFromRoute, showBarTitleFromRoute } from "~/composables/useAppHe
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useSignatureBook } from "~/composables/useSignatureBook";
-import { appSideNavItems } from "~/constants/appNav";
+import { appSideNavItems, isAppNavPathActive } from "~/constants/appNav";
 import type { AppHeaderLayout } from "~/types/app-shell";
 
 const route = useRoute();
@@ -21,10 +21,8 @@ const navTitle = computed(() => {
     return "Settings";
   }
 
-  const match = appSideNavItems.find(
-    (item) =>
-      item.to &&
-      (route.path === item.to || route.path.startsWith(`${item.to}/`)),
+  const match = appSideNavItems.find((item) =>
+    isAppNavPathActive(route.path, item.to),
   );
 
   return match?.label ?? appName.value;

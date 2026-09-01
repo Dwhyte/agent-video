@@ -27,6 +27,7 @@ const { openUploadDialog } = useCreateSheet()
 const { filterRowOpen } = useAppHeaderContext()
 
 const isDesktop = computed(() => display.mdAndUp.value)
+const hideAppHeader = computed(() => Boolean(route.meta.hideAppHeader))
 const hideBottomNav = ref(Boolean(route.meta.hideBottomNav))
 const mainScrollRef = ref<HTMLElement | null>(null)
 let chromeTimer: ReturnType<typeof setTimeout> | null = null
@@ -75,11 +76,11 @@ function openNav(): void {
 
 <template>
   <v-app id="app" class="app-layout h-svh overflow-hidden">
-    <AppDesktopHeader v-if="isDesktop" />
+    <AppDesktopHeader v-if="isDesktop && !hideAppHeader" />
     <AppSidebarDrawer v-model="drawerOpen" />
     <v-main class="app-main-canvas flex h-dvh flex-col overflow-hidden">
       <div
-        v-if="isDesktop"
+        v-if="isDesktop && !hideAppHeader"
         class="app-header-filter-row surface-chrome-header shrink-0"
         :class="{ 'app-header-filter-row--open': filterRowOpen }"
         :aria-hidden="!filterRowOpen"

@@ -20,9 +20,9 @@ type BottomNavAction =
 const actions = computed<BottomNavAction[]>(() => {
   const firstAction: BottomNavAction = isDesktop.value
     ? {
-        id: 'home',
-        label: 'Home',
-        icon: 'streamline-plump:home-1-remix',
+        id: 'library',
+        label: 'Library',
+        icon: 'hugeicons:folder-library',
         kind: 'home',
         to: '/',
       }

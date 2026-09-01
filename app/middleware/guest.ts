@@ -1,7 +1,7 @@
 import { finalizeAuthSession } from '~/features/auth/queries'
 import { resolveLandingRoute, toLandingRouteUserFromAuth } from '~/features/onboarding/resolveLandingRoute'
 import { fetchCurrentUser } from '~/features/auth/fetchCurrentUser'
-import { isAuthenticatedSession } from '~/lib/auth-client'
+import { isAuthenticatedSession } from '~/lib/auth-session'
 
 export default defineNuxtRouteMiddleware(async () => {
   if (import.meta.server) {

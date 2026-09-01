@@ -15,6 +15,7 @@ declare module 'vue-router' {
 
 declare module 'nuxt/schema' {
   interface RuntimeConfig {
+    supabaseServiceRoleKey: string
     vidiqMcpUrl: string
     vidiqApiKey: string
     r2AccountId: string
@@ -23,31 +24,6 @@ declare module 'nuxt/schema' {
     r2Bucket: string
     r2Endpoint: string
     r2PublicUrl: string
-    pusherAppId: string
-    pusherAppKey: string
-    pusherAppSecret: string
-    pusherHost: string
-    pusherPort: string
-    pusherScheme: string
-  }
-
-  interface PublicRuntimeConfig {
-    pusherKey: string
-    pusherHost: string
-    pusherPort: string
-    pusherScheme: string
-  }
-}
-
-declare module '#app' {
-  interface NuxtApp {
-    $pusher: import('pusher-js').default | null
-  }
-}
-
-declare module 'vue' {
-  interface ComponentCustomProperties {
-    $pusher: import('pusher-js').default | null
   }
 }
 

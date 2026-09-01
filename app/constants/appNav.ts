@@ -28,57 +28,39 @@ export type AppSideNavGroup = {
 
 export const appNavItems: AppNavItem[] = [
   {
-    key: "assets",
-    label: "Assets",
-    icon: "lucide:images",
-    to: "/assets",
+    key: "insights",
+    label: "Insights",
+    icon: "solar:graph-linear",
+    to: "/insights",
   },
 ];
 
 export const appSideNavGroups: readonly AppSideNavGroup[] = [
   {
+    label: "Just me",
     items: [
       {
-        key: "home",
-        label: "Home",
-        icon: "streamline-plump:home-1-remix",
+        key: "library",
+        label: "Library",
+        icon: "solar:video-library-line-duotone",
         to: "/",
       },
-    ],
-  },
-  {
-    label: "Workspace",
-    items: [
       {
-        key: "reels",
-        label: "Reels",
-        icon: "lucide:clapperboard",
-        to: "/reels",
-      },
-      {
-        key: "assets",
-        label: "Assets",
-        icon: "lucide:images",
-        to: "/assets",
-      },
-      {
-        key: "discover",
-        label: "Discovery",
-        icon: "lucide:compass",
-        to: "/discover",
+        key: "insights",
+        label: "Insights",
+        icon: "solar:graph-linear",
+        to: "/insights",
       },
     ],
   },
+];
+
+export const appSideNavFooterItems: readonly AppSideNavItem[] = [
   {
-    label: "Account",
-    items: [
-      {
-        key: "settings",
-        label: "Settings",
-        icon: "lucide:settings",
-        to: "/settings",
-      },
-    ],
+    key: "deleted",
+    label: "Recently deleted",
+    icon: "solar:trash-bin-2-linear",
+    to: "/deleted",
   },
 ];
 
@@ -95,6 +77,8 @@ function allSideNavItems(): AppSideNavItem[] {
     }
   }
 
+  items.push(...appSideNavFooterItems);
+
   return items;
 }
 
@@ -107,12 +91,7 @@ export function resolveAppSideNavKey(path: string): string | null {
   let bestLength = -1;
 
   for (const item of appSideNavItems) {
-    const target = item.to.replace(/\/+$/, "") || "/";
-
-    if (
-      (current === target || current.startsWith(`${target}/`)) &&
-      item.to.length > bestLength
-    ) {
+    if (isAppNavPathActive(current, item.to) && item.to.length > bestLength) {
       bestKey = item.key;
       bestLength = item.to.length;
     }

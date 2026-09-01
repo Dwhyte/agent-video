@@ -1,4 +1,4 @@
-import type { Channel } from 'pusher-js'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 
 import type { ReelRunBroadcastPayload, ReelRealtimeEvent } from '~/types/realtime'
 
@@ -6,14 +6,13 @@ export function useReelChannel(
   reelId: MaybeRefOrGetter<string | null | undefined>,
   onEvent: (event: ReelRealtimeEvent) => void,
 ): void {
-  const { $pusher } = useNuxtApp()
-  let channel: Channel | null = null
+  const supabase = useSupabaseClient()
+  let channel: RealtimeChannel | null = null
   let subscribedReelId: string | null = null
 
   function unsubscribe(): void {
     if (channel && subscribedReelId) {
-      channel.unbind('ReelRunUpdated')
-      $pusher?.unsubscribe(`private-reels.${subscribedReelId}`)
+      void supabase.removeChannel(channel)
     }
 
     channel = null
@@ -21,21 +20,26 @@ export function useReelChannel(
   }
 
   function subscribe(nextReelId: string): void {
-    if (!$pusher || subscribedReelId === nextReelId) {
+    if (subscribedReelId === nextReelId) {
       return
     }
 
     unsubscribe()
 
     subscribedReelId = nextReelId
-    channel = $pusher.subscribe(`private-reels.${nextReelId}`)
-
-    channel.bind('ReelRunUpdated', (payload: ReelRunBroadcastPayload) => {
-      onEvent({
-        type: 'ReelRunUpdated',
-        payload,
-      })
-    })
+    channel = supabase
+      .channel(`reels:${nextReelId}`, { config: { private: true } })
+      .on(
+        'broadcast',
+        { event: 'ReelRunUpdated' },
+        (message) => {
+          onEvent({
+            type: 'ReelRunUpdated',
+            payload: message.payload as ReelRunBroadcastPayload,
+          })
+        },
+      )
+      .subscribe()
   }
 
   watch(

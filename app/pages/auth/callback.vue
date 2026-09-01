@@ -5,20 +5,38 @@ definePageMeta({
   layout: 'default',
 })
 
+const supabase = useSupabaseClient()
+const user = useSupabaseUser()
 const callbackError = ref<string | null>(null)
 const isPending = ref(true)
 
 onMounted(async () => {
-  try {
-    await completeAuthAndRedirect()
-  } catch (error) {
-    callbackError.value = error instanceof Error
-      ? error.message
-      : 'Unable to complete sign-in.'
-  } finally {
+  const { error } = await supabase.auth.getSession()
+  if (error) {
+    callbackError.value = error.message
     isPending.value = false
   }
 })
+
+watch(
+  user,
+  async (currentUser) => {
+    if (!currentUser) {
+      return
+    }
+
+    try {
+      await completeAuthAndRedirect()
+    } catch (error) {
+      callbackError.value = error instanceof Error
+        ? error.message
+        : 'Unable to complete sign-in.'
+    } finally {
+      isPending.value = false
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

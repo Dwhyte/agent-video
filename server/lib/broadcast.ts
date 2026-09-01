@@ -1,8 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
-import https from 'node:https'
-import { join } from 'node:path'
-import Pusher from 'pusher'
 import type { ReelStatus, Run } from '@prisma/client'
+import { getSupabaseUrl } from './supabase'
 
 export type ReelRunUpdatedPayload = {
   reelId: string
@@ -24,74 +21,52 @@ function readEnv(name: string): string {
 
 function isBroadcastConfigured(): boolean {
   return Boolean(
-    readEnv('PUSHER_APP_ID')
-      && readEnv('PUSHER_APP_KEY')
-      && readEnv('PUSHER_APP_SECRET'),
+    getSupabaseUrl()
+      && readEnv('SUPABASE_SERVICE_ROLE_KEY'),
   )
 }
 
-function isLoopbackHost(host: string): boolean {
-  return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]'
-}
-
-function readLocalTlsCa(): Buffer | undefined {
-  const extraCa = readEnv('NODE_EXTRA_CA_CERTS')
-  if (extraCa && existsSync(extraCa)) {
-    return readFileSync(extraCa)
-  }
-
-  const bundledCa = join(process.cwd(), 'certs', 'rootCA.pem')
-  if (existsSync(bundledCa)) {
-    return readFileSync(bundledCa)
-  }
-
-  return undefined
-}
-
-function pusherTlsAgent(scheme: string, host: string): https.Agent | undefined {
-  if (scheme !== 'https' || !isLoopbackHost(host)) {
-    return undefined
-  }
-
-  const ca = readLocalTlsCa()
-  if (ca) {
-    return new https.Agent({ ca })
-  }
-
-  return new https.Agent({ rejectUnauthorized: false })
-}
-
-let cachedPusher: Pusher | null = null
-
-function getPusherClient(): Pusher | null {
-  if (!isBroadcastConfigured()) {
-    return null
-  }
-
-  if (!cachedPusher) {
-    const scheme = readEnv('PUSHER_SCHEME') || 'http'
-    const host = readEnv('PUSHER_HOST') || '127.0.0.1'
-
-    cachedPusher = new Pusher({
-      appId: readEnv('PUSHER_APP_ID'),
-      key: readEnv('PUSHER_APP_KEY'),
-      secret: readEnv('PUSHER_APP_SECRET'),
-      host,
-      port: readEnv('PUSHER_PORT') || '6001',
-      useTLS: scheme === 'https',
-      agent: pusherTlsAgent(scheme, host),
-    })
-  }
-
-  return cachedPusher
-}
-
 export function reelChannel(reelId: string): string {
-  return `private-reels.${reelId}`
+  return `reels:${reelId}`
 }
 
 export function userChannel(userId: string): string {
-  return `private-users.${userId}`
+  return `users:${userId}`
+}
+
+type BroadcastMessage = {
+  topic: string
+  event: string
+  payload: Record<string, unknown>
+  private: boolean
+}
+
+async function broadcastViaRest(messages: BroadcastMessage[]): Promise<void> {
+  if (!isBroadcastConfigured()) {
+    return
+  }
+
+  const url = `${getSupabaseUrl().replace(/\/$/, '')}/realtime/v1/api/broadcast`
+  const serviceKey = readEnv('SUPABASE_SERVICE_ROLE_KEY')
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      body: JSON.stringify({ messages }),
+    })
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '')
+      throw new Error(`Broadcast failed (${response.status}): ${body}`)
+    }
+  } catch (error) {
+    console.warn('[broadcast] Failed to publish event', { error })
+  }
 }
 
 export async function broadcast(
@@ -99,21 +74,14 @@ export async function broadcast(
   event: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
-  const pusher = getPusherClient()
-
-  if (!pusher) {
-    return
-  }
-
-  try {
-    await pusher.trigger(channel, event, payload)
-  } catch (error) {
-    console.warn('[broadcast] Failed to publish event', {
-      channel,
+  await broadcastViaRest([
+    {
+      topic: channel,
       event,
-      error,
-    })
-  }
+      payload,
+      private: true,
+    },
+  ])
 }
 
 export async function broadcastToChannels(
@@ -121,7 +89,18 @@ export async function broadcastToChannels(
   event: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
-  await Promise.all(channels.map((channel) => broadcast(channel, event, payload)))
+  if (!isBroadcastConfigured() || channels.length === 0) {
+    return
+  }
+
+  const messages = channels.map((channel) => ({
+    topic: channel,
+    event,
+    payload,
+    private: true,
+  }))
+
+  await broadcastViaRest(messages)
 }
 
 export function buildReelRunUpdatedPayload(input: {
@@ -158,17 +137,4 @@ export async function broadcastReelRunUpdated(
     'ReelRunUpdated',
     payload as unknown as Record<string, unknown>,
   )
-}
-
-export function authorizePrivateChannel(
-  socketId: string,
-  channelName: string,
-): { auth: string; channel_data?: string } | null {
-  const pusher = getPusherClient()
-
-  if (!pusher) {
-    return null
-  }
-
-  return pusher.authorizeChannel(socketId, channelName)
 }

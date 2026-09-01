@@ -3,7 +3,7 @@ import type { AuthUser } from '~/types/trpc'
 export type { AuthUser }
 
 export function saveAuthUser(_user: AuthUser): void {
-  // Session is cookie-based via Better Auth; user profile comes from tRPC `user.me`.
+  // Session is JWT via Supabase Auth; profile comes from tRPC `user.me`.
 }
 
 export function getAuthUser(): AuthUser | null {
@@ -31,7 +31,7 @@ export async function isAuthenticated(): Promise<boolean> {
     return false
   }
 
-  const { isAuthenticatedSession } = await import('~/lib/auth-client')
+  const { isAuthenticatedSession } = await import('~/lib/auth-session')
   return isAuthenticatedSession()
 }
 

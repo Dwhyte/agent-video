@@ -1,0 +1,18 @@
+---
+description: Supabase Realtime Broadcast — private topics, RLS on realtime.messages; not Trigger run subscriptions
+globs: server/lib/broadcast.ts,app/composables/useReelChannel.ts,app/composables/useAppRealtime.ts,app/types/realtime.ts,prisma/schema/migrations/*supabase*
+alwaysApply: false
+---
+
+# Realtime (Supabase Broadcast)
+
+App-wide live updates use **Supabase Realtime Broadcast** with **private** channels, not Trigger.dev realtime.
+
+- **Publish:** `server/lib/broadcast.ts` from `server/trigger/*` and `server/services/*` after Prisma writes (service-role REST).
+- **Auth:** RLS on `realtime.messages` + `can_subscribe_realtime_topic()` — reel owner or self user inbox only.
+- **Subscribe:** `@nuxtjs/supabase` + `useReelChannel` / `useAppRealtime` — never poll reel status on an interval.
+- **Topics:** `users:{userId}` (library), `reels:{reelId}` (theater). Event: `ReelRunUpdated`.
+
+Load **`.cursor/skills/supabase-realtime/SKILL.md`** before changing broadcast or subscription code.
+
+Trigger.dev **`trigger-realtime-and-frontend`** is only for subscribing to a single Trigger run (`useRealtimeRun`), not reel/version/toast events.

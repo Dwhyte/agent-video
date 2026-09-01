@@ -4,7 +4,7 @@ import {
   resolveLandingRoute,
   toLandingRouteUserFromAuth,
 } from '~/features/onboarding/resolveLandingRoute'
-import { isAuthenticatedSession } from '~/lib/auth-client'
+import { isAuthenticatedSession } from '~/lib/auth-session'
 
 function shouldSkipGate(path: string): boolean {
   if (path === '/login') {

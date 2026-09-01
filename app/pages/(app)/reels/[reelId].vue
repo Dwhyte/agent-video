@@ -21,7 +21,7 @@ definePageMeta({
   middleware: ["auth"],
   hideBottomNav: true,
   appHeaderMode: "stack",
-  appHeaderBackTo: "/reels",
+  appHeaderBackTo: "/",
   appHeaderLayout: "breadcrumbs",
   appHeaderHideDefaults: true,
   appHeaderBottomBorder: true,
@@ -233,7 +233,7 @@ watch(
   [reelTitle, statusLabel],
   () => {
     setAppHeader({
-      breadcrumbs: [{ label: reelTitle.value, to: "/reels" }],
+      breadcrumbs: [{ label: reelTitle.value, to: "/" }],
       title: reelTitle.value,
       subtitle: statusLabel.value,
       backDisabled: false,
@@ -349,7 +349,7 @@ function handlePinSelect(payload: {
 
 async function cancelBackgroundUpload(): Promise<void> {
   backgroundUpload.cancel(reelId.value);
-  await navigateTo("/reels");
+  await navigateTo("/");
 }
 
 async function publishReel(): Promise<void> {

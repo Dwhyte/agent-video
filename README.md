@@ -6,64 +6,59 @@ Agentic reel editing for internal dogfooding. Upload footage, review AI drafts, 
 
 - Nuxt 4 + Vue 3 + Vuetify 4 + Tailwind v4
 - tRPC + Pinia Colada
-- Better Auth (magic link + Google OAuth)
-- Prisma + PostgreSQL
+- Supabase Auth (magic link + Google OAuth) + hosted Postgres
 - Trigger.dev (`generate-first-pass`, `revise-from-pins`)
-- Soketi + Pusher protocol (`pusher` / `pusher-js`) — live reel status and version updates
+- Supabase Realtime Broadcast — live reel status and library card progress
 - Cloudflare R2 uploads (local `.data/uploads` fallback)
 - VidIQ MCP (deterministic tool calls)
 
 ## Development
 
 ```bash
-cp .env.example .env
-pnpm setup:https   # mkcert certs in certs/ — required for https://localhost:3000
+cp .env.example .env   # hosted Supabase DATABASE_URL, DIRECT_URL, SUPABASE_*
 pnpm install
 pnpm db:migrate
 pnpm dev
 ```
 
-**Requirements:** Docker running locally (Soketi starts via `docker-compose.soketi.yml` with TLS from `certs/`).
+`pnpm dev` starts Nuxt + Trigger.dev on **`http://localhost:3000`**. Local HTTPS is opt-in (`NUXT_DEV_HTTPS=1` + `pnpm setup:https`).
 
-`pnpm dev` starts three processes:
-
-| Process | Role |
+| Script | Role |
 | --- | --- |
-| `nuxt` | App + tRPC + channel auth (`https://localhost:3000` when certs exist) |
-| `trigger` | Background jobs |
-| `soketi` | WSS on port **6001** (mkcert certs mounted in Docker) |
+| `pnpm db:studio` | Prisma Studio (hosted DB) |
+| `pnpm db:deploy` | Apply migrations in production |
+| `pnpm supabase:dashboard` | Open Supabase project dashboard |
 
-App URL: **`https://localhost:3000`**. Auth URLs (`BETTER_AUTH_URL`, `NUXT_PUBLIC_SITE_URL`) and Pusher schemes must use **`https`** when certs are present — magic links built with `http://` fail with `ERR_EMPTY_RESPONSE` against the HTTPS dev server.
+### Auth URLs (two different places)
 
-Standalone Soketi: `pnpm soketi:dev`
+Google OAuth returns to **your Site URL** (`http://localhost:3000/?code=...`). That is expected. The app then routes to `/auth/callback`.
 
-## Environment
+**Supabase → Authentication → URL Configuration:**
 
-Copy from `.env.example`. Realtime vars must match [docker-compose.soketi.yml](docker-compose.soketi.yml):
+- Site URL: `http://localhost:3000`
+- Redirect URLs:
+  - `http://localhost:3000`
+  - `http://localhost:3000/auth/callback`
 
-| Variable | Side | Purpose |
-| --- | --- | --- |
-| `PUSHER_APP_*` | Server | HTTP publish + HMAC auth (Nuxt + Trigger) |
-| `NUXT_PUBLIC_PUSHER_*` | Browser | `pusher-js` connection |
-| `SOKETI_DEFAULT_APP_*` | Docker | Soketi container credentials |
+**Google Cloud Console → Authorized redirect URIs** (the read-only Supabase Google “Callback URL”):
 
-If `PUSHER_APP_*` is unset, broadcasts no-op (jobs still complete).
+- `https://<project-ref>.supabase.co/auth/v1/callback`
+
+Do not put `localhost` in Google Cloud redirect URIs. Google sends the user to Supabase; Supabase then sends them to Site URL.
 
 ## Realtime
 
-Trigger tasks and `reelService` publish to `private-reels.{reelId}` after Prisma writes. The reel editor subscribes via `useReelChannel` — no polling.
+Trigger tasks and `reelService` publish `ReelRunUpdated` to private topics `users:{userId}` and `reels:{reelId}` after Prisma writes. The library subscribes via `useAppRealtime`; the reel editor via `useReelChannel`.
 
 - Publish: [`server/lib/broadcast.ts`](server/lib/broadcast.ts)
-- Auth: [`server/api/broadcasting/auth.post.ts`](server/api/broadcasting/auth.post.ts)
-- Client: [`app/plugins/soketi.client.ts`](app/plugins/soketi.client.ts)
+- Subscribe: [`app/composables/useAppRealtime.ts`](app/composables/useAppRealtime.ts), [`useReelChannel.ts`](app/composables/useReelChannel.ts)
 
-Agent guidance: [`.cursor/skills/soketi-realtime/SKILL.md`](.cursor/skills/soketi-realtime/SKILL.md). External docs: [Soketi](https://docs.soketi.app/), [Pusher protocol](https://pusher.com/docs/channels/library_auth_reference/pusher-websockets-protocol/).
+Agent guidance: [`.cursor/skills/supabase-realtime/SKILL.md`](.cursor/skills/supabase-realtime/SKILL.md).
 
 ## Routes
 
 - `/` — home + recent reels
 - `/projects` — project folders
-- `/reels` — reels list + upload (`/queue` redirects here)
 - `/reels/[reelId]` — editor (Ask rail, player, Run, Publish)
 - `/assets` — personal asset bank
 - `/discover` — discovery (stub)
@@ -72,10 +67,3 @@ Agent guidance: [`.cursor/skills/soketi-realtime/SKILL.md`](.cursor/skills/soket
 ## Docs
 
 Start at [`Documentation/README.md`](Documentation/README.md).
-
-| Doc | Use |
-| --- | --- |
-| [`Documentation/locked-product.md`](Documentation/locked-product.md) | Locked spec (2026-08-23) — read first |
-| [`Documentation/claude-design-brief.md`](Documentation/claude-design-brief.md) | Claude Design paste |
-| [`Documentation/prd.md`](Documentation/prd.md) | Engineering PRD |
-| [`Documentation/stack.md`](Documentation/stack.md) | Why this repo, not Laravel |

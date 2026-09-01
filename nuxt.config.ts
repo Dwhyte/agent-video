@@ -10,8 +10,9 @@ const certPath = resolve(packageRoot, "certs/cert.pem");
 const keyPath = resolve(packageRoot, "certs/key.pem");
 
 const isDev = process.env.NODE_ENV !== "production";
+const wantLocalHttps = process.env.NUXT_DEV_HTTPS === "1";
 const localHttps =
-  isDev && existsSync(certPath) && existsSync(keyPath)
+  isDev && wantLocalHttps && existsSync(certPath) && existsSync(keyPath)
     ? {
         key: keyPath,
         cert: certPath,
@@ -44,7 +45,7 @@ export default defineNuxtConfig({
     enabled: true,
   },
 
-  modules: ["@pinia/nuxt", "@pinia/colada-nuxt", "@nuxtjs/mcp-toolkit"],
+  modules: ["@pinia/nuxt", "@pinia/colada-nuxt", "@nuxtjs/supabase", "@nuxtjs/mcp-toolkit"],
 
   mcp: {
     name: "agentvideo",
@@ -58,12 +59,7 @@ export default defineNuxtConfig({
   ],
 
   runtimeConfig: {
-    betterAuthSecret: process.env.BETTER_AUTH_SECRET ?? "",
-    googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
-    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-    resendApiKey: process.env.RESEND_API_KEY ?? "",
-    resendFromEmail:
-      process.env.RESEND_FROM_EMAIL ?? "Agent Video <onboarding@resend.dev>",
+    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
     triggerSecretKey: process.env.TRIGGER_SECRET_KEY ?? "",
     triggerProjectRef: process.env.TRIGGER_PROJECT_REF ?? "",
     vidiqMcpUrl: process.env.VIDIQ_MCP_URL ?? "https://mcp.vidiq.com/mcp",
@@ -75,23 +71,18 @@ export default defineNuxtConfig({
     r2Endpoint: process.env.R2_ENDPOINT ?? "",
     r2PublicUrl: process.env.R2_PUBLIC_URL ?? "",
     remotionFallbackVideoUrl: process.env.REMOTION_FALLBACK_VIDEO_URL ?? "",
-    pusherAppId: process.env.PUSHER_APP_ID ?? "",
-    pusherAppKey: process.env.PUSHER_APP_KEY ?? "",
-    pusherAppSecret: process.env.PUSHER_APP_SECRET ?? "",
-    pusherHost: process.env.PUSHER_HOST ?? "127.0.0.1",
-    pusherPort: process.env.PUSHER_PORT ?? "6001",
-    pusherScheme: process.env.PUSHER_SCHEME ?? (localHttps ? "https" : "http"),
     public: {
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",
       siteUrl:
         process.env.NUXT_PUBLIC_SITE_URL ??
         (localHttps ? "https://localhost:3000" : "http://localhost:3000"),
-      pusherKey: process.env.NUXT_PUBLIC_PUSHER_KEY ?? "",
-      pusherHost: process.env.NUXT_PUBLIC_PUSHER_HOST ?? "127.0.0.1",
-      pusherPort: process.env.NUXT_PUBLIC_PUSHER_PORT ?? "6001",
-      pusherScheme:
-        process.env.NUXT_PUBLIC_PUSHER_SCHEME ?? (localHttps ? "https" : "http"),
     },
+  },
+
+  supabase: {
+    redirect: false,
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_KEY ?? "",
   },
 
   build: {
@@ -101,8 +92,12 @@ export default defineNuxtConfig({
   routeRules: {
     "/dashboard": { redirect: "/" },
     "/example": { redirect: "/" },
-    "/queue": { redirect: "/reels" },
+    "/reels": { redirect: "/" },
+    "/queue": { redirect: "/" },
     "/queue/**": { redirect: "/reels/**" },
+    "/auth/google/callback": { redirect: "/auth/callback" },
+    "/auth/magic-link/complete": { redirect: "/auth/callback" },
+    "/auth/magic-link/**": { redirect: "/login" },
     "/**": {
       headers: {
         "Accept-CH": "Sec-CH-Prefers-Color-Scheme",
@@ -120,6 +115,14 @@ export default defineNuxtConfig({
 
   alias: {
     "#shared": resolve(packageRoot, "shared"),
+  },
+
+  ignore: ["app/remotion/tsconfig.json"],
+
+  watchers: {
+    chokidar: {
+      ignored: ["**/app/remotion/tsconfig.json"],
+    },
   },
 
   typescript: {
@@ -150,6 +153,9 @@ export default defineNuxtConfig({
     server: {
       https: localHttps ?? undefined,
       hmr: localHttps ? { protocol: "wss" } : undefined,
+      watch: {
+        ignored: ["**/app/remotion/tsconfig.json"],
+      },
     },
     plugins: [
       tailwindcss(),
@@ -171,6 +177,12 @@ export default defineNuxtConfig({
             loader: "tsx",
             jsx: "automatic",
             jsxImportSource: "react",
+            tsconfigRaw: {
+              compilerOptions: {
+                jsx: "react-jsx",
+                jsxImportSource: "react",
+              },
+            },
           });
 
           return {

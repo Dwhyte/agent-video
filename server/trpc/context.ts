@@ -1,16 +1,15 @@
 import type { H3Event } from 'h3'
-import { getAuth } from '../lib/auth'
+import { getAuthFromEvent } from '../lib/sessionFromRequest'
 
 export async function createContext(event: H3Event) {
-  const session = await getAuth(event).api.getSession({
-    headers: event.headers,
-  })
+  const auth = await getAuthFromEvent(event)
 
   return {
     event,
-    session: session?.session ?? null,
-    user: session?.user ?? null,
-    userId: session?.user?.id ?? null,
+    session: auth ? { userId: auth.userId } : null,
+    user: auth?.user ?? null,
+    userId: auth?.userId ?? null,
+    authUser: auth?.authUser ?? null,
   }
 }
 

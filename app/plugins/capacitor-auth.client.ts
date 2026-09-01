@@ -29,7 +29,7 @@ export default defineNuxtPlugin(() => {
       const incoming = new URL(event.url)
       const path = `${incoming.pathname}${incoming.search}`
 
-      if (path.startsWith('/auth/google/callback') || path.startsWith('/auth/magic-link/')) {
+      if (path.startsWith('/auth/callback')) {
         void navigateTo(path)
       }
     } catch {

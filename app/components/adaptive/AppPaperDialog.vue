@@ -11,6 +11,7 @@ const props = withDefaults(
     minHeight?: number | string;
     persistent?: boolean;
     closeDisabled?: boolean;
+    instant?: boolean;
   }>(),
   {
     title: "",
@@ -19,6 +20,7 @@ const props = withDefaults(
     minHeight: undefined,
     persistent: false,
     closeDisabled: false,
+    instant: false,
   },
 );
 
@@ -55,6 +57,7 @@ const paperStyle = computed(() => {
     :max-width="maxWidth"
     :viewport-margin="viewportMargin"
     :persistent="persistent"
+    :transition="instant ? false : undefined"
     scrim="#111111"
     opacity="0.4"
     scrollable

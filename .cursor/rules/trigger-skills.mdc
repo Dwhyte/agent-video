@@ -9,4 +9,4 @@ This project has Trigger.dev agent skills installed in `.cursor/skills/`. Before
 
 For **Trigger run subscriptions** (`useRealtimeRun`, metadata streams), use `trigger-realtime-and-frontend`.
 
-For **app-wide browser events** (reel status, version ready, queue updates), use **`soketi-realtime`** — not Trigger realtime.
+For **app-wide browser events** (reel status, version ready, queue updates), use **`supabase-realtime`** — not Trigger realtime.

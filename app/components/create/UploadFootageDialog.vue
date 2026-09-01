@@ -19,8 +19,6 @@ import {
 } from "~/lib/reelUpload";
 import { toUserMessage } from "~/lib/toUserMessage";
 
-type UploadPhase = "pick" | "uploading";
-
 const ADD_VIDEO_SUBTITLE =
   "Many files in, one reel out. Pick every take you might use — unused ones stay in the bin.";
 
@@ -31,16 +29,14 @@ const { isBusy, uploadError, fileInput, openUploadPicker, startBackgroundReel } 
   useReelUpload();
 
 const prompt = ref("");
-const runSignatureNow = ref(true);
 const pendingFiles = ref<PendingReelFile[]>([]);
 const fileLimitError = ref<string | null>(null);
 const uploadErrorMessage = ref<string | null>(null);
 const isDragOver = ref(false);
 const sourceListEl = ref<HTMLElement | null>(null);
-
-const phase = ref<UploadPhase>("pick");
 const keepBlobUrls = ref(false);
 const discardConfirmOpen = ref(false);
+const skipDialogTransition = ref(false);
 
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
 
@@ -54,47 +50,11 @@ function staggerDelay(index: number, stepMs = SOURCE_STAGGER_MS): string {
   return `${index * stepMs}ms`;
 }
 
-const dialogTitle = computed(() =>
-  phase.value === "uploading" ? "Opening the reel" : "Add Video",
-);
-
-const dialogSubtitle = computed(() => ADD_VIDEO_SUBTITLE);
-
 const listSummary = computed(() => summarizePendingFiles(pendingFiles.value));
 
 const listSummaryClass = "text-body-sm font-medium text-[#111111]";
 
-const rowVariant = computed(() =>
-  phase.value === "uploading" ? ("uploading" as const) : ("pick" as const),
-);
-
-const uploadButtonLabel = computed(() => {
-  if (phase.value === "uploading") {
-    return "Opening reel…";
-  }
-
-  if (hasPendingFiles.value && runSignatureNow.value) {
-    return "Upload and run";
-  }
-
-  return "Upload";
-});
-
-const showUploadAndRun = computed(
-  () =>
-    phase.value === "pick" &&
-    hasPendingFiles.value &&
-    runSignatureNow.value,
-);
-
-const canUpload = computed(
-  () =>
-    phase.value === "pick" && pendingFiles.value.length > 0 && !isBusy.value,
-);
-
-const dialogCloseDisabled = computed(
-  () => phase.value !== "pick" || isBusy.value,
-);
+const canUpload = computed(() => pendingFiles.value.length > 0 && !isBusy.value);
 
 watch(uploadOpen, (open) => {
   if (open) {
@@ -136,15 +96,14 @@ function resetDialogState(): void {
   fileLimitError.value = null;
   uploadErrorMessage.value = null;
   prompt.value = "";
-  runSignatureNow.value = true;
   isDragOver.value = false;
-  phase.value = "pick";
   keepBlobUrls.value = false;
   discardConfirmOpen.value = false;
+  skipDialogTransition.value = false;
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-  if (!uploadOpen.value || phase.value !== "pick" || isBusy.value) {
+  if (!uploadOpen.value || isBusy.value) {
     return;
   }
 
@@ -157,7 +116,7 @@ function handleWindowKeydown(event: KeyboardEvent): void {
 }
 
 function handleChooseFile(): void {
-  if (phase.value !== "pick") {
+  if (isBusy.value) {
     return;
   }
 
@@ -167,7 +126,7 @@ function handleChooseFile(): void {
 async function addFilesFromList(
   fileList: FileList | File[] | null,
 ): Promise<void> {
-  if (!fileList || fileList.length === 0 || phase.value !== "pick") {
+  if (!fileList || fileList.length === 0 || isBusy.value) {
     return;
   }
 
@@ -225,7 +184,7 @@ async function handleFileInput(event: Event): Promise<void> {
 }
 
 function handleRemoveFile(fileId: string): void {
-  if (phase.value !== "pick") {
+  if (isBusy.value) {
     return;
   }
 
@@ -239,7 +198,7 @@ function handleRemoveFile(fileId: string): void {
 }
 
 function handleDragOver(event: DragEvent): void {
-  if (phase.value !== "pick") {
+  if (isBusy.value) {
     return;
   }
 
@@ -256,7 +215,7 @@ async function handleDrop(event: DragEvent): Promise<void> {
   event.preventDefault();
   isDragOver.value = false;
 
-  if (phase.value !== "pick") {
+  if (isBusy.value) {
     return;
   }
 
@@ -280,7 +239,7 @@ function onUploadOpenChange(value: boolean): void {
 }
 
 function requestClose(): void {
-  if (isBusy.value || phase.value === "uploading") {
+  if (isBusy.value) {
     return;
   }
 
@@ -308,23 +267,23 @@ async function handleUpload(): Promise<void> {
 
   uploadErrorMessage.value = null;
   fileLimitError.value = null;
-  phase.value = "uploading";
   keepBlobUrls.value = true;
+  skipDialogTransition.value = true;
 
   try {
     const files = pendingFiles.value;
     const reel = await startBackgroundReel(files, {
       prompt: prompt.value,
-      autoRun: runSignatureNow.value,
+      autoRun: true,
     });
 
     pendingFiles.value = [];
     notifyReelsChanged();
-    await navigateTo(`/reels/${reel.id}`);
     closeCreateUpload();
+    await navigateTo(`/reels/${reel.id}`);
   } catch (error) {
     keepBlobUrls.value = false;
-    phase.value = "pick";
+    skipDialogTransition.value = false;
     resetFilesToReady();
     uploadErrorMessage.value = toUserMessage(
       error,
@@ -332,23 +291,23 @@ async function handleUpload(): Promise<void> {
     );
   }
 }
-
 </script>
 
 <template>
   <AppPaperDialog
     :model-value="uploadOpen"
-    :title="dialogTitle"
-    :subtitle="dialogSubtitle"
+    title="Add Video"
+    :subtitle="ADD_VIDEO_SUBTITLE"
     :max-width="650"
     persistent
-    :close-disabled="dialogCloseDisabled"
+    :instant="skipDialogTransition"
+    :close-disabled="isBusy"
     @update:model-value="onUploadOpenChange"
   >
     <div class="flex flex-col gap-4">
       <Transition name="upload-phase" mode="out-in">
         <div
-          v-if="!hasPendingFiles && phase === 'pick'"
+          v-if="!hasPendingFiles"
           key="dropzone"
           class="border-border flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-10 text-center transition-colors"
           :class="isDragOver ? 'border-primary bg-primary/5' : 'bg-muted/30'"
@@ -387,7 +346,6 @@ async function handleUpload(): Promise<void> {
               {{ listSummary }}
             </p>
             <v-btn
-              v-if="phase === 'pick'"
               variant="tonal"
               color="primary"
               rounded="lg"
@@ -404,7 +362,6 @@ async function handleUpload(): Promise<void> {
             class="upload-source-list max-h-[min(28rem,50vh)] overflow-y-auto pr-0.5"
           >
             <TransitionGroup
-              v-if="phase === 'pick'"
               name="upload-source"
               tag="div"
               class="relative flex flex-col gap-1.5"
@@ -421,37 +378,26 @@ async function handleUpload(): Promise<void> {
                 @remove="handleRemoveFile(file.id)"
               />
             </TransitionGroup>
-
-            <div v-else class="flex flex-col gap-1.5">
-              <UploadSourceProgressRow
-                v-for="file in pendingFiles"
-                :key="file.id"
-                :file="file"
-                :variant="rowVariant"
-              />
-            </div>
           </div>
 
-          <template v-if="phase === 'pick'">
-            <div class="space-y-1">
-              <label class="text-body-sm font-medium text-[#111111]">
-                Direction for this reel
-                <span class="text-muted-foreground font-normal"
-                  >— optional, on top of your house SignatureBook</span
-                >
-              </label>
-              <v-textarea
-                v-model="prompt"
-                placeholder="Lead with the objection, keep it under 25 seconds..."
-                auto-grow
-                no-resize
-                rows="1"
-                max-rows="1"
-                :disabled="isBusy"
-                aria-label="Direction for this reel"
-              />
-            </div>
-          </template>
+          <div class="space-y-1">
+            <label class="text-body-sm font-medium text-[#111111]">
+              Direction for this reel
+              <span class="text-muted-foreground font-normal"
+                >— optional, on top of your house SignatureBook</span
+              >
+            </label>
+            <v-textarea
+              v-model="prompt"
+              placeholder="Lead with the objection, keep it under 25 seconds..."
+              auto-grow
+              no-resize
+              rows="1"
+              max-rows="1"
+              :disabled="isBusy"
+              aria-label="Direction for this reel"
+            />
+          </div>
         </div>
       </Transition>
 
@@ -474,97 +420,24 @@ async function handleUpload(): Promise<void> {
       </v-alert>
     </div>
 
-    <template #footerStart>
-      <div class="flex min-w-0 items-center gap-2">
-        <v-switch
-          v-model="runSignatureNow"
-          true-icon="lucide:check"
-          false-icon="lucide:x"
-          hide-details
-          inset
-          color="primary"
-          thumb-color="primary"
-          :disabled="phase !== 'pick'"
-          size="small"
-        />
-        <div class="flex flex-col gap-0.5">
-          <span class="text-body-sm font-semibold text-[#111111]">
-            Run signature
-          </span>
-          <p class="text-muted-foreground text-xs leading-snug">
-            Costs one run. First pass starts after footage lands.
-          </p>
-        </div>
-      </div>
-    </template>
-
     <template #footer>
-        <v-btn
-          variant="tonal"
-          rounded="lg"
-          :disabled="isBusy || phase === 'uploading'"
-          @click="handleCancel"
-        >
-          Cancel
-        </v-btn>
-        <v-btn
-          variant="flat"
-          :color="phase === 'uploading' ? undefined : 'primary'"
-          rounded="lg"
-          :disabled="phase === 'uploading' || !canUpload"
-          :loading="isBusy && phase === 'pick'"
-          :aria-label="uploadButtonLabel"
-          @click="handleUpload"
-        >
-          <span v-if="phase === 'uploading'">{{ uploadButtonLabel }}</span>
-          <span v-else class="inline-flex items-center overflow-hidden">
-            <span
-              class="upload-cta-track grid min-w-0"
-              :class="
-                showUploadAndRun
-                  ? 'upload-cta-track--open'
-                  : 'upload-cta-track--closed'
-              "
-            >
-              <span class="min-w-0 overflow-hidden">
-                <span
-                  class="upload-cta-fade inline-flex items-center gap-2 whitespace-nowrap transition-opacity duration-300 ease-out"
-                  :class="
-                    showUploadAndRun
-                      ? 'opacity-100'
-                      : 'pointer-events-none opacity-0'
-                  "
-                  :aria-hidden="!showUploadAndRun"
-                >
-                  Upload and run
-                  <v-icon icon="lucide:arrow-right" size="18" />
-                </span>
-              </span>
-            </span>
-            <span
-              class="upload-cta-track grid min-w-0"
-              :class="
-                showUploadAndRun
-                  ? 'upload-cta-track--closed'
-                  : 'upload-cta-track--open'
-              "
-            >
-              <span class="min-w-0 overflow-hidden">
-                <span
-                  class="upload-cta-fade inline-flex items-center whitespace-nowrap transition-opacity duration-300 ease-out"
-                  :class="
-                    showUploadAndRun
-                      ? 'pointer-events-none opacity-0'
-                      : 'opacity-100'
-                  "
-                  :aria-hidden="showUploadAndRun"
-                >
-                  Upload
-                </span>
-              </span>
-            </span>
-          </span>
-        </v-btn>
+      <v-btn variant="tonal" rounded="lg" :disabled="isBusy" @click="handleCancel">
+        Cancel
+      </v-btn>
+      <v-btn
+        variant="flat"
+        color="primary"
+        rounded="lg"
+        :disabled="!canUpload"
+        :loading="isBusy"
+        aria-label="Upload and run"
+        @click="handleUpload"
+      >
+        <span class="inline-flex items-center gap-2">
+          Upload and run
+          <v-icon icon="lucide:arrow-right" size="18" />
+        </span>
+      </v-btn>
     </template>
 
     <input
@@ -672,23 +545,12 @@ async function handleUpload(): Promise<void> {
   z-index: 1;
 }
 
-.upload-cta-track {
-  grid-template-columns: 0fr;
-  transition: grid-template-columns 300ms ease-out;
-}
-
-.upload-cta-track--open {
-  grid-template-columns: 1fr;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .upload-phase-enter-active,
   .upload-phase-leave-active,
   .upload-source-enter-active,
   .upload-source-leave-active,
-  .upload-source-move,
-  .upload-cta-fade,
-  .upload-cta-track {
+  .upload-source-move {
     transition: none !important;
     transition-delay: 0ms !important;
   }

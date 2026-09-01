@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { useDisplay } from "vuetify";
 import AppUserMenu from "~/components/shell/AppUserMenu.vue";
-import { appSideNavGroups } from "~/constants/appNav";
+import {
+  appSideNavFooterItems,
+  appSideNavGroups,
+  isAppNavPathActive,
+  type AppSideNavItem,
+} from "~/constants/appNav";
 
 const DRAWER_WIDTH = 227;
-const SIDEBAR_RAIL = true;
+const SIDEBAR_RAIL = false;
 const EXPAND_ON_HOVER = false;
 const RAIL_WIDTH = 52;
 
@@ -40,43 +45,46 @@ interface ResolvedNavGroup {
   items: ResolvedNavItem[];
 }
 
-const navGroups = computed<ResolvedNavGroup[]>(() => {
-  const current = route.path.replace(/\/+$/, "") || "/";
+function resolveItem(
+  item: AppSideNavItem,
+  currentPath: string,
+): ResolvedNavItem {
+  const children = (item.children ?? []).map((child) => ({
+    key: child.key,
+    label: child.label,
+    link: child.to,
+    active: isAppNavPathActive(currentPath, child.to),
+    disabled: child.disabled === true,
+    badge: child.badge ?? null,
+  }));
 
-  const isActive = (to: string): boolean => {
-    const target = to.replace(/\/+$/, "") || "/";
+  const childActive = children.some((child) => child.active);
 
-    return current === target || current.startsWith(`${target}/`);
+  return {
+    key: item.key,
+    label: item.label,
+    icon: item.icon,
+    link: item.to,
+    active: childActive || isAppNavPathActive(currentPath, item.to),
+    disabled: item.disabled === true,
+    badge: item.badge ?? null,
+    children,
   };
+}
+
+const navGroups = computed<ResolvedNavGroup[]>(() => {
+  const currentPath = route.path;
 
   return appSideNavGroups.map((group, groupIndex) => ({
     key: group.label ?? `group-${groupIndex}`,
     label: group.label,
-    items: group.items.map((item) => {
-      const children = (item.children ?? []).map((child) => ({
-        key: child.key,
-        label: child.label,
-        link: child.to,
-        active: isActive(child.to),
-        disabled: child.disabled === true,
-        badge: child.badge ?? null,
-      }));
-
-      const childActive = children.some((child) => child.active);
-
-      return {
-        key: item.key,
-        label: item.label,
-        icon: item.icon,
-        link: item.to,
-        active: childActive || isActive(item.to),
-        disabled: item.disabled === true,
-        badge: item.badge ?? null,
-        children,
-      };
-    }),
+    items: group.items.map((item) => resolveItem(item, currentPath)),
   }));
 });
+
+const footerItems = computed(() =>
+  appSideNavFooterItems.map((item) => resolveItem(item, route.path)),
+);
 
 watch(
   isDesktop,
@@ -122,6 +130,11 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     :rail-width="RAIL_WIDTH"
     :expand-on-hover="EXPAND_ON_HOVER"
   >
+    <template #prepend>
+      <div class="flex flex-col gap-1 pb-2">
+        <AppUserMenu />
+      </div>
+    </template>
     <v-list
       density="comfortable"
       nav
@@ -131,6 +144,10 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
       variant="text"
     >
       <template v-for="group in navGroups" :key="group.key">
+        <div v-if="group.label" class="app-section-heading px-3 pb-1 pt-2">
+          {{ group.label }}
+        </div>
+
         <template v-for="item in group.items" :key="item.key">
           <v-list-group v-if="item.children.length > 0" :value="item.key">
             <template #activator="{ props: activatorProps }">
@@ -145,7 +162,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
                     v-if="item.icon"
                     class="opacity-100"
                     :class="item.active ? 'text-primary' : 'text-inherit'"
-                    size="20"
+                    size="25"
                   >
                     {{ item.icon }}
                   </v-icon>
@@ -190,7 +207,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
                 v-if="item.icon"
                 class="opacity-100"
                 :class="item.active ? 'text-primary' : 'text-inherit'"
-                size="20"
+                size="28"
               >
                 {{ item.icon }}
               </v-icon>
@@ -205,10 +222,37 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     </v-list>
 
     <template #append>
-      <v-divider />
-      <div class="flex flex-col gap-1 pb-2">
-        <AppUserMenu />
-      </div>
+      <v-list
+        density="comfortable"
+        nav
+        :lines="false"
+        color="on-surface"
+        class="app-sidebar-nav"
+        variant="text"
+      >
+        <v-list-item
+          v-for="item in footerItems"
+          :key="item.key"
+          link
+          :to="item.disabled ? undefined : item.link"
+          variant="text"
+          :active="false"
+          :disabled="item.disabled"
+          :class="navItemClass(item.active, item.disabled)"
+        >
+          <v-list-item-title class="flex items-center gap-4">
+            <v-icon
+              v-if="item.icon"
+              class="opacity-100"
+              :class="item.active ? 'text-primary' : 'text-inherit'"
+              size="25"
+            >
+              {{ item.icon }}
+            </v-icon>
+            {{ item.label }}
+          </v-list-item-title>
+        </v-list-item>
+      </v-list>
     </template>
   </v-navigation-drawer>
 </template>

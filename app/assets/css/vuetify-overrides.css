@@ -392,6 +392,10 @@
     min-height: 36px;
   } */
 
+  .side-nav-item.v-list-item .v-icon svg {
+    stroke-width: 2;
+  }
+
   .side-nav-item--inactive.v-list-item .v-list-item-title {
     color: #747484 !important;
   }
@@ -1066,16 +1070,20 @@
 /* Unlayered so this beats Vuetify theme `background` (vuetify/styles loads last). */
 .v-application.app-layout {
   background-color: var(--elevation-canvas, #fcfcfd);
-  background-image: radial-gradient(
-    circle,
-    var(--canvas-dot, rgb(15 23 42 / 0.07)) 1px,
-    transparent 1px
-  );
-  background-size: var(--canvas-grid, 8px) var(--canvas-grid, 8px);
 }
 
 .v-application.app-layout .v-main,
 .v-application.app-layout .app-main-canvas {
   background-color: transparent;
-  background-image: none;
+}
+
+:root {
+  --v-font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --v-font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body,
+.v-application {
+  font-family: var(--v-font-body);
 }

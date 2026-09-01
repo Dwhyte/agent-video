@@ -1,0 +1,72 @@
+import type { User as SupabaseAuthUser } from '@supabase/supabase-js'
+import type { User as DbUser } from '@prisma/client'
+import { prisma } from '../../lib/prisma'
+import { ServiceError } from '../../lib/ServiceError'
+
+const readString = (value: unknown): string | null => (
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+)
+
+function profileFromSupabaseAuthUser(user: SupabaseAuthUser) {
+  const metadata = user.user_metadata ?? {}
+  const emailLocalPart = user.email?.split('@')[0] ?? 'User'
+  const nameFromMeta =
+    readString(metadata.full_name)
+    ?? readString(metadata.name)
+    ?? readString(metadata.given_name)
+    ?? emailLocalPart
+  const image =
+    readString(metadata.avatar_url)
+    ?? readString(metadata.picture)
+
+  return {
+    id: user.id,
+    email: user.email?.toLowerCase() ?? '',
+    name: nameFromMeta,
+    image,
+    emailVerified: Boolean(user.email_confirmed_at),
+  }
+}
+
+export async function ensureAppUserFromSupabaseUser(
+  authUser: SupabaseAuthUser,
+): Promise<DbUser> {
+  const profile = profileFromSupabaseAuthUser(authUser)
+
+  return prisma.user.upsert({
+    where: { id: profile.id },
+    create: {
+      id: profile.id,
+      email: profile.email,
+      name: profile.name,
+      image: profile.image,
+      emailVerified: profile.emailVerified,
+    },
+    update: {
+      email: profile.email,
+      name: profile.name,
+      image: profile.image ?? undefined,
+      emailVerified: profile.emailVerified,
+    },
+  })
+}
+
+export async function ensureAppUserForWrite(
+  userId: string,
+  authUser: SupabaseAuthUser,
+): Promise<void> {
+  if (authUser.id !== userId) {
+    throw new ServiceError('UNAUTHENTICATED', 'Invalid session')
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  })
+
+  if (existing) {
+    return
+  }
+
+  await ensureAppUserFromSupabaseUser(authUser)
+}

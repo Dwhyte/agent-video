@@ -4,48 +4,48 @@ import {
   resolvePostAuthDestination,
   toLandingRouteUserFromAuth,
 } from '~/features/onboarding/resolveLandingRoute'
+import { getAuthCallbackUrl } from '~/lib/auth-redirect'
 import { USER_KEYS } from '~/features/auth/queries'
-import { authClient } from '~/lib/auth-client'
 import type { AuthUser } from '~/types/trpc'
 
 export function useSendMagicLink() {
-  const { $trpc } = useNuxtApp()
-
-  const mutation = useMutation({
-    mutation: (input: { email: string; name?: string }) =>
-      $trpc.auth.sendMagicLink.mutate(input),
-  })
+  const supabase = useSupabaseClient()
+  const isPending = ref(false)
+  const error = ref<Error | null>(null)
 
   async function send(email: string, name?: string): Promise<void> {
-    await mutation.mutateAsync({ email, name })
+    isPending.value = true
+    error.value = null
+
+    try {
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+          emailRedirectTo: getAuthCallbackUrl(),
+          data: name?.trim() ? { name: name.trim() } : undefined,
+        },
+      })
+
+      if (otpError) {
+        throw otpError
+      }
+    } catch (err) {
+      error.value = err instanceof Error ? err : new Error('Unable to send magic link.')
+      throw error.value
+    } finally {
+      isPending.value = false
+    }
   }
 
   return {
     send,
-    isPending: mutation.isLoading,
-    error: mutation.error,
-  }
-}
-
-export function useVerifyMagicLink() {
-  const queryCache = useQueryCache()
-  const { $trpc } = useNuxtApp()
-
-  const mutation = useMutation({
-    mutation: (token: string) => $trpc.auth.verifyMagicLink.mutate({ token }),
-    onSuccess: async () => {
-      await queryCache.invalidateQueries({ key: USER_KEYS.me() })
-    },
-  })
-
-  return {
-    verify: mutation.mutateAsync,
-    isPending: mutation.isLoading,
-    error: mutation.error,
+    isPending,
+    error,
   }
 }
 
 export function useInitiateGoogleOAuth() {
+  const supabase = useSupabaseClient()
   const isPending = ref(false)
   const error = ref<Error | null>(null)
 
@@ -54,10 +54,16 @@ export function useInitiateGoogleOAuth() {
     error.value = null
 
     try {
-      await authClient.signIn.social({
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        callbackURL: '/auth/google/callback',
+        options: {
+          redirectTo: getAuthCallbackUrl(),
+        },
       })
+
+      if (oauthError) {
+        throw oauthError
+      }
     } catch (err) {
       error.value =
         err instanceof Error
@@ -89,23 +95,33 @@ export function useCompleteName() {
 }
 
 export function useLogout() {
+  const supabase = useSupabaseClient()
   const queryCache = useQueryCache()
-  const { $trpc } = useNuxtApp()
+  const isPending = ref(false)
+  const error = ref<Error | null>(null)
 
-  const mutation = useMutation({
-    mutation: () => $trpc.auth.logout.mutate(undefined),
-    onSettled: async () => {
+  async function mutateAsync(): Promise<void> {
+    isPending.value = true
+    error.value = null
+
+    try {
+      const { error: signOutError } = await supabase.auth.signOut()
+      if (signOutError) {
+        throw signOutError
+      }
+    } finally {
       for (const entry of queryCache.getEntries()) {
         queryCache.remove(entry)
       }
+      isPending.value = false
       await navigateTo('/login')
-    },
-  })
+    }
+  }
 
   return {
-    mutateAsync: mutation.mutateAsync,
-    isPending: mutation.isLoading,
-    error: mutation.error,
+    mutateAsync,
+    isPending,
+    error,
   }
 }
 

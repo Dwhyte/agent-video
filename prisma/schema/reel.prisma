@@ -57,7 +57,7 @@ enum SourceClipKind {
 
 model Reel {
   id            String     @id @default(cuid())
-  userId        String     @map("user_id")
+  userId        String     @map("user_id") @db.Uuid
   rawFootageKey String     @map("raw_footage_key")
   name          String?
   tags          String[]   @default([])
@@ -164,7 +164,7 @@ model Pin {
 
 model Asset {
   id               String   @id @default(cuid())
-  userId           String   @map("user_id")
+  userId           String   @map("user_id") @db.Uuid
   sourceReelId     String?  @map("source_reel_id")
   storageKey       String   @map("storage_key")
   tags             String[] @default([])
