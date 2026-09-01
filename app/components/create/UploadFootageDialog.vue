@@ -4,6 +4,7 @@ import UploadSourceProgressRow from "~/components/create/UploadSourceProgressRow
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelUpload } from "~/composables/useReelUpload";
+import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import {
   createPendingReelFile,
   formatFileSize,
@@ -32,6 +33,8 @@ const {
   openUploadPicker,
   startBackgroundReel,
 } = useReelUpload();
+const backgroundUpload = useBackgroundReelUploadStore();
+const { fileStates } = storeToRefs(backgroundUpload);
 
 const name = ref("");
 const prompt = ref("");
@@ -43,6 +46,11 @@ const sourceListEl = ref<HTMLElement | null>(null);
 const keepBlobUrls = ref(false);
 const discardConfirmOpen = ref(false);
 const skipDialogTransition = ref(false);
+const isTransferring = ref(false);
+
+const uploadLocked = computed(
+  () => isBusy.value || isTransferring.value,
+);
 
 const hasPendingFiles = computed(() => pendingFiles.value.length > 0);
 
@@ -61,10 +69,26 @@ function staggerDelay(index: number, stepMs = SOURCE_STAGGER_MS): string {
 
 const listSummary = computed(() => summarizePendingFiles(pendingFiles.value));
 
+const displayFiles = computed(() =>
+  pendingFiles.value.map((file) => {
+    const state = fileStates.value[file.id];
+
+    if (!state) {
+      return file;
+    }
+
+    return {
+      ...file,
+      status: state.status,
+      progress: state.progress,
+    };
+  }),
+);
+
 const listSummaryClass = "text-body-sm font-medium text-[#111111]";
 
 const canUpload = computed(
-  () => pendingFiles.value.length > 0 && !isBusy.value,
+  () => pendingFiles.value.length > 0 && !uploadLocked.value,
 );
 
 watch(uploadOpen, (open) => {
@@ -112,10 +136,11 @@ function resetDialogState(): void {
   keepBlobUrls.value = false;
   discardConfirmOpen.value = false;
   skipDialogTransition.value = false;
+  isTransferring.value = false;
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-  if (!uploadOpen.value || isBusy.value) {
+  if (!uploadOpen.value || uploadLocked.value) {
     return;
   }
 
@@ -128,7 +153,7 @@ function handleWindowKeydown(event: KeyboardEvent): void {
 }
 
 function handleChooseFile(): void {
-  if (isBusy.value) {
+  if (uploadLocked.value) {
     return;
   }
 
@@ -138,7 +163,7 @@ function handleChooseFile(): void {
 async function addFilesFromList(
   fileList: FileList | File[] | null,
 ): Promise<void> {
-  if (!fileList || fileList.length === 0 || isBusy.value) {
+  if (!fileList || fileList.length === 0 || uploadLocked.value) {
     return;
   }
 
@@ -196,7 +221,7 @@ async function handleFileInput(event: Event): Promise<void> {
 }
 
 function handleRemoveFile(fileId: string): void {
-  if (isBusy.value) {
+  if (uploadLocked.value) {
     return;
   }
 
@@ -210,7 +235,7 @@ function handleRemoveFile(fileId: string): void {
 }
 
 function handleDragOver(event: DragEvent): void {
-  if (isBusy.value) {
+  if (uploadLocked.value) {
     return;
   }
 
@@ -227,7 +252,7 @@ async function handleDrop(event: DragEvent): Promise<void> {
   event.preventDefault();
   isDragOver.value = false;
 
-  if (isBusy.value) {
+  if (uploadLocked.value) {
     return;
   }
 
@@ -251,7 +276,7 @@ function onUploadOpenChange(value: boolean): void {
 }
 
 function requestClose(): void {
-  if (isBusy.value) {
+  if (uploadLocked.value) {
     return;
   }
 
@@ -281,6 +306,7 @@ async function handleUpload(): Promise<void> {
   fileLimitError.value = null;
   keepBlobUrls.value = true;
   skipDialogTransition.value = true;
+  isTransferring.value = true;
 
   try {
     const files = pendingFiles.value;
@@ -297,6 +323,7 @@ async function handleUpload(): Promise<void> {
   } catch (error) {
     keepBlobUrls.value = false;
     skipDialogTransition.value = false;
+    isTransferring.value = false;
     resetFilesToReady();
     uploadErrorMessage.value = toUserMessage(
       error,
@@ -314,7 +341,7 @@ async function handleUpload(): Promise<void> {
     :max-width="650"
     persistent
     :instant="skipDialogTransition"
-    :close-disabled="isBusy"
+    :close-disabled="uploadLocked"
     @update:model-value="onUploadOpenChange"
   >
     <div class="flex flex-col gap-4">
@@ -342,7 +369,7 @@ async function handleUpload(): Promise<void> {
             variant="flat"
             color="primary"
             rounded="lg"
-            :disabled="isBusy"
+            :disabled="uploadLocked"
             @click="handleChooseFile"
           >
             Choose files
@@ -363,7 +390,7 @@ async function handleUpload(): Promise<void> {
               color="primary"
               rounded="lg"
               size="small"
-              :disabled="isBusy || pendingFiles.length >= MAX_REEL_SOURCES"
+              :disabled="uploadLocked || pendingFiles.length >= MAX_REEL_SOURCES"
               @click="handleChooseFile"
             >
               Add more
@@ -381,11 +408,11 @@ async function handleUpload(): Promise<void> {
               appear
             >
               <UploadSourceProgressRow
-                v-for="(file, index) in pendingFiles"
+                v-for="(file, index) in displayFiles"
                 :key="file.id"
                 :file="file"
-                variant="pick"
-                :disabled="isBusy"
+                :variant="uploadLocked ? 'uploading' : 'pick'"
+                :disabled="uploadLocked"
                 class="upload-source-stagger"
                 :style="{ '--stagger-delay': staggerDelay(index) }"
                 @remove="handleRemoveFile(file.id)"
@@ -408,7 +435,7 @@ async function handleUpload(): Promise<void> {
               persistent-placeholder
               rounded="lg"
               maxlength="255"
-              :disabled="isBusy"
+              :disabled="uploadLocked"
               aria-label="Name for this reel"
             />
           </div>
@@ -429,7 +456,7 @@ async function handleUpload(): Promise<void> {
               rows="4"
               max-rows="4"
               rounded="lg"
-              :disabled="isBusy"
+              :disabled="uploadLocked"
               aria-label="Direction for this reel"
             />
           </div>
@@ -459,7 +486,7 @@ async function handleUpload(): Promise<void> {
       <v-btn
         variant="tonal"
         rounded="lg"
-        :disabled="isBusy"
+        :disabled="uploadLocked"
         @click="handleCancel"
       >
         Cancel
@@ -469,7 +496,7 @@ async function handleUpload(): Promise<void> {
         color="primary"
         rounded="lg"
         :disabled="!canUpload"
-        :loading="isBusy"
+        :loading="uploadLocked"
         aria-label="Upload and run"
         @click="handleUpload"
       >

@@ -170,7 +170,7 @@ const displayName = computed(() =>
 
       <div
         v-if="variant === 'uploading'"
-        class="bg-muted mt-2 h-0.5 overflow-hidden rounded-full"
+        class="bg-muted mt-2 h-1 overflow-hidden rounded-full"
       >
         <div
           class="h-full rounded-full transition-[width] duration-200 ease-out"

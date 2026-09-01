@@ -156,3 +156,30 @@ export function revokePendingReelFiles(files: PendingReelFile[]): void {
     URL.revokeObjectURL(entry.previewUrl)
   }
 }
+
+export function markPendingReelFilesQueued(files: PendingReelFile[]): void {
+  for (const entry of files) {
+    entry.status = 'queued'
+    entry.progress = 0
+  }
+}
+
+export function patchPendingReelFile(
+  files: PendingReelFile[],
+  fileId: string,
+  patch: Partial<Pick<PendingReelFile, 'status' | 'progress'>>,
+): void {
+  const entry = files.find((file) => file.id === fileId)
+
+  if (!entry) {
+    return
+  }
+
+  if (patch.status !== undefined) {
+    entry.status = patch.status
+  }
+
+  if (patch.progress !== undefined) {
+    entry.progress = patch.progress
+  }
+}

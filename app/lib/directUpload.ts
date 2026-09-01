@@ -1,11 +1,12 @@
-import Uppy from '@uppy/core'
-import AwsS3 from '@uppy/aws-s3'
 import type { TrpcClient } from '~/lib/trpc'
 import {
   MULTIPART_CHUNK_BYTES,
   MULTIPART_PART_CONCURRENCY,
   MULTIPART_THRESHOLD_BYTES,
 } from '#shared/uploadLimits'
+
+const FILE_UPLOAD_CONCURRENCY = 4
+const FILE_START_STAGGER_MS = 90
 
 export class UploadCancelledError extends Error {
   constructor(message = 'Upload cancelled.') {
@@ -46,14 +47,11 @@ type UploadCapabilities = Awaited<
 
 type SignRequest = ReturnType<typeof createSignRequest>
 
-let activeUppy: Uppy | null = null
 let activeAbort: AbortController | null = null
 
 export function cancelActiveDirectUpload(): void {
   activeAbort?.abort()
   activeAbort = null
-  activeUppy?.cancelAll()
-  activeUppy = null
 }
 
 export function guessContentType(filename: string): string {
@@ -102,7 +100,17 @@ export async function uploadFilesDirect(
     throw new Error('No files selected.')
   }
 
-  const capabilities = await trpc.uploads.capabilities.query()
+  const needsCapabilities = files.some(
+    (entry) => (entry.file.size ?? 0) > MULTIPART_THRESHOLD_BYTES,
+  )
+  const capabilities = needsCapabilities
+    ? await trpc.uploads.capabilities.query()
+    : {
+        directToR2: true,
+        maxBytes: MULTIPART_THRESHOLD_BYTES,
+        multipart: false,
+        multipartThresholdBytes: MULTIPART_THRESHOLD_BYTES,
+      }
   const slots = options.slots ?? await allocateDirectUploadSlots(trpc, files)
 
   const contentTypeByKey = new Map<string, string>()
@@ -117,40 +125,54 @@ export async function uploadFilesDirect(
   const signRequest = createSignRequest(trpc, contentTypeByKey)
   const abort = new AbortController()
   activeAbort = abort
+  const startedAt = Date.now()
 
   try {
-    for (let index = 0; index < files.length; index += 1) {
-      throwIfCancelled(options.isCancelled, abort.signal)
+    await runPool(
+      files.length,
+      FILE_UPLOAD_CONCURRENCY,
+      async (index) => {
+        const waitMs =
+          index * FILE_START_STAGGER_MS - (Date.now() - startedAt)
 
-      const entry = files[index]!
-      const slot = slots[index]!
-      const mimeType = contentTypeByKey.get(slot.storageKey)!
+        if (waitMs > 0) {
+          await delay(waitMs, abort.signal)
+        }
 
-      options.onFileQueued?.(entry.id)
-      options.onFileProgress?.(entry.id, 0)
+        throwIfCancelled(options.isCancelled, abort.signal)
 
-      if (shouldUseMultipartUpload(entry.file, capabilities)) {
-        await uploadFileMultipartParallel({
-          file: entry.file,
-          storageKey: slot.storageKey,
-          contentType: mimeType,
-          signRequest,
-          signal: abort.signal,
-          onProgress: (percent) => options.onFileProgress?.(entry.id, percent),
-        })
-      } else {
-        await uploadFileWithUppy({
-          entry,
-          slot,
-          mimeType,
-          signRequest,
-          onFileProgress: options.onFileProgress,
-        })
-      }
+        const entry = files[index]!
+        const slot = slots[index]!
+        const mimeType = contentTypeByKey.get(slot.storageKey)!
 
-      options.onFileProgress?.(entry.id, 100)
-      options.onFileUploaded?.(entry.id, slot.storageKey)
-    }
+        options.onFileQueued?.(entry.id)
+        options.onFileProgress?.(entry.id, 0)
+
+        if (shouldUseMultipartUpload(entry.file, capabilities)) {
+          await uploadFileMultipartParallel({
+            file: entry.file,
+            storageKey: slot.storageKey,
+            contentType: mimeType,
+            signRequest,
+            signal: abort.signal,
+            onProgress: (percent) => options.onFileProgress?.(entry.id, percent),
+          })
+        } else {
+          await uploadFileSimple({
+            file: entry.file,
+            storageKey: slot.storageKey,
+            contentType: mimeType,
+            signRequest,
+            signal: abort.signal,
+            onProgress: (percent) => options.onFileProgress?.(entry.id, percent),
+          })
+        }
+
+        throwIfCancelled(options.isCancelled, abort.signal)
+        options.onFileProgress?.(entry.id, 100)
+        options.onFileUploaded?.(entry.id, slot.storageKey)
+      },
+    )
 
     return files.map((_, index) => {
       const slot = slots[index]!
@@ -163,15 +185,19 @@ export async function uploadFilesDirect(
       }
     })
   } catch (error) {
-    if (abort.signal.aborted || options.isCancelled?.()) {
+    const cancelled =
+      abort.signal.aborted || options.isCancelled?.() === true
+    abort.abort()
+
+    if (cancelled || error instanceof UploadCancelledError) {
       throw new UploadCancelledError()
     }
 
     throw error
   } finally {
-    activeAbort = null
-    activeUppy?.destroy()
-    activeUppy = null
+    if (activeAbort === abort) {
+      activeAbort = null
+    }
   }
 }
 
@@ -224,56 +250,54 @@ function createSignRequest(
   }
 }
 
-async function uploadFileWithUppy(input: {
-  entry: DirectUploadFile
-  slot: { storageKey: string }
-  mimeType: string
+async function uploadFileSimple(input: {
+  file: File
+  storageKey: string
+  contentType: string
   signRequest: SignRequest
-  onFileProgress?: UploadProgressHandler
+  signal: AbortSignal
+  onProgress: (percent: number) => void
 }): Promise<void> {
-  const uppy = new Uppy({
-    autoProceed: false,
-    restrictions: { maxNumberOfFiles: 1 },
+  const signed = await input.signRequest({
+    method: 'PUT',
+    key: input.storageKey,
   })
 
-  activeUppy = uppy
+  throwIfCancelled(undefined, input.signal)
 
-  uppy.use(AwsS3, {
-    shouldUseMultipart: false,
-    generateObjectKey: () => input.slot.storageKey,
-    signRequest: input.signRequest,
-  })
+  await putObject({
+    url: signed.url,
+    body: input.file,
+    contentType: input.contentType,
+    signal: input.signal,
+    onProgress: (loaded, total) => {
+      const size = total > 0 ? total : input.file.size
+      if (size <= 0) {
+        return
+      }
 
-  uppy.addFile({
-    name: input.entry.file.name,
-    type: input.mimeType,
-    data: input.entry.file,
-    meta: {
-      storageKey: input.slot.storageKey,
-      clientFileId: input.entry.id,
+      input.onProgress(Math.min(99, Math.round((loaded / size) * 100)))
     },
   })
+}
 
-  uppy.on('upload-progress', (file, progress) => {
-    if (!file || !progress.bytesTotal) {
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new UploadCancelledError())
       return
     }
 
-    const percent = Math.round((progress.bytesUploaded / progress.bytesTotal) * 100)
-    input.onFileProgress?.(input.entry.id, percent)
+    const timer = window.setTimeout(resolve, ms)
+    signal.addEventListener(
+      'abort',
+      () => {
+        window.clearTimeout(timer)
+        reject(new UploadCancelledError())
+      },
+      { once: true },
+    )
   })
-
-  try {
-    const result = await uppy.upload()
-    const failed = result?.failed ?? []
-
-    if (failed.length > 0) {
-      throw new Error('Upload failed.')
-    }
-  } finally {
-    uppy.destroy()
-    activeUppy = null
-  }
 }
 
 async function uploadFileMultipartParallel(input: {
@@ -413,6 +437,47 @@ async function runPool(
   await Promise.all(runners)
 }
 
+function putObject(input: {
+  url: string
+  body: Blob
+  contentType?: string
+  signal: AbortSignal
+  onProgress: (loaded: number, total: number) => void
+}): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', input.url)
+
+    if (input.contentType) {
+      xhr.setRequestHeader('Content-Type', input.contentType)
+    }
+
+    xhr.upload.onprogress = (event) => {
+      const total =
+        event.lengthComputable && event.total > 0
+          ? event.total
+          : input.body.size
+
+      input.onProgress(event.loaded, total)
+    }
+
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error('Upload failed.'))
+        return
+      }
+
+      resolve()
+    }
+
+    xhr.onerror = () => reject(new Error('Upload failed.'))
+    xhr.onabort = () => reject(new UploadCancelledError())
+
+    input.signal.addEventListener('abort', () => xhr.abort(), { once: true })
+    xhr.send(input.body)
+  })
+}
+
 function putPart(input: {
   url: string
   body: Blob
@@ -424,9 +489,7 @@ function putPart(input: {
     xhr.open('PUT', input.url)
 
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        input.onProgress(event.loaded)
-      }
+      input.onProgress(event.loaded)
     }
 
     xhr.onload = () => {

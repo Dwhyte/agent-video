@@ -4,7 +4,10 @@ import {
   UploadCancelledError,
   type AllocatedUploadSlot,
 } from '~/lib/directUpload'
-import type { PendingReelFile } from '~/lib/reelUpload'
+import {
+  markPendingReelFilesQueued,
+  type PendingReelFile,
+} from '~/lib/reelUpload'
 import { toUserMessage } from '~/lib/toUserMessage'
 import { useBackgroundReelUploadStore } from '~/stores/backgroundReelUpload'
 import { useLocalSourcePreviewStore } from '~/stores/localSourcePreview'
@@ -46,6 +49,7 @@ export function useReelUpload() {
 
     assetError.value = null
     isSubmitting.value = true
+    markPendingReelFilesQueued(files)
 
     let slots: AllocatedUploadSlot[] | null = null
 
@@ -60,7 +64,7 @@ export function useReelUpload() {
       const trimmedName = options?.name?.trim()
       const autoRun = options?.autoRun !== false
 
-      const reel = await $trpc.reels.createFromUpload.mutate({
+      const reelPromise = $trpc.reels.createFromUpload.mutate({
         sources: slots.map((slot, index) => ({
           storageKey: slot.storageKey,
           originalFilename: slot.originalFilename,
@@ -74,17 +78,28 @@ export function useReelUpload() {
         holdForUpload: true,
       })
 
+      const uploadPromise = backgroundUpload.start({
+        reelId: reelPromise.then((created) => created.id),
+        files,
+        slots,
+        autoRun,
+      })
+
+      const reel = await reelPromise
+
       localSourcePreview.remember(
         reel.id,
         files.map((entry) => entry.previewUrl),
       )
 
-      void backgroundUpload.start({
-        reelId: reel.id,
-        files,
-        slots,
-        autoRun,
-      })
+      await uploadPromise
+
+      const job = backgroundUpload.jobFor(reel.id)
+
+      if (job?.status === 'failed') {
+        slots = null
+        throw new Error(job.error ?? 'Upload failed. Try again.')
+      }
 
       return reel
     } catch (error) {
