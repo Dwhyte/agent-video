@@ -91,18 +91,102 @@ export async function resolveSignatureBook(reel: Reel): Promise<ResolvedSignatur
   }
 }
 
+type ReelSignatureLabelInput = {
+  id: string
+  userId: string
+  status: Reel['status']
+}
+
+function shouldOmitSignatureLabel(
+  reel: Pick<ReelSignatureLabelInput, 'status'>,
+  latestRun: { resolvedSignatureId: string | null } | null,
+): boolean {
+  return (
+    latestRun !== null
+    && latestRun.resolvedSignatureId === null
+    && (reel.status === 'processing' || reel.status === 'uploading')
+  )
+}
+
+function labelFromBooks(
+  reel: Pick<ReelSignatureLabelInput, 'id' | 'userId'>,
+  booksByOwner: Map<string, SignatureBook>,
+): ResolvedSignature['label'] {
+  const reelBook = booksByOwner.get(`reel:${reel.id}`)
+
+  if (reelBook && hasContent(reelBook)) {
+    return 'Reel'
+  }
+
+  const houseBook = booksByOwner.get(`user:${reel.userId}`)
+
+  if (houseBook && hasContent(houseBook)) {
+    return 'House'
+  }
+
+  return 'Default'
+}
+
 export async function signatureLabelForReel(
   reel: Reel,
   latestRun: { resolvedSignatureId: string | null } | null,
 ): Promise<string | null> {
-  if (
-    latestRun !== null
-    && latestRun.resolvedSignatureId === null
-    && (reel.status === 'processing' || reel.status === 'uploading')
-  ) {
+  if (shouldOmitSignatureLabel(reel, latestRun)) {
     return null
   }
 
   const resolved = await resolveSignatureBook(reel)
   return resolved.label
+}
+
+export async function signatureLabelsForReels(
+  reels: Array<
+    ReelSignatureLabelInput & {
+      latestRun: { resolvedSignatureId: string | null } | null
+    }
+  >,
+): Promise<Map<string, string | null>> {
+  const labels = new Map<string, string | null>()
+
+  if (reels.length === 0) {
+    return labels
+  }
+
+  const pending = reels.filter(
+    (reel) => !shouldOmitSignatureLabel(reel, reel.latestRun),
+  )
+
+  for (const reel of reels) {
+    if (shouldOmitSignatureLabel(reel, reel.latestRun)) {
+      labels.set(reel.id, null)
+    }
+  }
+
+  if (pending.length === 0) {
+    return labels
+  }
+
+  const books = await prisma.signatureBook.findMany({
+    where: {
+      OR: [
+        {
+          ownerType: 'reel',
+          ownerId: { in: pending.map((reel) => reel.id) },
+        },
+        {
+          ownerType: 'user',
+          ownerId: { in: [...new Set(pending.map((reel) => reel.userId))] },
+        },
+      ],
+    },
+  })
+  const booksByOwner = new Map(
+    books.map((book) => [`${book.ownerType}:${book.ownerId}`, book]),
+  )
+
+  for (const reel of pending) {
+    labels.set(reel.id, labelFromBooks(reel, booksByOwner))
+  }
+
+  return labels
 }

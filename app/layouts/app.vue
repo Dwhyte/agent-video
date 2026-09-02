@@ -12,10 +12,17 @@ import { APP_OPEN_NAV_KEY } from '~/constants/appShell'
 import { useCreateSheet } from '~/composables/useCreateSheet'
 import { useAppRealtime } from '~/composables/useAppRealtime'
 import { useMe } from '~/features/auth/queries'
+import { useReelsList } from '~/features/reels/queries'
+import { isInstantTransitionPath } from '~/lib/pageTransitions'
 import { canUseViewTransitions } from '~/lib/viewTransitions'
 
 useMe()
 useAppRealtime()
+useReelsList()
+
+onMounted(() => {
+  void preloadRouteComponents('/')
+})
 
 const PAGE_CHROME_MS = 180
 
@@ -40,7 +47,7 @@ watch(
       chromeTimer = null
     }
 
-    if (hide || canUseViewTransitions()) {
+    if (hide || canUseViewTransitions() || isInstantTransitionPath(route.path)) {
       hideBottomNav.value = hide
       return
     }

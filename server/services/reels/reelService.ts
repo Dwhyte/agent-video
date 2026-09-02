@@ -7,7 +7,7 @@ import {
 import { resolveMediaMimeType } from '../../lib/mediaKind'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
-import { signatureLabelForReel } from '../signature/resolveSignatureBook'
+import { signatureLabelsForReels } from '../signature/resolveSignatureBook'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 import { sizeBytesToNumber } from '../../lib/sizeBytes'
 import { ensureUserWorkspace } from '../workspace/ensureUserWorkspace'
@@ -50,14 +50,29 @@ const listReelInclude = {
   versions: {
     orderBy: { versionNumber: 'desc' as const },
     take: 1,
+    select: {
+      versionNumber: true,
+      mediaKey: true,
+    },
   },
   runs: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
+    select: {
+      updatedAt: true,
+      headline: true,
+      phase: true,
+      resolvedSignatureId: true,
+    },
   },
   sourceClips: {
     orderBy: { sort: 'asc' as const },
-    ...sourceClipMediaSelect,
+    select: {
+      storageKey: true,
+      mimeType: true,
+      sizeBytes: true,
+      durationSeconds: true,
+    },
   },
   _count: {
     select: { sourceClips: true },
@@ -458,10 +473,10 @@ export async function createPin(
 
 export async function serializeReelSummary(
   reel: Awaited<ReturnType<typeof listReelsForUser>>[number],
+  signatureLabel: string | null,
 ) {
   const latestVersion = reel.versions[0]
   const latestRun = reel.runs[0]
-  const signatureLabel = await signatureLabelForReel(reel, latestRun ?? null)
   const sourceBytesTotal = reel.sourceClips.reduce(
     (sum, clip) => sum + sizeBytesToNumber(clip.sizeBytes),
     0,
@@ -493,6 +508,25 @@ export async function serializeReelSummary(
     durationSeconds: durationSeconds > 0 ? durationSeconds : null,
     runPhase: latestRun?.phase ?? null,
   }
+}
+
+export async function serializeReelSummaries(
+  reels: Awaited<ReturnType<typeof listReelsForUser>>,
+) {
+  const labels = await signatureLabelsForReels(
+    reels.map((reel) => ({
+      id: reel.id,
+      userId: reel.userId,
+      status: reel.status,
+      latestRun: reel.runs[0] ?? null,
+    })),
+  )
+
+  return Promise.all(
+    reels.map((reel) =>
+      serializeReelSummary(reel, labels.get(reel.id) ?? null),
+    ),
+  )
 }
 
 export async function serializeReelDetail(

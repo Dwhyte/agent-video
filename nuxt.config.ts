@@ -44,11 +44,11 @@ export default defineNuxtConfig({
     pageTransition: {
       name: "page",
     },
-    viewTransition: true,
+    viewTransition: false,
   },
 
   experimental: {
-    viewTransition: true,
+    viewTransition: false,
   },
 
   devtools: {

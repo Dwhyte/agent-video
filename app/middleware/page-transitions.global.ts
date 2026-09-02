@@ -1,18 +1,22 @@
+import { resolvePageTransition } from '~/lib/pageTransitions'
 import { canUseViewTransitions } from '~/lib/viewTransitions'
-
-const overlappingPageTransition = { name: 'page' }
 
 export default defineNuxtRouteMiddleware((to, from) => {
   if (import.meta.server) {
     return
   }
 
-  if (canUseViewTransitions()) {
-    to.meta.pageTransition = false
-    from.meta.pageTransition = false
-    return
-  }
+  // Native view transitions snapshot the whole app and flash Library chrome.
+  // The PHP app skips them; staggered reel appear is the only motion.
+  to.meta.viewTransition = false
+  from.meta.viewTransition = false
 
-  to.meta.pageTransition = overlappingPageTransition
-  from.meta.pageTransition = overlappingPageTransition
+  const pageTransition = resolvePageTransition(
+    to.path,
+    from.path,
+    canUseViewTransitions(),
+  )
+
+  to.meta.pageTransition = pageTransition
+  from.meta.pageTransition = pageTransition
 })

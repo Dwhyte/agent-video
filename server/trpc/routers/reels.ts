@@ -7,7 +7,7 @@ import {
   getReelForUser,
   listReelsForUser,
   serializeReelDetail,
-  serializeReelSummary,
+  serializeReelSummaries,
   startFirstPass,
   submitRevisionBatch,
 } from '../../services/reels/reelService'
@@ -24,7 +24,7 @@ export const reelsRouter = router({
   list: protectedProcedure.query(({ ctx }) =>
     withTrpcError(async () => {
       const reels = await listReelsForUser(ctx.userId)
-      return Promise.all(reels.map((reel) => serializeReelSummary(reel)))
+      return serializeReelSummaries(reels)
     }),
   ),
 

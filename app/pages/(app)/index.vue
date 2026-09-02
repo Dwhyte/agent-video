@@ -28,6 +28,8 @@ definePageMeta({
   layout: "app",
   middleware: ["auth"],
   hideAppHeader: true,
+  pageTransition: false,
+  viewTransition: false,
 });
 
 const display = useDisplay();
@@ -43,8 +45,9 @@ const pageView = usePageViewStore();
 const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
 
-const { data: reelsData, isPending, refetch: refetchReels } = useReelsList();
+const { data: reelsData, refetch: refetchReels } = useReelsList();
 const reels = computed(() => reelsData.value ?? []);
+const listReady = computed(() => reelsData.value !== undefined);
 const filterQuery = ref("");
 const statusFilter = ref<string | null>(null);
 const tagFilter = ref<string | null>(null);
@@ -187,15 +190,8 @@ async function startRun(reelId: string): Promise<void> {
         />
       </div>
 
-      <div
-        v-if="isPending"
-        class="flex flex-1 items-center justify-center py-16"
-      >
-        <v-progress-circular indeterminate color="primary" size="32" />
-      </div>
-
       <ReelList
-        v-else-if="viewMode === 'list'"
+        v-if="listReady && viewMode === 'list'"
         :reels="visibleReels"
         :empty-message="emptyMessage"
         :starting-run-ids="startingRunIds"
@@ -204,7 +200,7 @@ async function startRun(reelId: string): Promise<void> {
         @open="handleOpenReel"
       />
 
-      <Transition v-else name="reel-grid-empty" mode="out-in">
+      <Transition v-else-if="listReady" name="reel-grid-empty" mode="out-in">
         <p
           v-if="visibleReels.length === 0"
           key="empty"
