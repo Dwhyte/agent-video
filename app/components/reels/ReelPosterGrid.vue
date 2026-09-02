@@ -2,8 +2,7 @@
 import { isImageMedia } from "~/lib/mediaKind";
 import { formatTimestamp } from "~/lib/mediaUpload";
 import {
-  REEL_POSTER_CARD_HEIGHT,
-  REEL_POSTER_CARD_WIDTH,
+  REEL_POSTER_CARD_MIN_WIDTH,
   reelCanOpenEditor,
   reelPosterAgentLine,
   reelPosterCaption,
@@ -87,8 +86,7 @@ function agentToneClass(reel: ReelSummary): string {
         : 'reel-poster-grid--wrap'
     "
     :style="{
-      '--reel-poster-card-width': `${REEL_POSTER_CARD_WIDTH}px`,
-      '--reel-poster-card-height': `${REEL_POSTER_CARD_HEIGHT}px`,
+      '--reel-poster-card-min-width': `${REEL_POSTER_CARD_MIN_WIDTH}px`,
     }"
   >
     <div
@@ -217,14 +215,16 @@ function agentToneClass(reel: ReelSummary): string {
 
 <style scoped>
 .reel-poster-grid {
-  --reel-poster-card-width: 269px;
-  --reel-poster-card-height: 440px;
+  --reel-poster-card-min-width: 180px;
 }
 
 .reel-poster-grid--wrap {
   display: grid;
-  grid-template-columns: repeat(auto-fill, var(--reel-poster-card-width));
-  gap: 18px 16px;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--reel-poster-card-min-width), 100%), 1fr)
+  );
+  gap: 16px 14px;
   align-items: start;
   justify-content: start;
 }
@@ -236,9 +236,14 @@ function agentToneClass(reel: ReelSummary): string {
 }
 
 .reel-poster-card {
-  width: var(--reel-poster-card-width);
+  width: 100%;
+  min-width: 0;
   flex: none;
   scroll-snap-align: start;
+}
+
+.reel-poster-grid--scroll .reel-poster-card {
+  width: var(--reel-poster-card-min-width);
 }
 
 .reel-poster-card__link {
@@ -251,8 +256,9 @@ function agentToneClass(reel: ReelSummary): string {
 .reel-poster-card__frame {
   position: relative;
   overflow: hidden;
-  width: var(--reel-poster-card-width);
-  height: var(--reel-poster-card-height);
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  height: auto;
   border-radius: 14px;
   background: #e9e9e4;
   box-shadow: 0 1px 2px rgb(20 20 24 / 0.07);

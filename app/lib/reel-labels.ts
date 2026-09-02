@@ -88,8 +88,8 @@ export function reelTitle(
   return 'Untitled reel'
 }
 
-export const REEL_POSTER_CARD_WIDTH = 269
-export const REEL_POSTER_CARD_HEIGHT = 440
+/** Wrap-grid floor and scroll-rail tile width. Height follows 9:16. */
+export const REEL_POSTER_CARD_MIN_WIDTH = 180
 
 export type ReelPosterState = 'working' | 'ready' | 'raw' | 'live' | 'failed'
 
