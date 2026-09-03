@@ -1,9 +1,10 @@
 model Conversation {
-  id        String   @id @default(cuid())
-  userId    String   @map("user_id") @db.Uuid
-  reelId    String?  @map("reel_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(cuid())
+  userId           String   @map("user_id") @db.Uuid
+  reelId           String?  @map("reel_id")
+  triggerSessionId String?  @unique @map("trigger_session_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages ConversationMessage[]

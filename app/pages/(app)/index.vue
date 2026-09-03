@@ -161,7 +161,7 @@ async function requestDeleteReel(reelId: string): Promise<void> {
 
 <template>
   <div class="flex min-h-full flex-1 flex-col">
-    <AppHeaderActions>
+    <AppHeaderActions v-if="isDesktop">
       <NotificationsBell />
       <v-btn
         variant="flat"

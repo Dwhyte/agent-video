@@ -27,10 +27,14 @@ vi.mock('../../lib/prisma', () => ({
   prisma: prismaMock,
 }))
 
+vi.mock('../signature/resolveSignatureBook', () => ({
+  signatureLabelForReel: vi.fn(async () => 'Punchy travel'),
+}))
+
 import { generateText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 
-import { sendChatMessage } from './chatAgent'
+import { loadReelContext, sendChatMessage } from './chatAgent'
 
 describe('sendChatMessage', () => {
   beforeEach(() => {
@@ -113,12 +117,28 @@ describe('sendChatMessage', () => {
     ])
     prismaMock.conversation.update.mockResolvedValue({})
     prismaMock.reel.findFirst.mockResolvedValue({
+      id: 'reel-1',
+      userId: 'user-1',
       name: 'Beach edit',
       status: 'ready',
       prompt: 'Keep it punchy',
       tags: ['travel'],
-      versions: [{ versionNumber: 1, renderStale: false, _count: { pins: 0 } }],
+      versions: [
+        {
+          versionNumber: 1,
+          renderStale: false,
+          _count: { pins: 1 },
+          pins: [
+            {
+              actionTag: 'trim',
+              timestampStart: 12.5,
+              note: 'Tighten opener',
+            },
+          ],
+        },
+      ],
       _count: { sourceClips: 2, assets: 1 },
+      runs: [{ resolvedSignatureId: 'sig-1' }],
     })
     vi.mocked(generateText).mockResolvedValue({ text: 'This reel is ready.' } as never)
 
@@ -129,13 +149,45 @@ describe('sendChatMessage', () => {
 
     expect(prismaMock.reel.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'reel-1', userId: 'user-1' },
+        where: { id: 'reel-1', userId: 'user-1', deletedAt: null },
       }),
     )
     expect(generateText).toHaveBeenCalledWith(
       expect.objectContaining({
-        system: expect.stringContaining('Beach edit'),
+        system: expect.stringContaining('Signature: Punchy travel'),
       }),
     )
+  })
+
+  it('includes open pin lines in reel context', async () => {
+    prismaMock.reel.findFirst.mockResolvedValue({
+      id: 'reel-1',
+      userId: 'user-1',
+      name: 'Beach edit',
+      status: 'ready',
+      prompt: null,
+      tags: [],
+      versions: [
+        {
+          versionNumber: 2,
+          renderStale: true,
+          _count: { pins: 1 },
+          pins: [
+            {
+              actionTag: 'caption_edit',
+              timestampStart: 4.2,
+              note: 'Shorter hook',
+            },
+          ],
+        },
+      ],
+      _count: { sourceClips: 1, assets: 0 },
+      runs: [],
+    })
+
+    const context = await loadReelContext('user-1', 'reel-1')
+
+    expect(context).toContain('Open pins:')
+    expect(context).toContain('caption_edit @ 4.20s — Shorter hook')
   })
 })

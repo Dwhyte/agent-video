@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PinActionTag } from '@prisma/client'
 import { storeToRefs } from 'pinia'
 import {
   computed,
@@ -11,18 +12,33 @@ import {
 
 import StreamingText from '~/components/chat/StreamingText.vue'
 import ThinkingState from '~/components/chat/ThinkingState.vue'
+import PinActionMenu from '~/components/reels/PinActionMenu.vue'
+import { useChatStream } from '~/composables/useChatStream'
 import { useReelAskStore } from '~/stores/reelAsk'
 
 const { $trpc } = useNuxtApp()
 const askStore = useReelAskStore()
-const { messages, draftText, pendingPins, conversationId } = storeToRefs(askStore)
+const chatStream = useChatStream()
+const {
+  messages,
+  draftText,
+  pendingPins,
+  conversationId,
+  versionId,
+  playheadSeconds,
+  lastEventId,
+  reelId,
+} = storeToRefs(askStore)
 
 const threadRef = ref<HTMLElement | null>(null)
 const streamingMessageId = ref<string | null>(null)
+const liveStreamMessageId = ref<string | null>(null)
 const followStream = ref(true)
 const ignoreScrollUntil = ref(0)
 const threadViewportHeight = ref(0)
+const actionsMenuOpen = ref(false)
 let threadResizeObserver: ResizeObserver | null = null
+let streamAbort: AbortController | null = null
 
 const isAwaitingAgent = computed(() =>
   messages.value.some((message) => message.role === 'agent' && message.pending),
@@ -30,8 +46,10 @@ const isAwaitingAgent = computed(() =>
 const canSend = computed(
   () =>
     !isAwaitingAgent.value
+    && Boolean(versionId.value)
     && (draftText.value.trim() !== '' || pendingPins.value.length > 0),
 )
+const canUseActions = computed(() => !isAwaitingAgent.value && Boolean(versionId.value))
 const latestUserIndex = computed(() =>
   messages.value.findLastIndex((message) => message.role === 'user'),
 )
@@ -46,7 +64,9 @@ const liveAgentMinHeight = computed(() => {
   }
 
   const isLive =
-    latestAgent.pending || latestAgent.id === streamingMessageId.value
+    latestAgent.pending
+    || latestAgent.id === streamingMessageId.value
+    || latestAgent.id === liveStreamMessageId.value
 
   if (!isLive || threadViewportHeight.value === 0) {
     return undefined
@@ -108,6 +128,7 @@ function onThreadScroll(): void {
 function onStreamComplete(): void {
   onStreamReveal()
   streamingMessageId.value = null
+  liveStreamMessageId.value = null
 }
 
 function onStreamReveal(): void {
@@ -133,18 +154,102 @@ function onStreamReveal(): void {
   thread.scrollTo({ top: thread.scrollTop + overflow, behavior: 'auto' })
 }
 
-async function promptAgent(message: string): Promise<void> {
+function stopActiveStream(): void {
+  streamAbort?.abort()
+  streamAbort = null
+}
+
+async function promptAgentStub(message: string): Promise<void> {
   try {
     const response = await $trpc.chat.send.mutate({
       message,
       conversationId: conversationId.value,
-      reelId: askStore.reelId ?? undefined,
+      reelId: reelId.value ?? undefined,
     })
 
     conversationId.value = response.conversationId
     askStore.resolvePendingAgent(response.text, null)
+    streamingMessageId.value =
+      messages.value.findLast((entry) => entry.role === 'agent')?.id ?? null
   } catch {
     askStore.resolvePendingAgent('Could not reach the assistant.', null)
+  }
+}
+
+async function promptAgentStream(message: string): Promise<void> {
+  stopActiveStream()
+  streamAbort = new AbortController()
+
+  await chatStream.sendMessage(
+    {
+      message,
+      conversationId: conversationId.value,
+      reelId: reelId.value,
+      lastEventId: lastEventId.value,
+    },
+    {
+      onDelta: (text) => {
+        askStore.resolvePendingAgent(text, null)
+      },
+      onDone: (payload) => {
+        conversationId.value = payload.conversationId
+        askStore.setStreamSession({
+          triggerSessionId: payload.triggerSessionId ?? null,
+          lastEventId: payload.lastEventId ?? null,
+        })
+        askStore.resolvePendingAgent(
+          payload.text || 'Done.',
+          null,
+        )
+      },
+      onError: (_message, status) => {
+        if (status === 503 || status === 401) {
+          void promptAgentStub(message)
+          return
+        }
+
+        askStore.resolvePendingAgent('Could not reach the assistant.', null)
+      },
+    },
+    { signal: streamAbort.signal },
+  )
+}
+
+async function promptAgent(message: string): Promise<void> {
+  liveStreamMessageId.value =
+    messages.value.findLast((entry) => entry.role === 'agent')?.id ?? null
+
+  await promptAgentStream(message)
+}
+
+async function submitRevisionPins(userMessage: {
+  text: string | null
+  pins: Array<{ timestampStart: number; actionTag: PinActionTag }>
+}): Promise<void> {
+  if (!reelId.value || !versionId.value) {
+    askStore.resolvePendingAgent('Select a version before running actions.', null)
+    return
+  }
+
+  askStore.pushAgentMessage({
+    text: 'Running signature…',
+    pending: true,
+  })
+
+  try {
+    for (const pin of userMessage.pins) {
+      await $trpc.pins.create.mutate({
+        reelId: reelId.value,
+        versionId: versionId.value,
+        timestampStart: pin.timestampStart,
+        actionTag: pin.actionTag,
+        note: userMessage.text ?? undefined,
+      })
+    }
+
+    await $trpc.reels.submitRevisionBatch.mutate({ reelId: reelId.value })
+  } catch {
+    askStore.resolvePendingAgent('Could not start the revision run.', null)
   }
 }
 
@@ -155,7 +260,13 @@ function submitComposer(): void {
 
   const result = askStore.submitComposer()
 
-  if (result.userMessage && !result.triggersRun && result.userMessage.text) {
+  if (!result.userMessage) {
+    return
+  }
+
+  if (result.triggersRun) {
+    void submitRevisionPins(result.userMessage)
+  } else if (result.userMessage.text) {
     askStore.pushAgentMessage({
       text: '',
       pending: true,
@@ -177,13 +288,60 @@ function onComposerKeydown(event: KeyboardEvent): void {
   submitComposer()
 }
 
+function onActionSelect(payload: {
+  actionTag: PinActionTag
+  timestampStart: number
+}): void {
+  askStore.attachPin(payload)
+  actionsMenuOpen.value = false
+}
+
+async function resumeInFlightTurn(): Promise<void> {
+  const pendingAgent = messages.value.find(
+    (message) => message.role === 'agent' && message.pending,
+  )
+
+  if (!conversationId.value || !pendingAgent) {
+    return
+  }
+
+  liveStreamMessageId.value = pendingAgent.id
+  stopActiveStream()
+  streamAbort = new AbortController()
+
+  await chatStream.resumeStream(
+    {
+      conversationId: conversationId.value,
+      lastEventId: lastEventId.value,
+    },
+    {
+      onDelta: (text) => {
+        askStore.resolvePendingAgent(text, null)
+      },
+      onDone: (payload) => {
+        askStore.setStreamSession({
+          triggerSessionId: payload.triggerSessionId ?? null,
+          lastEventId: payload.lastEventId ?? null,
+        })
+        askStore.resolvePendingAgent(payload.text || 'Done.', null)
+      },
+      onError: () => {
+        askStore.resolvePendingAgent('Could not resume the assistant.', null)
+      },
+    },
+    { signal: streamAbort.signal },
+  )
+}
+
 watch(isAwaitingAgent, (awaiting, wasAwaiting) => {
   if (wasAwaiting && !awaiting) {
     const latestAgent = [...messages.value]
       .reverse()
-      .find((message) => message.role === 'agent')
+      .find((message) => message.role === 'agent' && !message.pending)
 
-    streamingMessageId.value = latestAgent?.id ?? null
+    if (latestAgent && latestAgent.id !== liveStreamMessageId.value) {
+      streamingMessageId.value = latestAgent.id
+    }
   }
 })
 
@@ -205,10 +363,13 @@ onMounted(() => {
   if (threadRef.value) {
     threadResizeObserver.observe(threadRef.value)
   }
+
+  void resumeInFlightTurn()
 })
 
 onBeforeUnmount(() => {
   threadResizeObserver?.disconnect()
+  stopActiveStream()
 })
 </script>
 
@@ -262,11 +423,15 @@ onBeforeUnmount(() => {
                 index === latestAgentIndex ? 'live' : undefined
               "
             >
-              <ThinkingState v-if="message.pending" />
+              <ThinkingState v-if="message.pending && !message.text" />
               <StreamingText
-                v-if="message.text && !message.pending"
+                v-if="message.text"
                 :text="message.text"
-                :animate="message.id === streamingMessageId"
+                :animate="
+                  message.id === streamingMessageId
+                    && message.id !== liveStreamMessageId
+                "
+                :pending="message.pending"
                 @reveal="onStreamReveal"
                 @complete="onStreamComplete"
               />
@@ -290,22 +455,34 @@ onBeforeUnmount(() => {
           placeholder="Ask me anything..."
           aria-label="Message"
           class="chat-composer-field"
-          :disabled="isAwaitingAgent"
+          :disabled="isAwaitingAgent || !versionId"
           @keydown="onComposerKeydown"
         />
 
         <div class="flex items-center justify-between">
-          <v-btn
-            variant="text"
-            density="comfortable"
-            rounded="lg"
-            class="text-foreground text-none"
+          <PinActionMenu
+            v-model="actionsMenuOpen"
+            :timestamp-start="playheadSeconds"
+            :disabled="!canUseActions"
+            location="top start"
+            @select="onActionSelect"
           >
-            <template #prepend>
-              <v-icon icon="lucide:plus" size="18" />
+            <template #activator="{ props: activatorProps }">
+              <v-btn
+                v-bind="activatorProps"
+                variant="text"
+                density="comfortable"
+                rounded="lg"
+                class="text-foreground text-none"
+                :disabled="!canUseActions"
+              >
+                <template #prepend>
+                  <v-icon icon="lucide:plus" size="18" />
+                </template>
+                Actions
+              </v-btn>
             </template>
-            Actions
-          </v-btn>
+          </PinActionMenu>
 
           <v-btn
             icon

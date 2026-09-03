@@ -124,6 +124,10 @@ export function buildAskSeedFromReel(input: {
 export const useReelAskStore = defineStore('reelAsk', () => {
   const reelId = ref<string | null>(null)
   const conversationId = ref<string | null>(null)
+  const versionId = ref<string | null>(null)
+  const playheadSeconds = ref(0)
+  const triggerSessionId = ref<string | null>(null)
+  const lastEventId = ref<string | null>(null)
   const messages = ref<AskMessage[]>([])
   const pendingPins = ref<PinDraft[]>([])
   const draftText = ref('')
@@ -132,6 +136,10 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     if (reelId.value !== id) {
       reelId.value = id
       conversationId.value = null
+      versionId.value = null
+      playheadSeconds.value = 0
+      triggerSessionId.value = null
+      lastEventId.value = null
       messages.value = seedThread.map((message) => {
         if (message.role === 'user') {
           return {
@@ -154,6 +162,27 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       })
       pendingPins.value = []
       draftText.value = ''
+    }
+  }
+
+  function setVersionId(id: string | null): void {
+    versionId.value = id
+  }
+
+  function setPlayheadSeconds(seconds: number): void {
+    playheadSeconds.value = seconds
+  }
+
+  function setStreamSession(payload: {
+    triggerSessionId?: string | null
+    lastEventId?: string | null
+  }): void {
+    if (payload.triggerSessionId !== undefined) {
+      triggerSessionId.value = payload.triggerSessionId
+    }
+
+    if (payload.lastEventId !== undefined) {
+      lastEventId.value = payload.lastEventId
     }
   }
 
@@ -237,10 +266,17 @@ export const useReelAskStore = defineStore('reelAsk', () => {
   return {
     reelId,
     conversationId,
+    versionId,
+    playheadSeconds,
+    triggerSessionId,
+    lastEventId,
     messages,
     pendingPins,
     draftText,
     bindReel,
+    setVersionId,
+    setPlayheadSeconds,
+    setStreamSession,
     attachPin,
     removePin,
     sendMessage,

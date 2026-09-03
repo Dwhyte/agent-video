@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { renderChatMarkdown } from '~/lib/chat/renderMarkdown'
 
@@ -10,9 +10,11 @@ const props = withDefaults(
   defineProps<{
     text: string
     animate?: boolean
+    pending?: boolean
   }>(),
   {
     animate: true,
+    pending: false,
   },
 )
 
@@ -26,7 +28,9 @@ let intervalId: ReturnType<typeof setInterval> | null = null
 
 const html = computed(() => renderChatMarkdown(shown.value))
 const isStreaming = computed(
-  () => props.animate && shown.value.length < props.text.length,
+  () =>
+    (props.animate && shown.value.length < props.text.length)
+    || (!props.animate && props.pending),
 )
 
 function prefersReducedMotion(): boolean {
@@ -40,6 +44,16 @@ function stopTypewriter(): void {
 
   clearInterval(intervalId)
   intervalId = null
+}
+
+function showLiveText(): void {
+  stopTypewriter()
+  shown.value = props.text
+  emit('reveal')
+
+  if (!props.pending) {
+    emit('complete')
+  }
 }
 
 function startTypewriter(): void {
@@ -68,8 +82,13 @@ function startTypewriter(): void {
 }
 
 watch(
-  () => [props.text, props.animate] as const,
+  () => [props.text, props.animate, props.pending] as const,
   () => {
+    if (!props.animate) {
+      showLiveText()
+      return
+    }
+
     startTypewriter()
   },
   { immediate: true },

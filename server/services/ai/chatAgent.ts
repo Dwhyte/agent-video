@@ -1,11 +1,14 @@
+import type { Reel } from '@prisma/client'
 import { generateText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
+import { signatureLabelForReel } from '../signature/resolveSignatureBook'
 
-const CHAT_MODEL = 'claude-haiku-4-5'
-const CHAT_INSTRUCTIONS = `You are a helpful assistant for reel editing.
+export const CHAT_MODEL = 'claude-haiku-4-5'
+
+export const CHAT_INSTRUCTIONS = `You are a helpful assistant for reel editing.
 
 Write replies in clean Markdown that is easy to scan:
 - Open with one short sentence.
@@ -25,17 +28,37 @@ function readEnv(name: string): string {
   return process.env[name]?.trim() ?? ''
 }
 
-function isLlmConfigured(): boolean {
+export function isLlmConfigured(): boolean {
   return Boolean(readEnv('ANTHROPIC_API_KEY'))
 }
 
-async function loadReelContext(
+export function isTriggerChatConfigured(): boolean {
+  return Boolean(readEnv('TRIGGER_SECRET_KEY') && readEnv('TRIGGER_PROJECT_REF'))
+}
+
+export function isChatStreamAvailable(): boolean {
+  return isTriggerChatConfigured() && isLlmConfigured()
+}
+
+function formatPinLine(input: {
+  actionTag: string
+  timestampStart: number
+  note: string | null
+}): string {
+  const noteSuffix = input.note?.trim() ? ` — ${input.note.trim()}` : ''
+
+  return `- ${input.actionTag} @ ${input.timestampStart.toFixed(2)}s${noteSuffix}`
+}
+
+export async function loadReelContext(
   userId: string,
   reelId: string,
 ): Promise<string | null> {
   const reel = await prisma.reel.findFirst({
-    where: { id: reelId, userId },
+    where: { id: reelId, userId, deletedAt: null },
     select: {
+      id: true,
+      userId: true,
       name: true,
       status: true,
       prompt: true,
@@ -47,10 +70,24 @@ async function loadReelContext(
           versionNumber: true,
           renderStale: true,
           _count: { select: { pins: true } },
+          pins: {
+            where: { status: 'open' },
+            orderBy: { timestampStart: 'asc' },
+            select: {
+              actionTag: true,
+              timestampStart: true,
+              note: true,
+            },
+          },
         },
       },
       _count: {
         select: { sourceClips: true, assets: true },
+      },
+      runs: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { resolvedSignatureId: true },
       },
     },
   })
@@ -60,6 +97,10 @@ async function loadReelContext(
   }
 
   const latest = reel.versions[0]
+  const signatureLabel = await signatureLabelForReel(
+    { id: reel.id, userId: reel.userId, status: reel.status } as unknown as Reel,
+    reel.runs[0] ?? null,
+  )
   const lines = [
     `Name: ${reel.name?.trim() || 'Untitled reel'}`,
     `Status: ${reel.status}`,
@@ -67,12 +108,24 @@ async function loadReelContext(
     `Assets: ${reel._count.assets}`,
   ]
 
+  if (signatureLabel) {
+    lines.push(`Signature: ${signatureLabel}`)
+  }
+
   if (latest) {
     lines.push(`Latest version: v${latest.versionNumber}`)
     lines.push(`Pins on latest version: ${latest._count.pins}`)
     lines.push(`Render stale: ${latest.renderStale ? 'yes' : 'no'}`)
+
+    if (latest.pins.length > 0) {
+      lines.push('Open pins:')
+      lines.push(...latest.pins.map((pin) => formatPinLine(pin)))
+    } else {
+      lines.push('Open pins: none')
+    }
   } else {
     lines.push('Latest version: none yet')
+    lines.push('Open pins: none')
   }
 
   if (reel.prompt?.trim()) {
@@ -84,6 +137,112 @@ async function loadReelContext(
   }
 
   return lines.join('\n')
+}
+
+export async function buildChatSystemPrompt(
+  userId: string,
+  reelId?: string | null,
+): Promise<string> {
+  const reelContext = reelId ? await loadReelContext(userId, reelId) : null
+
+  return reelContext
+    ? `${CHAT_INSTRUCTIONS}\n\nThe user is viewing this reel:\n${reelContext}`
+    : CHAT_INSTRUCTIONS
+}
+
+export async function ensureConversation(
+  userId: string,
+  input: {
+    conversationId?: string | null
+    reelId?: string | null
+  },
+): Promise<{ id: string; triggerSessionId: string | null }> {
+  if (input.conversationId) {
+    const owned = await prisma.conversation.findFirst({
+      where: { id: input.conversationId, userId },
+      select: { id: true, triggerSessionId: true },
+    })
+
+    if (!owned) {
+      throw new ServiceError(
+        'NOT_FOUND',
+        'This conversation could not be continued.',
+      )
+    }
+
+    return owned
+  }
+
+  const created = await prisma.conversation.create({
+    data: {
+      userId,
+      reelId: input.reelId ?? null,
+    },
+    select: { id: true, triggerSessionId: true },
+  })
+
+  return created
+}
+
+export async function persistUserChatTurn(
+  conversationId: string,
+  message: string,
+): Promise<void> {
+  const trimmedMessage = message.trim()
+
+  if (trimmedMessage === '') {
+    throw new ServiceError('BAD_USER_INPUT', 'Enter a message.')
+  }
+
+  await prisma.conversationMessage.create({
+    data: {
+      conversationId,
+      role: 'user',
+      content: trimmedMessage,
+    },
+  })
+
+  await prisma.conversation.update({
+    where: { id: conversationId },
+    data: { updatedAt: new Date() },
+  })
+}
+
+export async function persistAssistantChatTurn(
+  conversationId: string,
+  text: string,
+): Promise<void> {
+  const trimmed = text.trim()
+
+  if (trimmed === '') {
+    return
+  }
+
+  await prisma.conversationMessage.create({
+    data: {
+      conversationId,
+      role: 'assistant',
+      content: trimmed,
+    },
+  })
+
+  await prisma.conversation.update({
+    where: { id: conversationId },
+    data: { updatedAt: new Date() },
+  })
+}
+
+export async function setConversationTriggerSessionId(
+  conversationId: string,
+  triggerSessionId: string,
+): Promise<void> {
+  await prisma.conversation.updateMany({
+    where: {
+      id: conversationId,
+      triggerSessionId: null,
+    },
+    data: { triggerSessionId },
+  })
 }
 
 export type ChatSendResult = {
@@ -105,39 +264,15 @@ export async function sendChatMessage(
     throw new ServiceError('BAD_USER_INPUT', 'Enter a message.')
   }
 
-  let conversationId = input.conversationId ?? null
-
-  if (conversationId) {
-    const owned = await prisma.conversation.findFirst({
-      where: { id: conversationId, userId },
-    })
-
-    if (!owned) {
-      throw new ServiceError(
-        'NOT_FOUND',
-        'This conversation could not be continued.',
-      )
-    }
-  } else {
-    const created = await prisma.conversation.create({
-      data: {
-        userId,
-        reelId: input.reelId ?? null,
-      },
-    })
-    conversationId = created.id
-  }
-
-  await prisma.conversationMessage.create({
-    data: {
-      conversationId,
-      role: 'user',
-      content: trimmedMessage,
-    },
+  const conversation = await ensureConversation(userId, {
+    conversationId: input.conversationId,
+    reelId: input.reelId,
   })
 
+  await persistUserChatTurn(conversation.id, trimmedMessage)
+
   const priorMessages = await prisma.conversationMessage.findMany({
-    where: { conversationId },
+    where: { conversationId: conversation.id },
     orderBy: { createdAt: 'asc' },
   })
 
@@ -149,12 +284,7 @@ export async function sendChatMessage(
       content: message.content,
     }))
 
-    const reelContext = input.reelId
-      ? await loadReelContext(userId, input.reelId)
-      : null
-    const system = reelContext
-      ? `${CHAT_INSTRUCTIONS}\n\nThe user is viewing this reel:\n${reelContext}`
-      : CHAT_INSTRUCTIONS
+    const system = await buildChatSystemPrompt(userId, input.reelId)
 
     try {
       const result = await generateText({
@@ -170,21 +300,10 @@ export async function sendChatMessage(
     }
   }
 
-  await prisma.conversationMessage.create({
-    data: {
-      conversationId,
-      role: 'assistant',
-      content: assistantText,
-    },
-  })
-
-  await prisma.conversation.update({
-    where: { id: conversationId },
-    data: { updatedAt: new Date() },
-  })
+  await persistAssistantChatTurn(conversation.id, assistantText)
 
   return {
-    conversationId,
+    conversationId: conversation.id,
     text: assistantText,
   }
 }

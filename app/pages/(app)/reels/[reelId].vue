@@ -242,6 +242,14 @@ const hudPins = computed((): HudPin[] => {
   return [...pending, ...open];
 });
 
+watch(selectedVersionId, (nextId) => {
+  askStore.setVersionId(nextId)
+}, { immediate: true })
+
+watch(playerCurrentTime, (seconds) => {
+  askStore.setPlayheadSeconds(seconds)
+})
+
 watch(
   [reelTitle, statusLabel],
   () => {
@@ -258,6 +266,14 @@ watch(
   },
   { immediate: true },
 );
+
+watch(selectedVersionId, (nextId) => {
+  askStore.setVersionId(nextId)
+}, { immediate: true })
+
+watch(playerCurrentTime, (seconds) => {
+  askStore.setPlayheadSeconds(seconds)
+})
 
 watch(
   reel,
