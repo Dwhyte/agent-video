@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useDisplay } from 'vuetify'
+import { computed, ref, watch } from "vue";
+import { useDisplay } from "vuetify";
 
-import ActivityPanel from '~/components/shell/ActivityPanel.vue'
+import ActivityPanel from "~/components/shell/ActivityPanel.vue";
 
-const DRAWER_WIDTH = 360
+const DRAWER_WIDTH = 450;
 
-const route = useRoute()
-const drawerOpen = ref(false)
-const display = useDisplay()
-const isDesktop = computed(() => display.mdAndUp.value)
-const enabled = computed(() => route.meta.appPanelEnd === 'assistant')
+const route = useRoute();
+const drawerOpen = ref(false);
+const display = useDisplay();
+const isDesktop = computed(() => display.mdAndUp.value);
+const enabled = computed(() => route.meta.appPanelEnd === "assistant");
 
 function syncDrawerOpenState(): void {
   if (!enabled.value || !isDesktop.value) {
-    drawerOpen.value = false
+    drawerOpen.value = false;
 
-    return
+    return;
   }
 
-  drawerOpen.value = true
+  drawerOpen.value = true;
 }
 
-watch([enabled, isDesktop], syncDrawerOpenState, { immediate: true })
+watch([enabled, isDesktop], syncDrawerOpenState, { immediate: true });
 </script>
 
 <template>

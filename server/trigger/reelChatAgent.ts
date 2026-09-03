@@ -96,6 +96,7 @@ export const reelChatAgent = chat
   .withClientData({ schema: clientDataSchema })
   .agent({
     id: 'reel-chat-agent',
+    idleTimeoutInSeconds: 0,
     tools,
     onBoot: async () => {
       reelChatLocal.init({

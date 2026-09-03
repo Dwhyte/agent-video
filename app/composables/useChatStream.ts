@@ -73,8 +73,8 @@ async function consumeChatSseResponse(
         try {
           const payload = JSON.parse(parsed.data) as Record<string, unknown>
 
-          if (parsed.event === 'delta' && typeof payload.text === 'string') {
-            handlers.onDelta(payload.text)
+          if (parsed.event === 'delta' && typeof payload.delta === 'string' && payload.delta !== '') {
+            handlers.onDelta(payload.delta)
           } else if (parsed.event === 'done') {
             handlers.onDone({
               conversationId: String(payload.conversationId ?? ''),

@@ -159,6 +159,27 @@ function stopActiveStream(): void {
   streamAbort = null
 }
 
+function pendingAgentText(): string {
+  const pending = messages.value.findLast(
+    (message) => message.role === 'agent' && message.pending,
+  )
+
+  return pending?.role === 'agent' ? pending.text : ''
+}
+
+function applyStreamDelta(delta: string): void {
+  askStore.resolvePendingAgent(`${pendingAgentText()}${delta}`, null, {
+    pending: true,
+  })
+}
+
+function finishStreamText(text: string): void {
+  const current = pendingAgentText()
+  const next = text.length >= current.length ? text : current || text || 'Done.'
+
+  askStore.resolvePendingAgent(next, null)
+}
+
 async function promptAgentStub(message: string): Promise<void> {
   try {
     const response = await $trpc.chat.send.mutate({
@@ -188,19 +209,14 @@ async function promptAgentStream(message: string): Promise<void> {
       lastEventId: lastEventId.value,
     },
     {
-      onDelta: (text) => {
-        askStore.resolvePendingAgent(text, null)
-      },
+      onDelta: applyStreamDelta,
       onDone: (payload) => {
         conversationId.value = payload.conversationId
         askStore.setStreamSession({
           triggerSessionId: payload.triggerSessionId ?? null,
           lastEventId: payload.lastEventId ?? null,
         })
-        askStore.resolvePendingAgent(
-          payload.text || 'Done.',
-          null,
-        )
+        finishStreamText(payload.text)
       },
       onError: (_message, status) => {
         if (status === 503 || status === 401) {
@@ -315,15 +331,13 @@ async function resumeInFlightTurn(): Promise<void> {
       lastEventId: lastEventId.value,
     },
     {
-      onDelta: (text) => {
-        askStore.resolvePendingAgent(text, null)
-      },
+      onDelta: applyStreamDelta,
       onDone: (payload) => {
         askStore.setStreamSession({
           triggerSessionId: payload.triggerSessionId ?? null,
           lastEventId: payload.lastEventId ?? null,
         })
-        askStore.resolvePendingAgent(payload.text || 'Done.', null)
+        finishStreamText(payload.text)
       },
       onError: () => {
         askStore.resolvePendingAgent('Could not resume the assistant.', null)

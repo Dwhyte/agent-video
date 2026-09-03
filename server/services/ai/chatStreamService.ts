@@ -186,11 +186,11 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
         })
 
         for await (const chunk of chatStream) {
-          if (chunk.type === 'text-delta' && 'delta' in chunk) {
+          if (chunk.type === 'text-delta' && 'delta' in chunk && chunk.delta) {
             assistantText += chunk.delta
             controller.enqueue(
               encoder.encode(
-                encodeSse('delta', { text: assistantText }, agentChat.session.lastEventId),
+                encodeSse('delta', { delta: chunk.delta }, agentChat.session.lastEventId),
               ),
             )
           }
@@ -316,11 +316,11 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
               break
             }
 
-            if (value.type === 'text-delta' && 'delta' in value) {
+            if (value.type === 'text-delta' && 'delta' in value && value.delta) {
               assistantText += value.delta
               controller.enqueue(
                 encoder.encode(
-                  encodeSse('delta', { text: assistantText }, agentChat.session.lastEventId),
+                  encodeSse('delta', { delta: value.delta }, agentChat.session.lastEventId),
                 ),
               )
             }

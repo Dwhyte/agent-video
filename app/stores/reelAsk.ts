@@ -243,13 +243,18 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     return sendMessage()
   }
 
-  function resolvePendingAgent(text: string, versionNumber: number | null): void {
+  function resolvePendingAgent(
+    text: string,
+    versionNumber: number | null,
+    options?: { pending?: boolean },
+  ): void {
+    const keepPending = options?.pending ?? false
     const pendingIndex = messages.value.findLastIndex(
       (message) => message.role === 'agent' && message.pending,
     )
 
     if (pendingIndex === -1) {
-      pushAgentMessage({ text, versionNumber, pending: false })
+      pushAgentMessage({ text, versionNumber, pending: keepPending })
 
       return
     }
@@ -259,7 +264,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       ...pendingMessage,
       text,
       versionNumber,
-      pending: false,
+      pending: keepPending,
     }
   }
 
