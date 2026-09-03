@@ -66,6 +66,7 @@ export default defineNuxtConfig({
     "~/assets/css/main.css",
     "~/assets/css/vuetify-overrides.css",
     "vuetify/styles",
+    "vue-sonner/style.css",
   ],
 
   runtimeConfig: {

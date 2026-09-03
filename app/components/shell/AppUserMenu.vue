@@ -20,6 +20,12 @@ const displayName = computed(
   () => user.value?.name?.trim() || user.value?.email || "Account",
 );
 
+const initials = computed(() => {
+  const first = displayName.value.trim().charAt(0);
+
+  return first !== "" ? first.toUpperCase() : "A";
+});
+
 const upcomingItems: { title: string; icon: string; badge?: string }[] = [
   { title: "Profile", icon: "fluent:person-16-regular" },
   { title: "Help", icon: "lucide:life-buoy" },
@@ -35,28 +41,50 @@ async function handleLogout(): Promise<void> {
   <v-menu
     v-model="userMenuOpen"
     :close-on-content-click="true"
-    location="bottom end"
+    location="bottom start"
     offset="6"
+    attach="#app"
   >
     <template #activator="{ props: activatorProps }">
-      <v-btn
-        v-if="compact"
-        v-bind="activatorProps"
-        icon="fluent:person-16-regular"
-        variant="text"
+      <v-list
         density="comfortable"
-        rounded="lg"
-        class="text-on-surface/70"
-        :aria-label="`Open user menu for ${displayName}`"
-      />
-      <v-list v-else density="compact" nav :lines="false">
+        nav
+        :lines="false"
+        color="on-surface"
+        class="app-sidebar-nav"
+        variant="text"
+      >
         <v-list-item
           v-bind="activatorProps"
+          variant="text"
+          :active="false"
+          class="side-nav-item side-nav-item--inactive rounded-lg [--v-activated-opacity:0]"
           :aria-label="`Open user menu for ${displayName}`"
+          :aria-expanded="userMenuOpen"
+          aria-haspopup="menu"
+          data-user-menu-trigger
         >
           <v-list-item-title class="flex items-center gap-4">
-            <v-icon icon="fluent:person-16-regular" size="20" />
-            <span>{{ displayName }}</span>
+            <v-avatar
+              size="26"
+              rounded="lg"
+              class="bg-muted text-foreground shrink-0"
+            >
+              <v-img
+                v-if="user?.avatarUrl"
+                :src="user.avatarUrl"
+                :alt="displayName"
+              />
+              <span v-else class="text-xs font-bold">{{ initials }}</span>
+            </v-avatar>
+            <template v-if="!compact">
+              {{ displayName }}
+              <v-icon
+                icon="lucide:chevron-down"
+                size="16"
+                class="text-on-surface/40 ms-auto"
+              />
+            </template>
           </v-list-item-title>
         </v-list-item>
       </v-list>

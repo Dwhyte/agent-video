@@ -123,6 +123,7 @@ export function buildAskSeedFromReel(input: {
 
 export const useReelAskStore = defineStore('reelAsk', () => {
   const reelId = ref<string | null>(null)
+  const conversationId = ref<string | null>(null)
   const messages = ref<AskMessage[]>([])
   const pendingPins = ref<PinDraft[]>([])
   const draftText = ref('')
@@ -130,6 +131,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
   function bindReel(id: string, seedThread: AskThreadSeed[] = []): void {
     if (reelId.value !== id) {
       reelId.value = id
+      conversationId.value = null
       messages.value = seedThread.map((message) => {
         if (message.role === 'user') {
           return {
@@ -208,6 +210,10 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     })
   }
 
+  function submitComposer(): { triggersRun: boolean; userMessage: UserAskMessage | null } {
+    return sendMessage()
+  }
+
   function resolvePendingAgent(text: string, versionNumber: number | null): void {
     const pendingIndex = messages.value.findLastIndex(
       (message) => message.role === 'agent' && message.pending,
@@ -230,6 +236,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
 
   return {
     reelId,
+    conversationId,
     messages,
     pendingPins,
     draftText,
@@ -237,6 +244,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     attachPin,
     removePin,
     sendMessage,
+    submitComposer,
     pushAgentMessage,
     resolvePendingAgent,
   }

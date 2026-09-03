@@ -1,5 +1,5 @@
 :root {
-  --background: #fcfcfd;
+  --background: #ffffff;
   --foreground: #1a1a22;
   --card: #ffffff;
   --card-foreground: #1a1a22;
@@ -32,7 +32,7 @@
   --chart-3: #1c93a8;
   --chart-4: #5c74d6;
   --chart-5: #8a8a96;
-  --sidebar: #ffffff;
+  --sidebar: #f9fafb;
   --sidebar-foreground: #1a1a22;
   --sidebar-primary: #2142e7;
   --sidebar-primary-foreground: #ffffff;
@@ -40,6 +40,7 @@
   --sidebar-accent-foreground: #1a1a22;
   --sidebar-border: #e7e7ec;
   --sidebar-ring: #d3d9fa;
+  --chrome-header: #0f1827;
   --info: #7c72e7;
   --ink: #1a1a22;
   --error: #dc4b4b;
@@ -135,6 +136,7 @@
   --sidebar-accent-foreground: #ececef;
   --sidebar-border: rgb(255 255 255 / 0.09);
   --sidebar-ring: rgb(33 66 231 / 0.55);
+  --chrome-header: #0f1827;
   --info: #a9a2ee;
   --ink: #ececef;
   --error: #e56a57;
@@ -153,8 +155,8 @@
   --aeo: #e08aab;
   --ramp-track: #191f42;
   --ramp-200: #1a255e;
-  --ramp-300: #1c2c7e;
-  --ramp-400: #526cec;
+  --ramp-300: #2a3a8a;
+  --ramp-400: #4964eb;
   --ramp-500: #4964eb;
   --health-bad: #e56a57;
   --health-bad-soft: #2c1512;

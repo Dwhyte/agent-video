@@ -71,6 +71,7 @@
 
   --color-info: var(--info);
   --color-ink: var(--ink);
+  --color-chrome-header: var(--chrome-header);
   --color-accent-brand: var(--accent-brand);
   --color-seo: var(--seo);
   --color-aeo: var(--aeo);
@@ -152,6 +153,8 @@
     --shadow-chrome-header: 0 1px 0 rgb(26 26 34 / 0.06), 0 2px 8px rgb(26 26 34 / 0.04);
     --shadow-chrome-sidebar: 1px 0 0 rgb(26 26 34 / 0.06), 2px 0 8px rgb(26 26 34 / 0.04);
     --shadow-chrome-panel-end: -1px 0 0 rgb(26 26 34 / 0.06), -2px 0 8px rgb(26 26 34 / 0.04);
+    --canvas-dot: rgb(15 23 42 / 0.07);
+    --canvas-grid: 8px;
     --app-radius: 10px;
     --app-radius-sm: 8px;
     --app-text-ui: 0.8125rem;
@@ -174,6 +177,8 @@
     --shadow-chrome-header: 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px rgb(0 0 0 / 0.06);
     --shadow-chrome-sidebar: 1px 0 0 rgb(255 255 255 / 0.05), 2px 0 10px rgb(0 0 0 / 0.05);
     --shadow-chrome-panel-end: -1px 0 0 rgb(255 255 255 / 0.05), -2px 0 10px rgb(0 0 0 / 0.05);
+    --canvas-dot: rgb(255 255 255 / 0.1);
+    --canvas-grid: 8px;
   }
 
   * {
@@ -244,7 +249,7 @@
   }
 
   .surface-chrome-sidebar {
-    background-color: var(--elevation-raised);
+    background-color: var(--sidebar);
     box-shadow: var(--shadow-chrome-sidebar);
   }
 

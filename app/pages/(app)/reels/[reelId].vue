@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import IconifyIcon from "~/components/IconifyIcon.vue";
-import ReelEditorHeader from "~/components/reels/editor/ReelEditorHeader.vue";
-import ReelEditorRail from "~/components/reels/editor/ReelEditorRail.vue";
+import AppHeaderActions from "~/components/shell/AppHeaderActions.vue";
+import NotificationsBell from "~/components/shell/NotificationsBell.vue";
 import ReelLoadingMediaDialog from "~/components/reels/ReelLoadingMediaDialog.vue";
 import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
-import { appWorkspaceLabel } from "~/constants/appNav";
+import { appLibraryLabel } from "~/constants/appNav";
+import { isImageMedia } from "~/lib/mediaKind";
 import { useReelChannel } from "~/composables/useReelChannel";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
@@ -19,15 +20,17 @@ import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
 definePageMeta({
   layout: "app",
   middleware: ["auth"],
-  hideAppHeader: true,
+  hideAppHeader: false,
   hideBottomNav: true,
-  appSidebarOverlay: true,
+  appSidebarRail: true,
+  appSidebarOverlay: false,
+  appPanelEnd: "assistant",
   appHeaderMode: "stack",
   appHeaderBackTo: "/",
-  appHeaderBackButton: false,
+  appHeaderBackButton: true,
   appHeaderLayout: "breadcrumbs",
   appHeaderHideDefaults: true,
-  appHeaderBottomBorder: true,
+  appHeaderFlush: true,
 });
 
 const route = useRoute();
@@ -111,6 +114,17 @@ const playerMediaUrl = computed(
     selectedVersion.value?.mediaUrl ??
     null,
 );
+
+const playerPosterUrl = computed(() => {
+  const url = playerMediaUrl.value;
+  const mime = selectedVersion.value?.mediaMimeType ?? null;
+
+  if (url && isImageMedia(mime, url)) {
+    return url;
+  }
+
+  return null;
+});
 
 const playerRemotionProps = computed((): RemotionInputProps | null => {
   const props = selectedVersion.value?.remotionInputProps ?? null;
@@ -233,7 +247,7 @@ watch(
   () => {
     setAppHeader({
       breadcrumbs: [
-        { label: appWorkspaceLabel, to: "/" },
+        { label: appLibraryLabel, to: "/" },
         { label: reelTitle.value },
       ],
       title: reelTitle.value,
@@ -368,26 +382,25 @@ async function publishReel(): Promise<void> {
       @cancel="cancelBackgroundUpload"
     />
 
-    <ReelEditorHeader v-if="!reelError">
-      <template #actions>
-        <v-btn
-          variant="tonal"
-          rounded="lg"
-          density="comfortable"
-          class="bg-muted/40 shrink-0"
-          aria-label="Publish"
-          color="primary"
-          :disabled="!canPublish"
-          :loading="isPublishing"
-          @click="publishReel"
-        >
-          <template #prepend>
-            <IconifyIcon name="lucide:badge-check" class="size-[18px]" />
-          </template>
-          Publish
-        </v-btn>
-      </template>
-    </ReelEditorHeader>
+    <AppHeaderActions v-if="!reelError">
+      <NotificationsBell />
+      <v-btn
+        variant="tonal"
+        rounded="lg"
+        density="comfortable"
+        class="bg-muted/40 shrink-0"
+        aria-label="Publish"
+        color="primary"
+        :disabled="!canPublish"
+        :loading="isPublishing"
+        @click="publishReel"
+      >
+        <template #prepend>
+          <IconifyIcon name="lucide:badge-check" class="size-[18px]" />
+        </template>
+        Publish
+      </v-btn>
+    </AppHeaderActions>
 
     <div v-if="isPending" class="flex flex-1 items-center justify-center">
       <v-progress-circular indeterminate color="primary" />
@@ -404,8 +417,6 @@ async function publishReel(): Promise<void> {
     </v-alert>
 
     <template v-else-if="reel">
-      <ReelEditorRail :timeline="timeline" />
-
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <v-alert
           v-if="uploadInterrupted"
@@ -435,6 +446,7 @@ async function publishReel(): Promise<void> {
             ref="playerStageRef"
             class="h-full min-h-0 w-auto shrink-0"
             :media-url="playerMediaUrl"
+            :poster-url="playerPosterUrl"
             :media-mime-type="selectedVersion?.mediaMimeType ?? null"
             :remotion-input-props="playerRemotionProps"
             :duration-seconds="playerDuration"

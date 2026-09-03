@@ -1,5 +1,6 @@
 import { accountRouter } from "./account";
 import { assetsRouter } from "./assets";
+import { chatRouter } from "./chat";
 import { demoRouter } from "./demo";
 import { publicRouter } from "./public";
 import { pinsRouter, reelsRouter } from "./reels";
@@ -11,6 +12,7 @@ import { router } from "../trpc";
 export const appRouter = router({
   user: userRouter,
   account: accountRouter,
+  chat: chatRouter,
   demo: demoRouter,
   public: publicRouter,
   uploads: uploadsRouter,

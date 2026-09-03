@@ -4,6 +4,7 @@ import {
   formatReelRelativeTime,
   reelActionVerb,
   reelIsActive,
+  reelPosterCaption,
   reelPosterSrc,
   reelRunProgress,
   reelRunProgressWidth,
@@ -27,6 +28,7 @@ const emit = defineEmits<{
   run: [reelId: string];
   open: [reelId: string];
   "run-signature": [reelId: string];
+  delete: [reelId: string];
 }>();
 
 const backgroundUpload = useBackgroundReelUploadStore();
@@ -81,6 +83,10 @@ function isStillPreview(reel: ReelSummary): boolean {
 }
 
 function handleRowClick(reel: ReelSummary): void {
+  if (reel.status === "uploaded") {
+    return;
+  }
+
   emit("open", reel.id);
 }
 
@@ -125,7 +131,8 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
         :style="{ '--stagger-index': rowStaggerIndex(reelIndex) }"
       >
             <article
-              class="border-border bg-card flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
+              class="border-border bg-card flex items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
+              :class="reel.status === 'uploaded' ? 'cursor-default' : 'cursor-pointer'"
               @click="handleRowClick(reel)"
             >
               <div
@@ -161,7 +168,7 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
               <div class="reel-row__body min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-2">
                   <p class="text-foreground truncate text-[13px] font-medium">
-                    {{ reelTitle(reel) }}
+                    {{ reelPosterCaption(reel) }}
                   </p>
                   <span
                     v-if="reelVersionTag(reel)"
@@ -236,7 +243,9 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                       reelIsActive(reel) ||
                       isStartingRun(reel.id, startingRunIds)
                     "
+                    :reel-title="reelTitle(reel)"
                     @run-signature="emit('run-signature', reel.id)"
+                    @delete="emit('delete', reel.id)"
                   />
                 </div>
               </div>

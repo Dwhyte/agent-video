@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDisplay } from "vuetify";
+import IconifyIcon from "~/components/IconifyIcon.vue";
 import AppUserMenu from "~/components/shell/AppUserMenu.vue";
 import {
   appSideNavFooterItems,
@@ -9,9 +10,8 @@ import {
 } from "~/constants/appNav";
 
 const DRAWER_WIDTH = 227;
-const SIDEBAR_RAIL = false;
 const EXPAND_ON_HOVER = false;
-const RAIL_WIDTH = 52;
+const RAIL_WIDTH = 60;
 
 const drawerOpen = defineModel<boolean>({ default: false });
 
@@ -53,7 +53,7 @@ function resolveItem(
     key: child.key,
     label: child.label,
     link: child.to,
-    active: isAppNavPathActive(currentPath, child.to),
+    active: isAppNavPathActive(currentPath, child.to, child.match),
     disabled: child.disabled === true,
     badge: child.badge ?? null,
   }));
@@ -65,7 +65,9 @@ function resolveItem(
     label: item.label,
     icon: item.icon,
     link: item.to,
-    active: childActive || isAppNavPathActive(currentPath, item.to),
+    active:
+      childActive
+      || isAppNavPathActive(currentPath, item.to, item.match),
     disabled: item.disabled === true,
     badge: item.badge ?? null,
     children,
@@ -87,6 +89,7 @@ const footerItems = computed(() =>
 );
 
 const overlay = computed(() => route.meta.appSidebarOverlay === true);
+const rail = computed(() => isDesktop.value && route.meta.appSidebarRail === true);
 
 function syncDrawerOpenState(): void {
   if (!isDesktop.value || overlay.value) {
@@ -97,7 +100,7 @@ function syncDrawerOpenState(): void {
   drawerOpen.value = true;
 }
 
-watch([isDesktop, overlay], syncDrawerOpenState, { immediate: true });
+watch([isDesktop, overlay, rail], syncDrawerOpenState, { immediate: true });
 
 watch(
   () => route.path,
@@ -137,15 +140,15 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
     :width="DRAWER_WIDTH"
     :temporary="!isDesktop || overlay"
     :disable-resize-watcher="overlay"
-    :rail="SIDEBAR_RAIL"
+    :rail="rail"
     :rail-width="RAIL_WIDTH"
     :expand-on-hover="EXPAND_ON_HOVER"
   >
     <template #prepend>
       <div class="flex flex-col gap-1 pb-2">
-        <AppUserMenu />
+        <AppUserMenu :compact="rail" />
 
-        <div class="px-3">
+        <div v-if="!rail" class="px-3">
           <v-text-field placeholder="Search" variant="outlined">
             <template #prepend-inner>
               <v-icon size="20"> lucide:search </v-icon>
@@ -163,7 +166,7 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
       variant="text"
     >
       <template v-for="group in navGroups" :key="group.key">
-        <div v-if="group.label" class="app-section-heading px-3 pb-1 pt-2">
+        <div v-if="group.label && !rail" class="app-section-heading px-3 pb-1 pt-2">
           {{ group.label }}
         </div>
 
@@ -174,17 +177,15 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
                 v-bind="activatorProps"
                 variant="text"
                 :active="false"
+                :data-nav-key="item.key"
                 :class="navItemClass(item.active, item.disabled)"
               >
                 <v-list-item-title class="flex items-center gap-2 font-bold">
-                  <v-icon
+                  <IconifyIcon
                     v-if="item.icon"
-                    class="opacity-100"
-                    :class="item.active ? 'text-primary' : 'text-inherit'"
-                    size="25"
-                  >
-                    {{ item.icon }}
-                  </v-icon>
+                    :name="item.icon"
+                    class="side-nav-item-icon size-[22px] shrink-0"
+                  />
                   {{ item.label }}
                   <span v-if="item.badge" class="ms-1 text-on-surface/40">
                     {{ item.badge }}
@@ -219,17 +220,15 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
             variant="text"
             :active="false"
             :disabled="item.disabled"
+            :data-nav-key="item.key"
             :class="navItemClass(item.active, item.disabled)"
           >
             <v-list-item-title class="flex items-center gap-4">
-              <v-icon
+              <IconifyIcon
                 v-if="item.icon"
-                class="opacity-100"
-                :class="item.active ? 'text-primary' : 'text-inherit'"
-                size="28"
-              >
-                {{ item.icon }}
-              </v-icon>
+                :name="item.icon"
+                class="side-nav-item-icon size-[22px] shrink-0"
+              />
               {{ item.label }}
               <span v-if="item.badge" class="ms-1 text-on-surface/40">
                 {{ item.badge }}
@@ -257,17 +256,15 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
           variant="text"
           :active="false"
           :disabled="item.disabled"
+          :data-nav-key="item.key"
           :class="navItemClass(item.active, item.disabled)"
         >
           <v-list-item-title class="flex items-center gap-4">
-            <v-icon
+            <IconifyIcon
               v-if="item.icon"
-              class="opacity-100"
-              :class="item.active ? 'text-primary' : 'text-inherit'"
-              size="25"
-            >
-              {{ item.icon }}
-            </v-icon>
+              :name="item.icon"
+              class="side-nav-item-icon size-[22px] shrink-0"
+            />
             {{ item.label }}
           </v-list-item-title>
         </v-list-item>

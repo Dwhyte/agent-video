@@ -4,10 +4,14 @@ import {
   completeSourceUpload,
   createReelFromUpload,
   failSourceUpload,
+  forceDeleteReel,
   getReelForUser,
+  listDeletedReelsForUser,
   listReelsForUser,
+  restoreReel,
   serializeReelDetail,
   serializeReelSummaries,
+  softDeleteReel,
   startFirstPass,
   submitRevisionBatch,
 } from '../../services/reels/reelService'
@@ -24,6 +28,13 @@ export const reelsRouter = router({
   list: protectedProcedure.query(({ ctx }) =>
     withTrpcError(async () => {
       const reels = await listReelsForUser(ctx.userId)
+      return serializeReelSummaries(reels)
+    }),
+  ),
+
+  listDeleted: protectedProcedure.query(({ ctx }) =>
+    withTrpcError(async () => {
+      const reels = await listDeletedReelsForUser(ctx.userId)
       return serializeReelSummaries(reels)
     }),
   ),
@@ -84,6 +95,18 @@ export const reelsRouter = router({
       const reel = await approveReel(ctx.userId, input.reelId)
       return { id: reel.id, status: reel.status }
     }),
+  ),
+
+  softDelete: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => softDeleteReel(ctx.userId, input.reelId)),
+  ),
+
+  restore: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => restoreReel(ctx.userId, input.reelId)),
+  ),
+
+  forceDelete: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => forceDeleteReel(ctx.userId, input.reelId)),
   ),
 })
 

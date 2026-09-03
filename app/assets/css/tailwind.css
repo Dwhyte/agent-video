@@ -84,6 +84,7 @@
   --color-error-strong: var(--error-strong);
 
   --color-info: var(--info);
+  --color-chrome-header: var(--chrome-header);
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-nav-active: var(--nav-active);

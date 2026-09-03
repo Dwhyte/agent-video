@@ -12,6 +12,7 @@ const HUD_HIDE_DELAY_MS = 1200
 
 const props = defineProps<{
   mediaUrl: string | null
+  posterUrl?: string | null
   mediaMimeType?: string | null
   durationSeconds: number
   status: string
@@ -352,6 +353,7 @@ defineExpose({
         v-else-if="mediaUrl"
         ref="videoRef"
         :src="mediaUrl"
+        :poster="posterUrl ?? undefined"
         class="size-full object-cover"
         playsinline
         @timeupdate="onVideoTimeUpdate"

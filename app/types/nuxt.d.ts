@@ -11,6 +11,10 @@ declare module 'vue-router' {
     hideAppHeader?: boolean
     hideAppHeaderTitle?: boolean
     appSidebarOverlay?: boolean
+    appSidebarRail?: boolean
+    hideSidebar?: boolean
+    appPanelEnd?: import('~/types/app-shell').PanelEndView | false
+    appHeaderFlush?: boolean
   }
 }
 

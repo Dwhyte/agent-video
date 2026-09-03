@@ -81,15 +81,23 @@ const listReelInclude = {
 
 export async function listReelsForUser(userId: string) {
   return prisma.reel.findMany({
-    where: { userId },
+    where: { userId, deletedAt: null },
     orderBy: { createdAt: 'desc' },
+    include: listReelInclude,
+  })
+}
+
+export async function listDeletedReelsForUser(userId: string) {
+  return prisma.reel.findMany({
+    where: { userId, deletedAt: { not: null } },
+    orderBy: { deletedAt: 'desc' },
     include: listReelInclude,
   })
 }
 
 export async function getReelForUser(userId: string, reelId: string) {
   const reel = await prisma.reel.findFirst({
-    where: { id: reelId, userId },
+    where: { id: reelId, userId, deletedAt: null },
     include: reelInclude,
   })
 
@@ -229,7 +237,7 @@ export async function createReelFromUpload(
 
 export async function startFirstPass(userId: string, reelId: string) {
   const reel = await prisma.reel.findFirst({
-    where: { id: reelId, userId },
+    where: { id: reelId, userId, deletedAt: null },
     include: {
       runs: {
         orderBy: { createdAt: 'desc' },
@@ -321,7 +329,7 @@ export async function completeSourceUpload(
   options?: { startRun?: boolean },
 ) {
   const reel = await prisma.reel.findFirst({
-    where: { id: reelId, userId },
+    where: { id: reelId, userId, deletedAt: null },
   })
 
   if (!reel) {
@@ -346,7 +354,7 @@ export async function completeSourceUpload(
 
 export async function failSourceUpload(userId: string, reelId: string) {
   const reel = await prisma.reel.findFirst({
-    where: { id: reelId, userId },
+    where: { id: reelId, userId, deletedAt: null },
   })
 
   if (!reel) {
@@ -367,7 +375,7 @@ export async function failSourceUpload(userId: string, reelId: string) {
 
 export async function approveReel(userId: string, reelId: string) {
   const reel = await prisma.reel.findFirst({
-    where: { id: reelId, userId },
+    where: { id: reelId, userId, deletedAt: null },
     include: {
       versions: {
         orderBy: { versionNumber: 'desc' },
@@ -471,6 +479,56 @@ export async function createPin(
   })
 }
 
+export async function softDeleteReel(userId: string, reelId: string) {
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, userId, deletedAt: null },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+  }
+
+  await prisma.reel.update({
+    where: { id: reelId },
+    data: { deletedAt: new Date() },
+  })
+
+  return { id: reelId }
+}
+
+export async function restoreReel(userId: string, reelId: string) {
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, userId, deletedAt: { not: null } },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+  }
+
+  await prisma.reel.update({
+    where: { id: reelId },
+    data: { deletedAt: null },
+  })
+
+  return { id: reelId }
+}
+
+export async function forceDeleteReel(userId: string, reelId: string) {
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, userId, deletedAt: { not: null } },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+  }
+
+  await prisma.reel.delete({
+    where: { id: reelId },
+  })
+
+  return { id: reelId }
+}
+
 export async function serializeReelSummary(
   reel: Awaited<ReturnType<typeof listReelsForUser>>[number],
   signatureLabel: string | null,
@@ -507,6 +565,9 @@ export async function serializeReelSummary(
     sourceBytesTotal,
     durationSeconds: durationSeconds > 0 ? durationSeconds : null,
     runPhase: latestRun?.phase ?? null,
+    ...(reel.deletedAt
+      ? { deletedAt: reel.deletedAt.toISOString() }
+      : {}),
   }
 }
 

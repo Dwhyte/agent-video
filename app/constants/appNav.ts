@@ -18,6 +18,7 @@ export type AppSideNavItem = {
   badge?: AppSideNavBadge;
   disabled?: boolean;
   action?: string;
+  match?: readonly string[];
   children?: readonly AppSideNavItem[];
 };
 
@@ -35,15 +36,20 @@ export const appNavItems: AppNavItem[] = [
   },
 ];
 
+export const appLibraryLabel = "Library";
+
+export const appSideNavPrimaryGroupLabel = "Just me";
+
 export const appSideNavGroups: readonly AppSideNavGroup[] = [
   {
-    label: "Just me",
+    label: appSideNavPrimaryGroupLabel,
     items: [
       {
         key: "library",
-        label: "Library",
-        icon: "solar:video-library-line-duotone",
+        label: appLibraryLabel,
+        icon: "solar:library-outline",
         to: "/",
+        match: ["/reels"],
       },
       {
         key: "insights",
@@ -87,29 +93,68 @@ function allSideNavItems(): AppSideNavItem[] {
 
 export const appSideNavItems: AppSideNavItem[] = allSideNavItems();
 
-export function resolveAppSideNavKey(path: string): string | null {
-  const current = path.replace(/\/+$/, "") || "/";
-
-  let bestKey: string | null = null;
-  let bestLength = -1;
-
-  for (const item of appSideNavItems) {
-    if (isAppNavPathActive(current, item.to) && item.to.length > bestLength) {
-      bestKey = item.key;
-      bestLength = item.to.length;
-    }
-  }
-
-  return bestKey;
+function normalizeNavPath(path: string): string {
+  return path.replace(/\/+$/, "") || "/";
 }
 
-export function isAppNavPathActive(currentPath: string, to: string): boolean {
-  const current = currentPath.replace(/\/+$/, "") || "/";
-  const target = to.replace(/\/+$/, "") || "/";
+function pathMatchesPrefix(currentPath: string, prefix: string): boolean {
+  const current = normalizeNavPath(currentPath);
+  const target = normalizeNavPath(prefix);
 
   if (target === "/") {
     return current === "/";
   }
 
   return current === target || current.startsWith(`${target}/`);
+}
+
+function navActiveLength(currentPath: string, item: AppSideNavItem): number {
+  const prefixes = [item.to, ...(item.match ?? [])];
+  let best = -1;
+
+  for (const prefix of prefixes) {
+    if (!pathMatchesPrefix(currentPath, prefix)) {
+      continue;
+    }
+
+    const length = normalizeNavPath(prefix).length;
+
+    if (length > best) {
+      best = length;
+    }
+  }
+
+  return best;
+}
+
+export function resolveAppSideNavKey(path: string): string | null {
+  const current = normalizeNavPath(path);
+
+  let bestKey: string | null = null;
+  let bestLength = -1;
+
+  for (const item of appSideNavItems) {
+    const length = navActiveLength(current, item);
+
+    if (length > bestLength) {
+      bestKey = item.key;
+      bestLength = length;
+    }
+  }
+
+  return bestKey;
+}
+
+export function isAppNavPathActive(
+  currentPath: string,
+  to: string,
+  match: readonly string[] = [],
+): boolean {
+  const current = normalizeNavPath(currentPath);
+
+  if (match.some((prefix) => pathMatchesPrefix(current, prefix))) {
+    return true;
+  }
+
+  return pathMatchesPrefix(current, to);
 }

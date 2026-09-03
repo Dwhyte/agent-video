@@ -11,6 +11,7 @@ model User {
 
   reels  Reel[]
   assets Asset[]
+  conversations Conversation[]
 
   @@map("users")
 }

@@ -14,6 +14,7 @@ export type ReelSummary = {
   sourceBytesTotal: number
   durationSeconds: number | null
   runPhase: string | null
+  deletedAt?: string
 }
 
 export type ReelSourceClip = {

@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { showBackFromRoute, showBarTitleFromRoute } from "~/composables/useAppHeader";
+import { useDisplay } from "vuetify";
+
+import NotificationsBell from "~/components/shell/NotificationsBell.vue";
+import {
+  headerBackToForPath,
+  resolveAppHeaderLayout,
+  showBackFromRoute,
+  showBarTitleFromRoute,
+} from "~/composables/useAppHeader";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useSignatureBook } from "~/composables/useSignatureBook";
 import { appSideNavItems, isAppNavPathActive } from "~/constants/appNav";
-import type { AppHeaderLayout } from "~/types/app-shell";
 
 const emit = defineEmits<{
   openNav: [];
@@ -12,6 +19,7 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const router = useRouter();
+const display = useDisplay();
 const config = useRuntimeConfig();
 const { openBook } = useSignatureBook();
 const { openUploadDialog } = useCreateSheet();
@@ -32,37 +40,68 @@ const navTitle = computed(() => {
   return match?.label ?? appName.value;
 });
 
-const headerLayout = computed((): AppHeaderLayout => {
-  return route.meta.appHeaderLayout ?? "title";
-});
-
-const showBarTitle = computed(() => showBarTitleFromRoute(route.meta));
-const sidebarOverlay = computed(() => route.meta.appSidebarOverlay === true);
-const showMenuButton = computed(() => sidebarOverlay.value);
-const showBackButton = computed(
-  () => !sidebarOverlay.value && showBackFromRoute(route.path, route.meta),
+const headerLayout = computed(() =>
+  resolveAppHeaderLayout(route.path, route.meta),
 );
+
+const showBarTitle = computed(() =>
+  showBarTitleFromRoute(route.path, route.meta),
+);
+const sidebarOverlay = computed(() => route.meta.appSidebarOverlay === true);
+const showBackButton = computed(() =>
+  showBackFromRoute(route.path, route.meta),
+);
+const showMenuButton = computed(() => {
+  if (showBackButton.value || route.meta.hideSidebar === true) {
+    return false;
+  }
+
+  return sidebarOverlay.value || !display.mdAndUp.value;
+});
 const displayTitle = computed(() => title.value ?? navTitle.value);
 const displaySubtitle = computed(() => subtitle.value);
+const resolvedBreadcrumbs = computed(() => {
+  if (breadcrumbs.value && breadcrumbs.value.length > 0) {
+    return breadcrumbs.value;
+  }
+
+  if (headerLayout.value === "breadcrumbs" && displayTitle.value) {
+    return [{ label: displayTitle.value }];
+  }
+
+  return null;
+});
 const showDefaultActions = computed(
   () => !route.meta.appHeaderHideDefaults && !hasPageActions.value,
 );
 
 const showBottomBorder = computed(
-  () => route.meta.appHeaderBottomBorder === true,
+  () =>
+    route.meta.appHeaderFlush !== true &&
+    route.meta.appHeaderBottomBorder === true,
 );
-const headerBarClass = computed(() =>
-  showBottomBorder.value
-    ? "border-b border-border app-desktop-header--bordered"
-    : undefined,
+const flush = computed(() => route.meta.appHeaderFlush === true);
+const headerChromeClass = computed(() =>
+  flush.value ? undefined : "surface-chrome-header",
 );
+const headerBarClass = computed(() => {
+  if (flush.value) {
+    return "app-desktop-header--flush";
+  }
+
+  if (showBottomBorder.value) {
+    return "border-b border-border app-desktop-header--bordered";
+  }
+
+  return undefined;
+});
 
 function handleBack(): void {
   if (backDisabled.value) {
     return;
   }
 
-  const backTo = route.meta.appHeaderBackTo;
+  const backTo = headerBackToForPath(route.path, route.meta);
 
   if (backTo) {
     navigateTo(backTo);
@@ -86,15 +125,15 @@ function openMenu(): void {
   <v-app-bar
     flat
     density="compact"
-    order="1"
+    order="2"
     color="white"
-    class="surface-chrome-header app-desktop-header"
-    :class="headerBarClass"
+    class="app-desktop-header"
+    :class="[headerChromeClass, headerBarClass]"
     elevation="0"
   >
     <div
       class="flex h-[3.25rem] w-full items-center gap-2"
-      :class="sidebarOverlay ? 'px-4' : 'px-6'"
+      :class="showMenuButton ? 'px-4' : 'px-6'"
     >
       <div
         v-if="showMenuButton || showBackButton"
@@ -130,15 +169,25 @@ function openMenu(): void {
 
       <div
         class="flex min-w-0 items-center overflow-hidden"
-        :class="sidebarOverlay ? 'max-w-[55%]' : 'max-w-[40%]'"
+        :class="
+          headerLayout === 'breadcrumbs'
+            ? sidebarOverlay
+              ? 'max-w-[55%]'
+              : 'max-w-[40%]'
+            : 'max-w-[70%]'
+        "
       >
         <nav
-          v-if="showBarTitle && headerLayout === 'breadcrumbs' && breadcrumbs"
+          v-if="
+            showBarTitle &&
+            headerLayout === 'breadcrumbs' &&
+            resolvedBreadcrumbs
+          "
           aria-label="Breadcrumb"
           class="flex min-w-0 items-center gap-1.5 text-[13px]"
         >
           <template
-            v-for="(crumb, index) in breadcrumbs"
+            v-for="(crumb, index) in resolvedBreadcrumbs"
             :key="`${crumb.label}-${index}`"
           >
             <span
@@ -150,7 +199,7 @@ function openMenu(): void {
             </span>
 
             <NuxtLink
-              v-if="crumb.to && index < breadcrumbs.length - 1"
+              v-if="crumb.to && index < resolvedBreadcrumbs.length - 1"
               :to="crumb.to"
               class="shrink-0 truncate font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
             >
@@ -168,7 +217,12 @@ function openMenu(): void {
                 class="shrink-0"
               />
               <span
-                class="truncate font-medium text-foreground text-sm tracking-wide"
+                class="truncate text-sm tracking-wide"
+                :class="
+                  index === resolvedBreadcrumbs.length - 1
+                    ? 'font-semibold text-foreground'
+                    : 'font-medium text-muted-foreground'
+                "
               >
                 {{ crumb.label }}
               </span>
@@ -198,7 +252,7 @@ function openMenu(): void {
               </v-chip>
               <v-chip
                 v-if="
-                  index === breadcrumbs.length - 1 &&
+                  index === resolvedBreadcrumbs.length - 1 &&
                   displaySubtitle &&
                   headerLayout === 'breadcrumbs'
                 "
@@ -219,9 +273,7 @@ function openMenu(): void {
           aria-label="Current page"
           class="flex min-w-0 shrink flex-col gap-0.5"
         >
-          <span class="truncate text-[13px] font-medium text-foreground">{{
-            displayTitle
-          }}</span>
+          <h1 class="truncate text-lg font-bold">{{ displayTitle }}</h1>
           <span
             v-if="displaySubtitle"
             class="truncate text-xs text-muted-foreground"
@@ -238,6 +290,8 @@ function openMenu(): void {
         />
 
         <template v-if="showDefaultActions">
+          <NotificationsBell />
+
           <v-btn
             icon
             variant="text"
@@ -275,4 +329,3 @@ function openMenu(): void {
   }
 }
 </style>
-

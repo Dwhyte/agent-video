@@ -4,6 +4,7 @@ import type { ReelSummary } from '~/types/reel'
 export const REEL_KEYS = {
   root: ['reels'] as const,
   list: () => [...REEL_KEYS.root, 'list'] as const,
+  deleted: () => [...REEL_KEYS.root, 'deleted'] as const,
   detail: (id: string) => [...REEL_KEYS.root, 'detail', id] as const,
 }
 
@@ -40,6 +41,11 @@ export const reelsListQuery = defineQueryOptions({
   query: () => useNuxtApp().$trpc.reels.list.query(),
 })
 
+export const deletedReelsListQuery = defineQueryOptions({
+  key: REEL_KEYS.deleted(),
+  query: () => useNuxtApp().$trpc.reels.listDeleted.query(),
+})
+
 export const reelQuery = defineQueryOptions((reelId: string) => ({
   key: REEL_KEYS.detail(reelId),
   query: () => useNuxtApp().$trpc.reels.get.query({ reelId }),
@@ -58,6 +64,10 @@ export function useReelsList() {
       )
     },
   })
+}
+
+export function useDeletedReelsList() {
+  return useQuery(deletedReelsListQuery)
 }
 
 export function useReel(reelId: MaybeRefOrGetter<string>) {

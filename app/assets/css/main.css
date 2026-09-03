@@ -54,6 +54,8 @@
       1px 0 0 rgb(26 26 34 / 0.06), 2px 0 8px rgb(26 26 34 / 0.04);
     --shadow-chrome-panel-end:
       -1px 0 0 rgb(26 26 34 / 0.06), -2px 0 8px rgb(26 26 34 / 0.04);
+    --canvas-dot: rgb(15 23 42 / 0.07);
+    --canvas-grid: 8px;
   }
 
   .dark,
@@ -73,6 +75,8 @@
       1px 0 0 rgb(255 255 255 / 0.05), 2px 0 10px rgb(0 0 0 / 0.05);
     --shadow-chrome-panel-end:
       -1px 0 0 rgb(255 255 255 / 0.05), -2px 0 10px rgb(0 0 0 / 0.05);
+    --canvas-dot: rgb(255 255 255 / 0.1);
+    --canvas-grid: 8px;
   }
 
   * {
@@ -171,7 +175,7 @@
   }
 
   .surface-chrome-sidebar {
-    background-color: var(--elevation-raised);
+    background-color: var(--sidebar);
     box-shadow: var(--shadow-chrome-sidebar);
   }
 
@@ -182,6 +186,15 @@
 
   .app-main-canvas {
     background-color: var(--elevation-canvas);
+  }
+
+  .surface-dot-grid {
+    background-image: radial-gradient(
+      circle,
+      var(--canvas-dot) 1px,
+      transparent 1px
+    );
+    background-size: var(--canvas-grid) var(--canvas-grid);
   }
 
   .pb-bottom-nav {
@@ -695,4 +708,8 @@
   ::view-transition-new(root) {
     animation-duration: 0s;
   }
+}
+
+[data-sonner-toaster].app-toaster {
+  max-width: calc(100vw - 24px);
 }
