@@ -59,6 +59,38 @@ async function assertReelAccessible(
   }
 }
 
+function enqueueChatChunk(
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  encoder: TextEncoder,
+  chunk: { type?: string; delta?: unknown },
+  lastEventId: string | undefined,
+  acc: { text: string; reasoning: string },
+): void {
+  if (chunk.type === 'text-delta' && typeof chunk.delta === 'string' && chunk.delta !== '') {
+    acc.text += chunk.delta
+    controller.enqueue(
+      encoder.encode(encodeSse('delta', { delta: chunk.delta }, lastEventId)),
+    )
+    return
+  }
+
+  if (
+    chunk.type === 'reasoning-delta'
+    && typeof chunk.delta === 'string'
+    && chunk.delta !== ''
+  ) {
+    acc.reasoning += chunk.delta
+    controller.enqueue(
+      encoder.encode(encodeSse('reasoning', { delta: chunk.delta }, lastEventId)),
+    )
+    return
+  }
+
+  if (chunk.type === 'reasoning-end') {
+    controller.enqueue(encoder.encode(encodeSse('reasoning-end', {}, lastEventId)))
+  }
+}
+
 function encodeSse(event: string, data: unknown, id?: string): string {
   const lines = [
     ...(id ? [`id: ${id}`] : []),
@@ -205,7 +237,7 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
   })
 
   const encoder = new TextEncoder()
-  let assistantText = ''
+  const acc = { text: '', reasoning: '' }
   let triggerSessionId: string | null = null
 
   const stream = new ReadableStream<Uint8Array>({
@@ -229,14 +261,13 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
         })
 
         for await (const chunk of chatStream) {
-          if (chunk.type === 'text-delta' && 'delta' in chunk && chunk.delta) {
-            assistantText += chunk.delta
-            controller.enqueue(
-              encoder.encode(
-                encodeSse('delta', { delta: chunk.delta }, agentChat.session.lastEventId),
-              ),
-            )
-          }
+          enqueueChatChunk(
+            controller,
+            encoder,
+            chunk,
+            agentChat.session.lastEventId,
+            acc,
+          )
         }
 
         const nextLastEventId =
@@ -254,7 +285,8 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
                 triggerSessionId
                 ?? (await readConversationTriggerSessionId(conversation.id)),
               lastEventId: nextLastEventId,
-              text: assistantText,
+              text: acc.text,
+              reasoning: acc.reasoning,
             }),
           ),
         )
@@ -334,7 +366,7 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
   })
 
   const encoder = new TextEncoder()
-  let assistantText = ''
+  const acc = { text: '', reasoning: '' }
   const triggerSessionId =
     owned.triggerSessionId ?? (await readConversationTriggerSessionId(conversationId))
 
@@ -350,7 +382,8 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
                 conversationId,
                 triggerSessionId,
                 lastEventId: completedLastEventId ?? agentChat.session.lastEventId,
-                text: assistantText,
+                text: acc.text,
+                reasoning: acc.reasoning,
               }),
             ),
           )
@@ -368,14 +401,13 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
               break
             }
 
-            if (value.type === 'text-delta' && 'delta' in value && value.delta) {
-              assistantText += value.delta
-              controller.enqueue(
-                encoder.encode(
-                  encodeSse('delta', { delta: value.delta }, agentChat.session.lastEventId),
-                ),
-              )
-            }
+            enqueueChatChunk(
+              controller,
+              encoder,
+              value,
+              agentChat.session.lastEventId,
+              acc,
+            )
           }
         } finally {
           reader.releaseLock()
@@ -387,7 +419,8 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
               conversationId,
               triggerSessionId,
               lastEventId: completedLastEventId ?? agentChat.session.lastEventId,
-              text: assistantText,
+              text: acc.text,
+              reasoning: acc.reasoning,
             }),
           ),
         )

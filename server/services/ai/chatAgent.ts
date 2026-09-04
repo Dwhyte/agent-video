@@ -154,6 +154,7 @@ export type ReelChatHistoryMessage = {
   id: string
   role: 'user' | 'assistant'
   content: string
+  reasoning: string | null
   createdAt: Date
 }
 
@@ -244,6 +245,7 @@ export async function loadReelChatHistory(
           id: true,
           role: true,
           content: true,
+          reasoning: true,
           createdAt: true,
         },
       },
@@ -262,6 +264,7 @@ export async function loadReelChatHistory(
       id: message.id,
       role: message.role === 'assistant' ? 'assistant' : 'user',
       content: message.content,
+      reasoning: message.role === 'assistant' ? message.reasoning : null,
       createdAt: message.createdAt,
     })),
   }
@@ -294,6 +297,7 @@ export async function persistUserChatTurn(
 export async function persistAssistantChatTurn(
   conversationId: string,
   text: string,
+  extras?: { reasoning?: string | null },
 ): Promise<void> {
   const trimmed = text.trim()
 
@@ -301,11 +305,14 @@ export async function persistAssistantChatTurn(
     return
   }
 
+  const reasoning = extras?.reasoning?.trim() || null
+
   await prisma.conversationMessage.create({
     data: {
       conversationId,
       role: 'assistant',
       content: trimmed,
+      reasoning,
     },
   })
 

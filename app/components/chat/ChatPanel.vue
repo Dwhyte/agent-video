@@ -12,10 +12,10 @@ import {
 
 import ChatMessage from '~/components/chat/ChatMessage.vue'
 import StreamingText from '~/components/chat/StreamingText.vue'
-import ThinkingState from '~/components/chat/ThinkingState.vue'
+import ThinkingReasoning from '~/components/chat/ThinkingReasoning.vue'
 import PinActionMenu from '~/components/reels/PinActionMenu.vue'
 import { useChatStream } from '~/composables/useChatStream'
-import { useReelAskStore } from '~/stores/reelAsk'
+import { useReelAskStore, type AgentAskMessage } from '~/stores/reelAsk'
 
 const { $trpc } = useNuxtApp()
 const askStore = useReelAskStore()
@@ -38,6 +38,7 @@ const streamingMessageId = ref<string | null>(null)
 const liveStreamMessageId = ref<string | null>(null)
 const threadViewportHeight = ref(0)
 const actionsMenuOpen = ref(false)
+const thinkingStartedAt = ref<number | null>(null)
 let threadResizeObserver: ResizeObserver | null = null
 let streamAbort: AbortController | null = null
 
@@ -112,25 +113,88 @@ function stopActiveStream(): void {
   streamAbort = null
 }
 
-function pendingAgentText(): string {
+function pendingAgent(): AgentAskMessage | undefined {
   const pending = messages.value.findLast(
     (message) => message.role === 'agent' && message.pending,
   )
 
+  return pending?.role === 'agent' ? pending : undefined
+}
+
+function pendingAgentText(): string {
+  const pending = pendingAgent()
+
   return pending?.role === 'agent' ? pending.text : ''
 }
 
+function elapsedThinkingSeconds(): number | null {
+  if (thinkingStartedAt.value == null) {
+    return null
+  }
+
+  return Math.max(1, Math.round((Date.now() - thinkingStartedAt.value) / 1000))
+}
+
+function markReasoningSettled(reasoning?: string): void {
+  const pending = pendingAgent()
+
+  if (!pending) {
+    return
+  }
+
+  if (pending.reasoningSeconds != null) {
+    if (reasoning !== undefined) {
+      askStore.resolvePendingAgent(pending.text, null, {
+        pending: true,
+        reasoning: reasoning || pending.reasoning,
+      })
+    }
+
+    return
+  }
+
+  askStore.resolvePendingAgent(pending.text, null, {
+    pending: true,
+    reasoning: reasoning ?? pending.reasoning,
+    reasoningSeconds: elapsedThinkingSeconds(),
+  })
+}
+
+function applyReasoningDelta(delta: string): void {
+  const pending = pendingAgent()
+
+  if (!pending) {
+    return
+  }
+
+  if (thinkingStartedAt.value == null) {
+    thinkingStartedAt.value = Date.now()
+  }
+
+  askStore.resolvePendingAgent(pending.text, null, {
+    pending: true,
+    reasoning: `${pending.reasoning}${delta}`,
+  })
+}
+
 function applyStreamDelta(delta: string): void {
+  markReasoningSettled()
   askStore.resolvePendingAgent(`${pendingAgentText()}${delta}`, null, {
     pending: true,
   })
 }
 
-function finishStreamText(text: string): void {
+function finishStreamText(text: string, reasoning?: string): void {
   const current = pendingAgentText()
   const next = text.length >= current.length ? text : current || text || 'Done.'
+  const pending = pendingAgent()
 
-  askStore.resolvePendingAgent(next, null)
+  askStore.resolvePendingAgent(next, null, {
+    reasoning: reasoning || pending?.reasoning,
+    reasoningSeconds:
+      pending?.reasoningSeconds ?? elapsedThinkingSeconds(),
+  })
+  thinkingStartedAt.value = null
 }
 
 async function promptAgentStub(message: string): Promise<void> {
@@ -163,13 +227,17 @@ async function promptAgentStream(message: string): Promise<void> {
     },
     {
       onDelta: applyStreamDelta,
+      onReasoningDelta: applyReasoningDelta,
+      onReasoningEnd: () => {
+        markReasoningSettled()
+      },
       onDone: (payload) => {
         conversationId.value = payload.conversationId
         askStore.setStreamSession({
           triggerSessionId: payload.triggerSessionId ?? null,
           lastEventId: payload.lastEventId ?? null,
         })
-        finishStreamText(payload.text)
+        finishStreamText(payload.text, payload.reasoning)
       },
       onError: (_message, status) => {
         if (status === 503 || status === 401) {
@@ -236,6 +304,7 @@ function submitComposer(): void {
   if (result.triggersRun) {
     void submitRevisionPins(result.userMessage)
   } else if (result.userMessage.text) {
+    thinkingStartedAt.value = Date.now()
     askStore.pushAgentMessage({
       text: '',
       pending: true,
@@ -275,6 +344,7 @@ async function resumeInFlightTurn(): Promise<void> {
   }
 
   liveStreamMessageId.value = pendingAgent.id
+  thinkingStartedAt.value ??= Date.now()
   stopActiveStream()
   streamAbort = new AbortController()
 
@@ -285,12 +355,16 @@ async function resumeInFlightTurn(): Promise<void> {
     },
     {
       onDelta: applyStreamDelta,
+      onReasoningDelta: applyReasoningDelta,
+      onReasoningEnd: () => {
+        markReasoningSettled()
+      },
       onDone: (payload) => {
         askStore.setStreamSession({
           triggerSessionId: payload.triggerSessionId ?? null,
           lastEventId: payload.lastEventId ?? null,
         })
-        finishStreamText(payload.text)
+        finishStreamText(payload.text, payload.reasoning)
       },
       onError: () => {
         askStore.resolvePendingAgent('Could not resume the assistant.', null)
@@ -405,17 +479,24 @@ onBeforeUnmount(() => {
           </p>
 
           <template v-else-if="message.role === 'agent'">
-            <ThinkingState v-if="message.pending && !message.text" />
-            <StreamingText
-              v-if="message.text"
-              :text="message.text"
-              :animate="
-                message.id === streamingMessageId
-                || message.id === liveStreamMessageId
-              "
-              :pending="message.pending"
-              @complete="onStreamComplete"
-            />
+            <div class="flex flex-col gap-2">
+              <ThinkingReasoning
+                v-if="message.pending || message.reasoning"
+                :reasoning="message.reasoning"
+                :pending="message.pending && !message.text"
+                :elapsed-seconds="message.reasoningSeconds"
+              />
+              <StreamingText
+                v-if="message.text"
+                :text="message.text"
+                :animate="
+                  message.id === streamingMessageId
+                  || message.id === liveStreamMessageId
+                "
+                :pending="message.pending"
+                @complete="onStreamComplete"
+              />
+            </div>
           </template>
         </ChatMessage>
       </TransitionGroup>

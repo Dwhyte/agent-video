@@ -20,6 +20,7 @@ model ConversationMessage {
   conversationId String   @map("conversation_id")
   role           String
   content        String
+  reasoning      String?
   createdAt      DateTime @default(now()) @map("created_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

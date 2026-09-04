@@ -7,10 +7,12 @@ import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { appLibraryLabel } from "~/constants/appNav";
-import { isImageMedia } from "~/lib/mediaKind";
 import { useReelChannel } from "~/composables/useReelChannel";
+import { useReelPlayerPoster } from "~/composables/useReelPlayerPoster";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
+import { isImageMedia } from "~/lib/mediaKind";
+import { pickReelPosterSource } from "~/lib/reelPlayerPoster";
 import { useReel } from "~/features/reels/queries";
 import type { RemotionInputProps } from "~/remotion/types";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
@@ -115,17 +117,6 @@ const playerMediaUrl = computed(
     null,
 );
 
-const playerPosterUrl = computed(() => {
-  const url = playerMediaUrl.value;
-  const mime = selectedVersion.value?.mediaMimeType ?? null;
-
-  if (url && isImageMedia(mime, url)) {
-    return url;
-  }
-
-  return null;
-});
-
 const playerRemotionProps = computed((): RemotionInputProps | null => {
   const props = selectedVersion.value?.remotionInputProps ?? null;
 
@@ -139,6 +130,23 @@ const playerRemotionProps = computed((): RemotionInputProps | null => {
     props,
   );
 });
+
+const playerPosterSource = computed(() =>
+  pickReelPosterSource({
+    pictureSrc:
+      playerRemotionProps.value?.tracks.picture.find((item) => item.src)
+        ?.src ?? null,
+    stillUrl:
+      sourceClips.value.find((clip) =>
+        isImageMedia(clip.mimeType, clip.previewUrl),
+      )?.previewUrl ?? null,
+    mediaUrl: playerMediaUrl.value,
+    mediaMimeType: selectedVersion.value?.mediaMimeType ?? null,
+  }),
+);
+
+const { posterUrl: playerPosterUrl, posterVideoUrl: playerPosterVideoUrl } =
+  useReelPlayerPoster(playerPosterSource);
 
 const latestVersionNumber = computed(() => {
   if (!reel.value || reel.value.versions.length === 0) {
@@ -463,6 +471,7 @@ async function publishReel(): Promise<void> {
             class="h-full min-h-0 w-auto shrink-0"
             :media-url="playerMediaUrl"
             :poster-url="playerPosterUrl"
+            :poster-video-url="playerPosterVideoUrl"
             :media-mime-type="selectedVersion?.mediaMimeType ?? null"
             :remotion-input-props="playerRemotionProps"
             :duration-seconds="playerDuration"

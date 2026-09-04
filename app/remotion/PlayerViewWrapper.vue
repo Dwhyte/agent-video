@@ -4,6 +4,8 @@ import type { RemotionInputProps } from '~/remotion/types'
 
 const props = defineProps<{
   inputProps: RemotionInputProps
+  posterUrl?: string | null
+  posterVideoUrl?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -30,12 +32,15 @@ function renderPlayer(): void {
     })
   }
 
-  playerMount.render(props.inputProps)
+  playerMount.render(props.inputProps, {
+    posterUrl: props.posterUrl,
+    posterVideoUrl: props.posterVideoUrl,
+  })
   emit('durationChange', props.inputProps.duration)
 }
 
 watch(
-  () => props.inputProps,
+  () => [props.inputProps, props.posterUrl, props.posterVideoUrl] as const,
   () => {
     renderPlayer()
   },

@@ -92,12 +92,23 @@ function textFromUIMessage(message: { parts?: Array<{ type?: string; text?: stri
     .trim()
 }
 
+function reasoningFromUIMessage(message: { parts?: Array<{ type?: string; text?: string }> }): string {
+  return (message.parts ?? [])
+    .filter((part) => part.type === 'reasoning' && typeof part.text === 'string')
+    .map((part) => part.text!)
+    .join('')
+    .trim()
+}
+
 export const reelChatAgent = chat
   .withClientData({ schema: clientDataSchema })
   .agent({
     id: 'reel-chat-agent',
     idleTimeoutInSeconds: 0,
     tools,
+    uiMessageStreamOptions: {
+      sendReasoning: true,
+    },
     onBoot: async () => {
       reelChatLocal.init({
         userId: '',
@@ -117,9 +128,10 @@ export const reelChatAgent = chat
       }
 
       const text = textFromUIMessage(responseMessage)
+      const reasoning = reasoningFromUIMessage(responseMessage)
 
       if (text !== '') {
-        await persistAssistantChatTurn(conversationId, text)
+        await persistAssistantChatTurn(conversationId, text, { reasoning })
       }
     },
     run: async ({ messages, tools: turnTools, signal, clientData }) => {
@@ -136,6 +148,13 @@ export const reelChatAgent = chat
         messages,
         abortSignal: signal,
         stopWhen: stepCountIs(8),
+        maxOutputTokens: 8192,
+        providerOptions: {
+          anthropic: {
+            thinking: { type: 'adaptive', display: 'updates' },
+            sendReasoning: true,
+          },
+        },
       })
     },
   })

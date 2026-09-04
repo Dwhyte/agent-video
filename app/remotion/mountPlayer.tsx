@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { PlayerView } from '~/remotion/PlayerView'
+import { PlayerView, type PlayerPosterProps } from '~/remotion/PlayerView'
 import type { RemotionInputProps } from '~/remotion/types'
 import type { PlayerRef } from '@remotion/player'
 import { createRoot, type Root } from 'react-dom/client'
@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 type PlayerMount = {
   root: Root
   getPlayerRef: () => PlayerRef | null
-  render: (inputProps: RemotionInputProps) => void
+  render: (inputProps: RemotionInputProps, poster?: PlayerPosterProps) => void
   unmount: () => void
 }
 
@@ -25,13 +25,18 @@ export function mountRemotionPlayer(
   const root = createRoot(element)
   let playerRef: PlayerRef | null = null
 
-  const render = (inputProps: RemotionInputProps): void => {
+  const render = (
+    inputProps: RemotionInputProps,
+    poster?: PlayerPosterProps,
+  ): void => {
     root.render(
       <PlayerView
         ref={(instance) => {
           playerRef = instance
         }}
         inputProps={inputProps}
+        posterUrl={poster?.posterUrl}
+        posterVideoUrl={poster?.posterVideoUrl}
         onFrameUpdate={(frame) => {
           callbacks.onFrameUpdate?.(frame / inputProps.fps)
         }}

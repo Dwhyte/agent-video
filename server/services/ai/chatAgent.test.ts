@@ -234,6 +234,7 @@ describe('loadReelChatHistory', () => {
           id: 'msg-2',
           role: 'assistant',
           content: 'This reel is ready.',
+          reasoning: 'Checking the current version first.',
           createdAt: new Date('2026-09-03T22:00:01.000Z'),
         },
       ],
@@ -253,5 +254,6 @@ describe('loadReelChatHistory', () => {
     })
     expect(history?.messages).toHaveLength(2)
     expect(history?.messages[1]?.role).toBe('assistant')
+    expect(history?.messages[1]?.reasoning).toBe('Checking the current version first.')
   })
 })

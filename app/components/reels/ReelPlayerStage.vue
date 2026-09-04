@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { PinActionTag } from '@prisma/client'
 import ReelPlayerHud, { type HudPin } from '~/components/reels/ReelPlayerHud.vue'
-import type { RemotionInputProps } from '~/remotion/types'
 import { isImageMedia } from '~/lib/mediaKind'
+import { posterSeekSeconds } from '~/lib/reelPlayerPoster'
+import type { RemotionInputProps } from '~/remotion/types'
 
 const PlayerViewWrapper = defineAsyncComponent(
   () => import('~/remotion/PlayerViewWrapper.vue'),
@@ -13,6 +14,7 @@ const HUD_HIDE_DELAY_MS = 1200
 const props = defineProps<{
   mediaUrl: string | null
   posterUrl?: string | null
+  posterVideoUrl?: string | null
   mediaMimeType?: string | null
   durationSeconds: number
   status: string
@@ -40,6 +42,8 @@ const isPointerOver = ref(false)
 const isPinMenuOpen = ref(false)
 const isScrubbing = ref(false)
 const wasPlayingBeforePinMenu = ref(false)
+const coverDismissed = ref(false)
+const coverVideoRef = ref<HTMLVideoElement | null>(null)
 
 let hideHudTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -55,6 +59,13 @@ const canPin = computed(
   () => props.status === 'ready' && !props.disabled && !isStill.value,
 )
 const hudPins = computed(() => props.pins ?? [])
+const showStageCover = computed(
+  () =>
+    !coverDismissed.value &&
+    !isPlaying.value &&
+    currentTime.value < 0.05 &&
+    Boolean(props.posterUrl || props.posterVideoUrl),
+)
 
 const isHudVisible = computed(() => {
   if (isProcessing.value || !hasStage.value || isStill.value) {
@@ -91,6 +102,28 @@ watch(
     if (value !== undefined && value > 0) {
       resolvedDuration.value = value
     }
+  },
+)
+
+watch(isPlaying, (playing) => {
+  if (playing) {
+    coverDismissed.value = true
+  }
+})
+
+watch(currentTime, (seconds) => {
+  if (seconds > 0.05) {
+    coverDismissed.value = true
+  }
+})
+
+watch(
+  () =>
+    props.mediaUrl ??
+    props.remotionInputProps?.tracks.picture[0]?.src ??
+    null,
+  () => {
+    coverDismissed.value = false
   },
 )
 
@@ -306,6 +339,16 @@ function onPinSelect(payload: { actionTag: PinActionTag; timestampStart: number 
   emit('pinSelect', payload)
 }
 
+function onCoverVideoReady(): void {
+  const video = coverVideoRef.value
+
+  if (!video) {
+    return
+  }
+
+  video.currentTime = posterSeekSeconds(video.duration)
+}
+
 onBeforeUnmount(() => {
   clearHideHudTimer()
 })
@@ -337,6 +380,8 @@ defineExpose({
         v-if="usesRemotion && remotionInputProps"
         ref="remotionRef"
         :input-props="remotionInputProps"
+        :poster-url="posterUrl"
+        :poster-video-url="posterVideoUrl"
         class="size-full"
         @frame-update="onTimeUpdate"
         @playing-change="onPlayingChange"
@@ -367,6 +412,22 @@ defineExpose({
       >
         <v-icon icon="lucide:clapperboard" size="40" class="text-white/40" />
       </div>
+      <img
+        v-if="showStageCover && posterUrl"
+        :src="posterUrl"
+        alt=""
+        class="pointer-events-none absolute inset-0 z-10 size-full object-cover"
+      />
+      <video
+        v-else-if="showStageCover && posterVideoUrl"
+        ref="coverVideoRef"
+        :src="posterVideoUrl"
+        class="pointer-events-none absolute inset-0 z-10 size-full object-cover"
+        muted
+        playsinline
+        preload="auto"
+        @loadedmetadata="onCoverVideoReady"
+      />
 
       <v-chip
         v-if="hasStage"

@@ -25,6 +25,8 @@ export type AgentAskMessage = {
   id: string
   role: 'agent'
   text: string
+  reasoning: string
+  reasoningSeconds: number | null
   versionNumber: number | null
   pending: boolean
   createdAt: number
@@ -155,6 +157,8 @@ export const useReelAskStore = defineStore('reelAsk', () => {
           id: message.id,
           role: 'agent' as const,
           text: message.text ?? '',
+          reasoning: '',
+          reasoningSeconds: null,
           versionNumber: message.versionNumber,
           pending: message.pending,
           createdAt: message.createdAt,
@@ -173,6 +177,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       id: string
       role: 'user' | 'assistant' | 'agent'
       content: string
+      reasoning?: string | null
       createdAt: Date | string | number
     }>
   }): void {
@@ -196,6 +201,8 @@ export const useReelAskStore = defineStore('reelAsk', () => {
         id: message.id,
         role: 'agent' as const,
         text: message.content,
+        reasoning: message.reasoning ?? '',
+        reasoningSeconds: null,
         versionNumber: null,
         pending: false,
         createdAt,
@@ -271,6 +278,8 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       id: `ask-agent-${Date.now()}`,
       role: 'agent',
       text: payload.text,
+      reasoning: '',
+      reasoningSeconds: null,
       versionNumber: payload.versionNumber ?? null,
       pending: payload.pending ?? false,
       createdAt: Date.now(),
@@ -284,7 +293,11 @@ export const useReelAskStore = defineStore('reelAsk', () => {
   function resolvePendingAgent(
     text: string,
     versionNumber: number | null,
-    options?: { pending?: boolean },
+    options?: {
+      pending?: boolean
+      reasoning?: string
+      reasoningSeconds?: number | null
+    },
   ): void {
     const keepPending = options?.pending ?? false
     const pendingIndex = messages.value.findLastIndex(
@@ -303,6 +316,8 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       text,
       versionNumber,
       pending: keepPending,
+      reasoning: options?.reasoning ?? pendingMessage.reasoning,
+      reasoningSeconds: options?.reasoningSeconds ?? pendingMessage.reasoningSeconds,
     }
   }
 
