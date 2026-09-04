@@ -165,6 +165,44 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     }
   }
 
+  function hydrateThread(input: {
+    conversationId: string
+    triggerSessionId?: string | null
+    lastEventId?: string | null
+    messages: Array<{
+      id: string
+      role: 'user' | 'assistant' | 'agent'
+      content: string
+      createdAt: Date | string | number
+    }>
+  }): void {
+    conversationId.value = input.conversationId
+    triggerSessionId.value = input.triggerSessionId ?? null
+    lastEventId.value = input.lastEventId ?? null
+    messages.value = input.messages.map((message) => {
+      const createdAt = toMillis(message.createdAt)
+
+      if (message.role === 'user') {
+        return {
+          id: message.id,
+          role: 'user' as const,
+          text: message.content,
+          pins: [],
+          createdAt,
+        }
+      }
+
+      return {
+        id: message.id,
+        role: 'agent' as const,
+        text: message.content,
+        versionNumber: null,
+        pending: false,
+        createdAt,
+      }
+    })
+  }
+
   function setVersionId(id: string | null): void {
     versionId.value = id
   }
@@ -279,6 +317,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     pendingPins,
     draftText,
     bindReel,
+    hydrateThread,
     setVersionId,
     setPlayheadSeconds,
     setStreamSession,

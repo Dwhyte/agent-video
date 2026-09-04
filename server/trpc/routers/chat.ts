@@ -1,9 +1,14 @@
-import { sendChatMessage } from '../../services/ai/chatAgent'
-import { chatSendInputSchema } from '../../schemas/chat'
+import { loadReelChatHistory, sendChatMessage } from '../../services/ai/chatAgent'
+import { chatHistoryInputSchema, chatSendInputSchema } from '../../schemas/chat'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, router } from '../trpc'
 
 export const chatRouter = router({
+  history: protectedProcedure
+    .input(chatHistoryInputSchema)
+    .query(({ ctx, input }) =>
+      withTrpcError(async () => loadReelChatHistory(ctx.userId, input.reelId)),
+    ),
   send: protectedProcedure
     .input(chatSendInputSchema)
     .mutation(({ ctx, input }) =>

@@ -6,4 +6,8 @@ export const chatSendInputSchema = z.object({
   reelId: z.string().min(1).optional(),
 })
 
+export const chatHistoryInputSchema = z.object({
+  reelId: z.string().min(1),
+})
+
 export type ChatSendInput = z.infer<typeof chatSendInputSchema>

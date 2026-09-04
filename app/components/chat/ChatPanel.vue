@@ -10,6 +10,7 @@ import {
   watch,
 } from 'vue'
 
+import ChatMessage from '~/components/chat/ChatMessage.vue'
 import StreamingText from '~/components/chat/StreamingText.vue'
 import ThinkingState from '~/components/chat/ThinkingState.vue'
 import PinActionMenu from '~/components/reels/PinActionMenu.vue'
@@ -30,11 +31,11 @@ const {
   reelId,
 } = storeToRefs(askStore)
 
+const LATEST_TURN_TOP_INSET = 24
+
 const threadRef = ref<HTMLElement | null>(null)
 const streamingMessageId = ref<string | null>(null)
 const liveStreamMessageId = ref<string | null>(null)
-const followStream = ref(true)
-const ignoreScrollUntil = ref(0)
 const threadViewportHeight = ref(0)
 const actionsMenuOpen = ref(false)
 let threadResizeObserver: ResizeObserver | null = null
@@ -59,16 +60,7 @@ const latestAgentIndex = computed(() =>
 const liveAgentMinHeight = computed(() => {
   const latestAgent = messages.value[latestAgentIndex.value]
 
-  if (!latestAgent || latestAgent.role !== 'agent') {
-    return undefined
-  }
-
-  const isLive =
-    latestAgent.pending
-    || latestAgent.id === streamingMessageId.value
-    || latestAgent.id === liveStreamMessageId.value
-
-  if (!isLive || threadViewportHeight.value === 0) {
+  if (!latestAgent || latestAgent.role !== 'agent' || threadViewportHeight.value === 0) {
     return undefined
   }
 
@@ -77,10 +69,6 @@ const liveAgentMinHeight = computed(() => {
 
 function measureThread(): void {
   threadViewportHeight.value = threadRef.value?.clientHeight ?? 0
-}
-
-function isNearBottom(thread: HTMLElement): boolean {
-  return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 96
 }
 
 function pinLatestQuestionToTop(): void {
@@ -94,13 +82,12 @@ function pinLatestQuestionToTop(): void {
   }
 
   measureThread()
-  followStream.value = true
-  ignoreScrollUntil.value = Date.now() + 800
 
   const nextTop =
     thread.scrollTop
     + latestTurn.getBoundingClientRect().top
     - thread.getBoundingClientRect().top
+    - LATEST_TURN_TOP_INSET
 
   thread.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' })
 }
@@ -115,43 +102,9 @@ function revealLatestTurn(): void {
   })
 }
 
-function onThreadScroll(): void {
-  const thread = threadRef.value
-
-  if (!thread || Date.now() < ignoreScrollUntil.value) {
-    return
-  }
-
-  followStream.value = isNearBottom(thread)
-}
-
 function onStreamComplete(): void {
-  onStreamReveal()
   streamingMessageId.value = null
   liveStreamMessageId.value = null
-}
-
-function onStreamReveal(): void {
-  const thread = threadRef.value
-  const agentBody = thread?.querySelector<HTMLElement>(
-    '[data-chat-agent-body="live"]',
-  )
-
-  if (!thread || !agentBody || !followStream.value) {
-    return
-  }
-
-  const overflow =
-    agentBody.getBoundingClientRect().bottom
-    - thread.getBoundingClientRect().bottom
-    + 16
-
-  if (overflow <= 0) {
-    return
-  }
-
-  ignoreScrollUntil.value = Date.now() + 80
-  thread.scrollTo({ top: thread.scrollTop + overflow, behavior: 'auto' })
 }
 
 function stopActiveStream(): void {
@@ -359,14 +312,33 @@ watch(isAwaitingAgent, (awaiting, wasAwaiting) => {
   }
 })
 
-watch(
-  () => messages.value.length,
-  () => {
-    if (followStream.value) {
-      revealLatestTurn()
+async function hydrateFromServer(): Promise<void> {
+  if (!reelId.value) {
+    return
+  }
+
+  try {
+    const history = await $trpc.chat.history.query({ reelId: reelId.value })
+
+    if (history && history.messages.length > 0) {
+      askStore.hydrateThread(history)
+    } else if (history) {
+      conversationId.value = history.conversationId
+      askStore.setStreamSession({
+        triggerSessionId: history.triggerSessionId,
+        lastEventId: history.lastEventId,
+      })
     }
-  },
-)
+  } catch {
+    // Keep the reel seed if history cannot be loaded.
+  }
+
+  await resumeInFlightTurn()
+}
+
+watch(reelId, () => {
+  void hydrateFromServer()
+})
 
 onMounted(() => {
   measureThread()
@@ -378,7 +350,7 @@ onMounted(() => {
     threadResizeObserver.observe(threadRef.value)
   }
 
-  void resumeInFlightTurn()
+  void hydrateFromServer()
 })
 
 onBeforeUnmount(() => {
@@ -397,8 +369,7 @@ onBeforeUnmount(() => {
 
     <div
       ref="threadRef"
-      class="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-      @scroll.passive="onThreadScroll"
+      class="min-h-0 flex-1 overflow-y-auto overflow-anchor-none px-4 py-4 scroll-pt-6"
     >
       <div
         v-if="messages.length === 0"
@@ -407,52 +378,47 @@ onBeforeUnmount(() => {
         No chats yet.
       </div>
 
-      <div v-else class="flex min-h-full flex-col gap-4">
-        <div
+      <TransitionGroup
+        v-else
+        name="chat-message"
+        tag="div"
+        class="flex min-h-full flex-col gap-5"
+      >
+        <ChatMessage
           v-for="(message, index) in messages"
           :key="message.id"
-          class="flex"
-          :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
-          :data-chat-role="message.role"
-          :data-chat-turn="index === latestUserIndex ? 'latest' : undefined"
+          :message-id="message.id"
+          :role="message.role"
+          :latest="index === latestUserIndex"
+          :live="message.role === 'agent' && index === latestAgentIndex"
+          :min-height="
+            message.role === 'agent' && index === latestAgentIndex
+              ? liveAgentMinHeight
+              : undefined
+          "
         >
           <p
             v-if="message.role === 'user' && message.text"
-            class="bg-muted text-foreground m-0 max-w-[90%] rounded-2xl px-3 py-2 text-sm leading-relaxed"
+            class="text-foreground m-0 text-sm leading-relaxed"
           >
             {{ message.text }}
           </p>
 
-          <div
-            v-else-if="message.role === 'agent'"
-            class="flex w-full max-w-[90%] flex-col gap-2"
-            :style="
-              index === latestAgentIndex
-                ? { minHeight: liveAgentMinHeight }
-                : undefined
-            "
-          >
-            <div
-              :data-chat-agent-body="
-                index === latestAgentIndex ? 'live' : undefined
+          <template v-else-if="message.role === 'agent'">
+            <ThinkingState v-if="message.pending && !message.text" />
+            <StreamingText
+              v-if="message.text"
+              :text="message.text"
+              :animate="
+                message.id === streamingMessageId
+                  && message.id !== liveStreamMessageId
               "
-            >
-              <ThinkingState v-if="message.pending && !message.text" />
-              <StreamingText
-                v-if="message.text"
-                :text="message.text"
-                :animate="
-                  message.id === streamingMessageId
-                    && message.id !== liveStreamMessageId
-                "
-                :pending="message.pending"
-                @reveal="onStreamReveal"
-                @complete="onStreamComplete"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+              :pending="message.pending"
+              @complete="onStreamComplete"
+            />
+          </template>
+        </ChatMessage>
+      </TransitionGroup>
     </div>
 
     <div class="shrink-0 px-3 pb-3">
@@ -515,3 +481,23 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.chat-message-enter-active {
+  transition: opacity 180ms ease;
+}
+
+.chat-message-enter-from {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-message-enter-active {
+    transition: none;
+  }
+
+  .chat-message-enter-from {
+    opacity: 1;
+  }
+}
+</style>

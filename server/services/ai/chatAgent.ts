@@ -150,17 +150,35 @@ export async function buildChatSystemPrompt(
     : CHAT_INSTRUCTIONS
 }
 
+export type ReelChatHistoryMessage = {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: Date
+}
+
+export type ReelChatHistory = {
+  conversationId: string
+  triggerSessionId: string | null
+  lastEventId: string | null
+  messages: ReelChatHistoryMessage[]
+}
+
 export async function ensureConversation(
   userId: string,
   input: {
     conversationId?: string | null
     reelId?: string | null
   },
-): Promise<{ id: string; triggerSessionId: string | null }> {
+): Promise<{
+  id: string
+  triggerSessionId: string | null
+  lastEventId: string | null
+}> {
   if (input.conversationId) {
     const owned = await prisma.conversation.findFirst({
       where: { id: input.conversationId, userId },
-      select: { id: true, triggerSessionId: true },
+      select: { id: true, triggerSessionId: true, lastEventId: true },
     })
 
     if (!owned) {
@@ -173,15 +191,80 @@ export async function ensureConversation(
     return owned
   }
 
-  const created = await prisma.conversation.create({
-    data: {
-      userId,
-      reelId: input.reelId ?? null,
+  if (input.reelId) {
+    const existing = await prisma.conversation.findFirst({
+      where: { userId, reelId: input.reelId },
+      select: { id: true, triggerSessionId: true, lastEventId: true },
+    })
+
+    if (existing) {
+      return existing
+    }
+  }
+
+  try {
+    return await prisma.conversation.create({
+      data: {
+        userId,
+        reelId: input.reelId ?? null,
+      },
+      select: { id: true, triggerSessionId: true, lastEventId: true },
+    })
+  } catch {
+    if (!input.reelId) {
+      throw new ServiceError('INTERNAL', 'Could not start this conversation.')
+    }
+
+    const raced = await prisma.conversation.findFirst({
+      where: { userId, reelId: input.reelId },
+      select: { id: true, triggerSessionId: true, lastEventId: true },
+    })
+
+    if (raced) {
+      return raced
+    }
+
+    throw new ServiceError('INTERNAL', 'Could not start this conversation.')
+  }
+}
+
+export async function loadReelChatHistory(
+  userId: string,
+  reelId: string,
+): Promise<ReelChatHistory | null> {
+  const conversation = await prisma.conversation.findFirst({
+    where: { userId, reelId },
+    select: {
+      id: true,
+      triggerSessionId: true,
+      lastEventId: true,
+      messages: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          role: true,
+          content: true,
+          createdAt: true,
+        },
+      },
     },
-    select: { id: true, triggerSessionId: true },
   })
 
-  return created
+  if (!conversation) {
+    return null
+  }
+
+  return {
+    conversationId: conversation.id,
+    triggerSessionId: conversation.triggerSessionId,
+    lastEventId: conversation.lastEventId,
+    messages: conversation.messages.map((message) => ({
+      id: message.id,
+      role: message.role === 'assistant' ? 'assistant' : 'user',
+      content: message.content,
+      createdAt: message.createdAt,
+    })),
+  }
 }
 
 export async function persistUserChatTurn(
@@ -229,6 +312,16 @@ export async function persistAssistantChatTurn(
   await prisma.conversation.update({
     where: { id: conversationId },
     data: { updatedAt: new Date() },
+  })
+}
+
+export async function setConversationLastEventId(
+  conversationId: string,
+  lastEventId: string,
+): Promise<void> {
+  await prisma.conversation.update({
+    where: { id: conversationId },
+    data: { lastEventId },
   })
 }
 

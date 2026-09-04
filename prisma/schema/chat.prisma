@@ -3,12 +3,14 @@ model Conversation {
   userId           String   @map("user_id") @db.Uuid
   reelId           String?  @map("reel_id")
   triggerSessionId String?  @unique @map("trigger_session_id")
+  lastEventId      String?  @map("last_event_id")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages ConversationMessage[]
 
+  @@unique([userId, reelId])
   @@index([userId, updatedAt(sort: Desc)])
   @@map("conversations")
 }

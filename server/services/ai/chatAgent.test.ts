@@ -34,7 +34,7 @@ vi.mock('../signature/resolveSignatureBook', () => ({
 import { generateText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 
-import { loadReelContext, sendChatMessage } from './chatAgent'
+import { loadReelChatHistory, loadReelContext, sendChatMessage } from './chatAgent'
 
 describe('sendChatMessage', () => {
   beforeEach(() => {
@@ -110,6 +110,7 @@ describe('sendChatMessage', () => {
 
   it('includes reel context in the system prompt when reelId is set', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-key'
+    prismaMock.conversation.findFirst.mockResolvedValue(null)
     prismaMock.conversation.create.mockResolvedValue({ id: 'conv-1' })
     prismaMock.conversationMessage.create.mockResolvedValue({})
     prismaMock.conversationMessage.findMany.mockResolvedValue([
@@ -189,5 +190,68 @@ describe('sendChatMessage', () => {
 
     expect(context).toContain('Open pins:')
     expect(context).toContain('caption_edit @ 4.20s — Shorter hook')
+  })
+
+  it('reuses the existing reel conversation instead of forking', async () => {
+    prismaMock.conversation.findFirst.mockResolvedValue({
+      id: 'conv-reel',
+      triggerSessionId: 'session-1',
+    })
+    prismaMock.conversationMessage.create.mockResolvedValue({})
+    prismaMock.conversationMessage.findMany.mockResolvedValue([
+      { role: 'user', content: 'Hello again' },
+    ])
+    prismaMock.conversation.update.mockResolvedValue({})
+
+    const result = await sendChatMessage('user-1', {
+      message: 'Hello again',
+      reelId: 'reel-1',
+    })
+
+    expect(result.conversationId).toBe('conv-reel')
+    expect(prismaMock.conversation.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('loadReelChatHistory', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('returns the reel thread for the owner', async () => {
+    prismaMock.conversation.findFirst.mockResolvedValue({
+      id: 'conv-1',
+      triggerSessionId: 'session-1',
+      lastEventId: 'evt-9',
+      messages: [
+        {
+          id: 'msg-1',
+          role: 'user',
+          content: 'Tell me about this reel',
+          createdAt: new Date('2026-09-03T22:00:00.000Z'),
+        },
+        {
+          id: 'msg-2',
+          role: 'assistant',
+          content: 'This reel is ready.',
+          createdAt: new Date('2026-09-03T22:00:01.000Z'),
+        },
+      ],
+    })
+
+    const history = await loadReelChatHistory('user-1', 'reel-1')
+
+    expect(prismaMock.conversation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'user-1', reelId: 'reel-1' },
+      }),
+    )
+    expect(history).toMatchObject({
+      conversationId: 'conv-1',
+      triggerSessionId: 'session-1',
+      lastEventId: 'evt-9',
+    })
+    expect(history?.messages).toHaveLength(2)
+    expect(history?.messages[1]?.role).toBe('assistant')
   })
 })

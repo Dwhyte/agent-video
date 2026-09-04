@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 
-import ActivityPanel from "~/components/shell/ActivityPanel.vue";
+import ChatPanel from "~/components/chat/ChatPanel.vue";
 
 const DRAWER_WIDTH = 450;
 
@@ -36,6 +36,6 @@ watch([enabled, isDesktop], syncDrawerOpenState, { immediate: true });
     :temporary="!isDesktop"
     disable-resize-watcher
   >
-    <ActivityPanel />
+    <ChatPanel />
   </v-navigation-drawer>
 </template>

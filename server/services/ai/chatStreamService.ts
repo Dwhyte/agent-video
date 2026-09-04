@@ -8,6 +8,7 @@ import {
   ensureConversation,
   isChatStreamAvailable,
   persistUserChatTurn,
+  setConversationLastEventId,
   setConversationTriggerSessionId,
 } from './chatAgent'
 import { getAuthFromEvent } from '../../lib/sessionFromRequest'
@@ -91,8 +92,11 @@ function createAgentChat(input: {
   userId: string
   reelId?: string | null
   lastEventId?: string
+  existingSession?: boolean
   onTurnComplete?: (lastEventId?: string) => void | Promise<void>
 }): AgentChat<typeof reelChatAgent> {
+  const attachSession = Boolean(input.existingSession || input.lastEventId)
+
   return new AgentChat<typeof reelChatAgent>({
     agent: REEL_CHAT_AGENT_ID,
     id: input.conversationId,
@@ -101,9 +105,35 @@ function createAgentChat(input: {
       reelId: input.reelId ?? undefined,
       conversationId: input.conversationId,
     },
-    session: input.lastEventId ? { lastEventId: input.lastEventId } : undefined,
+    session: attachSession ? { lastEventId: input.lastEventId } : undefined,
     onTurnComplete: ({ lastEventId }) => input.onTurnComplete?.(lastEventId),
   })
+}
+
+async function catchUpSessionCursor(
+  agentChat: AgentChat<typeof reelChatAgent>,
+): Promise<string | undefined> {
+  const resumed = await agentChat.reconnect()
+
+  if (!resumed) {
+    return agentChat.session.lastEventId
+  }
+
+  const reader = resumed.getReader()
+
+  try {
+    while (true) {
+      const { done } = await reader.read()
+
+      if (done) {
+        break
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  return agentChat.session.lastEventId
 }
 
 export async function handleChatStreamPost(event: H3Event): Promise<Response> {
@@ -158,14 +188,17 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
 
   await persistUserChatTurn(conversation.id, message)
 
-  const lastEventId = readLastEventId(event)
+  const lastEventId =
+    readLastEventId(event) ?? conversation.lastEventId ?? undefined
   let completedLastEventId = lastEventId
+  const existingSession = Boolean(conversation.triggerSessionId || lastEventId)
 
   const agentChat = createAgentChat({
     conversationId: conversation.id,
     userId: auth.userId,
     reelId: body.reelId,
     lastEventId,
+    existingSession,
     onTurnComplete: (nextLastEventId) => {
       completedLastEventId = nextLastEventId ?? completedLastEventId
     },
@@ -179,6 +212,16 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
     async start(controller) {
       try {
         triggerSessionId = await captureTriggerSessionId(conversation.id)
+
+        if (existingSession && !lastEventId) {
+          const caughtUp = await catchUpSessionCursor(agentChat)
+
+          if (caughtUp) {
+            completedLastEventId = caughtUp
+            await setConversationLastEventId(conversation.id, caughtUp)
+          }
+        }
+
         const chatStream = await agentChat.sendMessage(message, {
           abortSignal: event.node.req.socket.destroyed
             ? AbortSignal.abort()
@@ -196,6 +239,13 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
           }
         }
 
+        const nextLastEventId =
+          completedLastEventId ?? agentChat.session.lastEventId
+
+        if (nextLastEventId) {
+          await setConversationLastEventId(conversation.id, nextLastEventId)
+        }
+
         controller.enqueue(
           encoder.encode(
             encodeSse('done', {
@@ -203,7 +253,7 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
               triggerSessionId:
                 triggerSessionId
                 ?? (await readConversationTriggerSessionId(conversation.id)),
-              lastEventId: completedLastEventId ?? agentChat.session.lastEventId,
+              lastEventId: nextLastEventId,
               text: assistantText,
             }),
           ),
@@ -269,13 +319,15 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
 
   const owned = await ensureConversation(auth.userId, { conversationId })
 
-  const lastEventId = readLastEventId(event)
+  const lastEventId =
+    readLastEventId(event) ?? owned.lastEventId ?? undefined
   let completedLastEventId = lastEventId
 
   const agentChat = createAgentChat({
     conversationId,
     userId: auth.userId,
     lastEventId,
+    existingSession: true,
     onTurnComplete: (nextLastEventId) => {
       completedLastEventId = nextLastEventId ?? completedLastEventId
     },
