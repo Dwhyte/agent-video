@@ -1,19 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useDisplay } from "vuetify";
 
 import ChatPanel from "~/components/chat/ChatPanel.vue";
 import ReelTranscriptPanel from "~/components/reels/ReelTranscriptPanel.vue";
 import { useReel } from "~/features/reels/queries";
 import type { RemotionSpeechItem } from "~/remotion/types";
 
-const DRAWER_WIDTH = 450;
-
 const route = useRoute();
-const drawerOpen = ref(false);
-const display = useDisplay();
-const isDesktop = computed(() => display.mdAndUp.value);
-const enabled = computed(() => route.meta.appPanelEnd === "assistant");
 const activeTab = ref<"chat" | "transcript">("chat");
 
 const reelId = computed(() => {
@@ -46,33 +39,24 @@ watch(isTranscribing, (active) => {
     activeTab.value = "transcript";
   }
 });
-
-function syncDrawerOpenState(): void {
-  if (!enabled.value || !isDesktop.value) {
-    drawerOpen.value = false;
-
-    return;
-  }
-
-  drawerOpen.value = true;
-}
-
-watch([enabled, isDesktop], syncDrawerOpenState, { immediate: true });
 </script>
 
 <template>
-  <v-navigation-drawer
-    v-if="enabled"
-    v-model="drawerOpen"
-    location="end"
-    floating
-    order="2"
-    class="app-chat-drawer surface-chrome-panel-end"
-    :width="DRAWER_WIDTH"
-    :temporary="!isDesktop"
-    disable-resize-watcher
+  <v-sheet
+    rounded="lg"
+    elevation="0"
+    flat
+    class="app-chat-drawer surface-chrome-panel-end h-full min-h-0 w-full overflow-hidden border shadow-sm"
+    height="100%"
   >
     <div class="flex h-full min-h-0 flex-col">
+      <div class="flex shrink-0 items-center justify-between">
+        <div class="flex items-center gap-1">
+          <v-btn variant="text" size="small" class="text-none">
+            Close
+          </v-btn>
+        </div>
+      </div>
       <div class="border-border flex shrink-0 gap-1 border-b px-3 py-2">
         <v-btn
           variant="text"
@@ -104,5 +88,5 @@ watch([enabled, isDesktop], syncDrawerOpenState, { immediate: true });
         :headline="latestRun?.headline"
       />
     </div>
-  </v-navigation-drawer>
+  </v-sheet>
 </template>

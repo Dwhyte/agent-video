@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useOverlayScrollbar } from '~/composables/useOverlayScrollbar'
 import type { RemotionSpeechItem } from '~/remotion/types'
+
+const { scrollbarActive, revealScrollbar } = useOverlayScrollbar()
 
 const props = defineProps<{
   speech: RemotionSpeechItem[]
@@ -21,7 +24,12 @@ const progressLabel = computed(
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+  <div
+    class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+    :class="scrollbarActive ? 'is-scrolling' : undefined"
+    @wheel.passive="revealScrollbar"
+    @touchmove.passive="revealScrollbar"
+  >
     <div
       v-if="transcribing"
       class="border-border bg-muted/30 flex items-center gap-3 rounded-lg border px-3 py-3"

@@ -1,24 +1,25 @@
 <script setup lang="ts">
 import IconifyIcon from "~/components/IconifyIcon.vue";
-import AppHeaderActions from "~/components/shell/AppHeaderActions.vue";
-import NotificationsBell from "~/components/shell/NotificationsBell.vue";
-import ReelCompositionTimeline from "~/components/reels/ReelCompositionTimeline.vue";
 import ReelLoadingMediaDialog from "~/components/reels/ReelLoadingMediaDialog.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
+import AppChatDrawer from "~/components/shell/AppChatDrawer.vue";
+import AppHeaderActions from "~/components/shell/AppHeaderActions.vue";
+import NotificationsBell from "~/components/shell/NotificationsBell.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
-import { appLibraryLabel } from "~/constants/appNav";
 import { useReelChannel } from "~/composables/useReelChannel";
 import { useReelPlayerPoster } from "~/composables/useReelPlayerPoster";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
-import { isImageMedia } from "~/lib/mediaKind";
-import { pickReelPosterSource } from "~/lib/reelPlayerPoster";
+import { appLibraryLabel } from "~/constants/appNav";
+import { APP_CHAT_DRAWER_WIDTH } from "~/constants/appShell";
 import { useChatHistory } from "~/features/chat/queries";
 import { useReel } from "~/features/reels/queries";
+import { isImageMedia } from "~/lib/mediaKind";
+import { pickReelPosterSource } from "~/lib/reelPlayerPoster";
 import type { RemotionInputProps } from "~/remotion/types";
+import { useAgentStageStore } from "~/stores/agentStage";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
-import { useAgentStageStore } from "~/stores/agentStage";
 import { useReelAskStore } from "~/stores/reelAsk";
 
 definePageMeta({
@@ -42,7 +43,8 @@ const { $trpc } = useNuxtApp();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const askStore = useReelAskStore();
 const agentStage = useAgentStageStore();
-const { captionDraft, pendingVersionId, turnRevision } = storeToRefs(agentStage);
+const { captionDraft, pendingVersionId, turnRevision } =
+  storeToRefs(agentStage);
 const localSourcePreview = useLocalSourcePreviewStore();
 const backgroundUpload = useBackgroundReelUploadStore();
 const { notifyReelsChanged } = useReelsRefresh();
@@ -73,9 +75,7 @@ const isTranscribing = computed(() => {
   const status = reel.value?.latestRun?.status;
 
   return (
-    isStartingTranscribe.value
-    || status === "queued"
-    || status === "running"
+    isStartingTranscribe.value || status === "queued" || status === "running"
   );
 });
 
@@ -197,8 +197,8 @@ const playerRemotionProps = computed((): RemotionInputProps | null => {
 const playerPosterSource = computed(() =>
   pickReelPosterSource({
     pictureSrc:
-      playerRemotionProps.value?.tracks.picture.find((item) => item.src)
-        ?.src ?? null,
+      playerRemotionProps.value?.tracks.picture.find((item) => item.src)?.src ??
+      null,
     stillUrl:
       sourceClips.value.find((clip) =>
         isImageMedia(clip.mimeType, clip.previewUrl),
@@ -288,8 +288,8 @@ const canInteract = computed(
     !timeline.isRunning.value,
 );
 
-const canPreviewLocal = computed(
-  () => Boolean(localSourcePreview.urlFor(reelId.value, 0)),
+const canPreviewLocal = computed(() =>
+  Boolean(localSourcePreview.urlFor(reelId.value, 0)),
 );
 
 watch(
@@ -303,7 +303,9 @@ watch(
   },
 );
 
-async function showLatestCaptionOnStage(versionId?: string | null): Promise<void> {
+async function showLatestCaptionOnStage(
+  versionId?: string | null,
+): Promise<void> {
   await refetchReel();
 
   const latest = reel.value?.versions.reduce((current, version) => {
@@ -319,9 +321,9 @@ async function showLatestCaptionOnStage(versionId?: string | null): Promise<void
   await nextTick();
 
   const captionStart =
-    captionDraft.value?.start
-    ?? latest?.remotionInputProps?.tracks.caption.at(-1)?.start
-    ?? null;
+    captionDraft.value?.start ??
+    latest?.remotionInputProps?.tracks.caption.at(-1)?.start ??
+    null;
 
   if (captionStart != null) {
     playerStageRef.value?.seekTo(captionStart);
@@ -350,7 +352,8 @@ watch(turnRevision, async (revision, previous) => {
 });
 
 watch(
-  () => selectedVersion.value?.remotionInputProps?.tracks.caption.at(-1) ?? null,
+  () =>
+    selectedVersion.value?.remotionInputProps?.tracks.caption.at(-1) ?? null,
   (caption, previous) => {
     if (!caption || caption.id === previous?.id) {
       return;
@@ -360,13 +363,17 @@ watch(
   },
 );
 
-watch(selectedVersionId, (nextId) => {
-  askStore.setVersionId(nextId)
-}, { immediate: true })
+watch(
+  selectedVersionId,
+  (nextId) => {
+    askStore.setVersionId(nextId);
+  },
+  { immediate: true },
+);
 
 watch(playerCurrentTime, (seconds) => {
-  askStore.setPlayheadSeconds(seconds)
-})
+  askStore.setPlayheadSeconds(seconds);
+});
 
 watch(
   [reelTitle, statusLabel],
@@ -446,10 +453,7 @@ onBeforeUnmount(() => {
 watch(
   () => uploadJob.value?.status,
   (status, previous) => {
-    if (
-      status === previous ||
-      (status !== "complete" && status !== "failed")
-    ) {
+    if (status === previous || (status !== "complete" && status !== "failed")) {
       return;
     }
 
@@ -597,55 +601,57 @@ function onTimelineSeek(seconds: number): void {
     </v-alert>
 
     <template v-else-if="reel">
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <v-alert
-          v-if="uploadInterrupted"
-          type="warning"
-          variant="tonal"
-          rounded="lg"
-          class="mx-4 mt-3 md:mx-6"
-        >
-          Upload was interrupted. Refresh lost the original files — start a
-          new reel.
-        </v-alert>
+      <div
+        class="grid h-full min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[minmax(0,1fr)_var(--app-chat-width)]"
+        :style="{ '--app-chat-width': `${APP_CHAT_DRAWER_WIDTH}px` }"
+      >
+        <div class="flex h-full min-h-0 flex-col overflow-hidden">
+          <v-alert
+            v-if="uploadInterrupted"
+            type="warning"
+            variant="tonal"
+            rounded="lg"
+            class="mx-4 mt-3 md:mx-6"
+          >
+            Upload was interrupted. Refresh lost the original files — start a
+            new reel.
+          </v-alert>
 
-        <v-alert
-          v-else-if="uploadJob?.status === 'failed'"
-          type="error"
-          variant="tonal"
-          rounded="lg"
-          class="mx-4 mt-3 md:mx-6"
-        >
-          {{ uploadJob.error ?? "Upload failed. Try again." }}
-        </v-alert>
+          <v-alert
+            v-else-if="uploadJob?.status === 'failed'"
+            type="error"
+            variant="tonal"
+            rounded="lg"
+            class="mx-4 mt-3 md:mx-6"
+          >
+            {{ uploadJob.error ?? "Upload failed. Try again." }}
+          </v-alert>
 
-        <div
-          class="reel-editor-board surface-dot-grid flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
-        >
-          <ReelPlayerStage
-            ref="playerStageRef"
-            class="h-full min-h-0 w-auto shrink-0"
-            :media-url="playerMediaUrl"
-            :poster-url="playerPosterUrl"
-            :poster-video-url="playerPosterVideoUrl"
-            :media-mime-type="selectedVersion?.mediaMimeType ?? null"
-            :remotion-input-props="playerRemotionProps"
-            :duration-seconds="playerDuration"
-            :status="reel.status"
-            :disabled="!canInteract && !canPreviewLocal"
-            :caption-drag-enabled="canInteract"
-            @time-update="playerCurrentTime = $event"
-            @duration-change="playerDuration = $event"
-            @caption-drag-end="onCaptionDragEnd"
-          />
+          <div
+            class="reel-editor-board surface-dot-grid flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
+          >
+            <ReelPlayerStage
+              ref="playerStageRef"
+              class="h-full min-h-0 w-auto shrink-0"
+              :media-url="playerMediaUrl"
+              :poster-url="playerPosterUrl"
+              :poster-video-url="playerPosterVideoUrl"
+              :media-mime-type="selectedVersion?.mediaMimeType ?? null"
+              :remotion-input-props="playerRemotionProps"
+              :duration-seconds="playerDuration"
+              :status="reel.status"
+              :disabled="!canInteract && !canPreviewLocal"
+              :caption-drag-enabled="canInteract"
+              @time-update="playerCurrentTime = $event"
+              @duration-change="playerDuration = $event"
+              @caption-drag-end="onCaptionDragEnd"
+            />
+          </div>
         </div>
 
-        <ReelCompositionTimeline
-          :composition="playerRemotionProps"
-          :current-time="playerCurrentTime"
-          :disabled="!canInteract && !canPreviewLocal"
-          @seek="onTimelineSeek"
-        />
+        <div class="hidden h-full min-h-0 md:flex md:flex-col">
+          <AppChatDrawer class="h-full min-h-0" />
+        </div>
       </div>
     </template>
   </div>

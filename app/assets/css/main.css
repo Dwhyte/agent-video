@@ -217,6 +217,46 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  /**
+   * Thin overlay scrollbar — hidden until `.is-scrolling` (user scroll).
+   * Transparent thumb when idle so the gutter does not jump.
+   */
+  .scrollbar-overlay {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .scrollbar-overlay::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  .scrollbar-overlay::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-overlay::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .scrollbar-overlay.is-scrolling {
+    scrollbar-color: color-mix(
+        in oklab,
+        var(--muted-foreground) 42%,
+        transparent
+      )
+      transparent;
+  }
+
+  .scrollbar-overlay.is-scrolling::-webkit-scrollbar-thumb {
+    background-color: color-mix(
+      in oklab,
+      var(--muted-foreground) 42%,
+      transparent
+    );
+  }
+
   .site-preview-fade-enter-active,
   .site-preview-fade-leave-active {
     transition:

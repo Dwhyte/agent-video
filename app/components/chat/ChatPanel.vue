@@ -16,6 +16,7 @@ import ChatToolProgress from "~/components/chat/ChatToolProgress.vue";
 import StreamingText from "~/components/chat/StreamingText.vue";
 import ThinkingReasoning from "~/components/chat/ThinkingReasoning.vue";
 import { useChatStream } from "~/composables/useChatStream";
+import { useOverlayScrollbar } from "~/composables/useOverlayScrollbar";
 import { useChatHistory } from "~/features/chat/queries";
 import { useAgentStageStore } from "~/stores/agentStage";
 import { useReelAskStore, type AgentAskMessage } from "~/stores/reelAsk";
@@ -57,6 +58,7 @@ const { data: history, isPending: historyPending } =
 const LATEST_TURN_TOP_INSET = 24;
 
 const threadRef = ref<HTMLElement | null>(null);
+const { scrollbarActive, revealScrollbar } = useOverlayScrollbar();
 const streamingMessageId = ref<string | null>(null);
 const liveStreamMessageId = ref<string | null>(null);
 const threadViewportHeight = ref(0);
@@ -634,15 +636,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="flex min-h-0 flex-1 flex-col">
     <div class="border-border flex items-center border-b px-4 py-3.5">
       <h2 class="text-foreground m-0 text-sm font-semibold">AI Chat</h2>
     </div>
 
     <div
       ref="threadRef"
-      class="min-h-0 flex-1 overflow-y-auto overflow-anchor-none px-4 py-4 scroll-pt-6"
-      :class="threadReady ? undefined : 'invisible'"
+      class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto overflow-anchor-none px-4 py-4 scroll-pt-6"
+      :class="[
+        threadReady ? undefined : 'invisible',
+        scrollbarActive ? 'is-scrolling' : undefined,
+      ]"
+      @wheel.passive="revealScrollbar"
+      @touchmove.passive="revealScrollbar"
     >
       <TransitionGroup
         :name="threadReady ? 'chat-message' : undefined"
