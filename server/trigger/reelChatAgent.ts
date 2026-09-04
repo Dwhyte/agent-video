@@ -1,4 +1,5 @@
 import { chat } from '@trigger.dev/sdk/ai'
+import { logger } from '@trigger.dev/sdk'
 import { streamText, stepCountIs, tool } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 import { z } from 'zod'
@@ -15,6 +16,7 @@ import { runHouseCut } from '../services/ai/reelChatIntro'
 import { addCaptionRevision } from '../services/reels/addCaptionRevision'
 import { applyMappedPinRevision } from '../services/reels/applyMappedPinRevision'
 import { isServiceError } from '../lib/ServiceError'
+import { prisma } from '../lib/prisma'
 
 const clientDataSchema = z.object({
   userId: z.string().uuid(),
@@ -38,18 +40,38 @@ function bindReelChatLocal(clientData?: ReelChatClientData): void {
   reelChatLocal.reelId = clientData.reelId
 }
 
+let turnClientData: ReelChatClientData | null = null
+
 function resolveSessionReel():
-  | { ok: true; userId: string; reelId: string }
+  | { ok: true; userId: string; reelId?: string; conversationId: string }
   | { ok: false; error: string } {
   const session = reelChatLocal.get()
-  const userId = session.userId?.trim()
-  const reelId = session.reelId?.trim()
+  const userId = (turnClientData?.userId || session.userId)?.trim()
+  const conversationId = (turnClientData?.conversationId || session.conversationId)?.trim()
+  const reelId = (turnClientData?.reelId || session.reelId)?.trim()
 
-  if (!userId || !reelId) {
+  if (!userId || !conversationId) {
     return { ok: false, error: 'Missing reel context.' }
   }
 
-  return { ok: true, userId, reelId }
+  return { ok: true, userId, reelId, conversationId }
+}
+
+async function resolveBoundReelId(session: {
+  userId: string
+  reelId?: string
+  conversationId: string
+}): Promise<string | null> {
+  if (session.reelId) {
+    return session.reelId
+  }
+
+  const conversation = await prisma.conversation.findFirst({
+    where: { id: session.conversationId, userId: session.userId },
+    select: { reelId: true },
+  })
+
+  return conversation?.reelId ?? null
 }
 
 function toolError(error: unknown, fallback: string): { ok: false; error: string } {
@@ -75,7 +97,13 @@ const tools = {
         return 'No reel is in context for this chat.'
       }
 
-      const contextText = await loadReelContext(session.userId, session.reelId)
+      const reelId = await resolveBoundReelId(session)
+
+      if (!reelId) {
+        return 'No reel is in context for this chat.'
+      }
+
+      const contextText = await loadReelContext(session.userId, reelId)
 
       return contextText ?? 'Reel not found or not accessible.'
     },
@@ -98,9 +126,16 @@ const tools = {
         return session
       }
 
+      logger.info('addCaption session', {
+        userId: session.userId,
+        reelId: session.reelId,
+        conversationId: session.conversationId,
+      })
+
       try {
         const result = await addCaptionRevision(session.userId, {
           reelId: session.reelId,
+          conversationId: session.conversationId,
           text: input.text,
           start: input.start,
           duration: input.duration,
@@ -136,13 +171,19 @@ const tools = {
         return session
       }
 
+      const reelId = await resolveBoundReelId(session)
+
+      if (!reelId) {
+        return { ok: false, error: 'Missing reel context.' }
+      }
+
       try {
-        const result = await runHouseCut(session.userId, session.reelId)
+        const result = await runHouseCut(session.userId, reelId)
 
         return {
           ok: true,
           type: 'house_cut_started',
-          reelId: session.reelId,
+          reelId,
           status: result.status,
         }
       } catch (error) {
@@ -172,9 +213,15 @@ const tools = {
         return { ok: false, error: 'Missing chat user context.' }
       }
 
+      const reelId = await resolveBoundReelId(session)
+
+      if (!reelId) {
+        return { ok: false, error: 'Missing chat user context.' }
+      }
+
       try {
         const result = await applyMappedPinRevision(session.userId, {
-          reelId: session.reelId,
+          reelId,
           actionTag: input.actionTag,
           timestampStart: input.timestampStart,
           note: input.note,
@@ -234,6 +281,7 @@ export const reelChatAgent = chat
       })
     },
     onTurnStart: async ({ clientData }) => {
+      turnClientData = clientData ?? turnClientData
       bindReelChatLocal(clientData)
     },
     onTurnComplete: async ({ clientData, responseMessage }) => {
@@ -256,6 +304,9 @@ export const reelChatAgent = chat
       }
     },
     run: async ({ messages, tools: turnTools, signal, clientData }) => {
+      turnClientData = clientData ?? turnClientData
+      bindReelChatLocal(clientData)
+
       const system = clientData?.reelId
         ? await buildChatSystemPrompt(clientData.userId, clientData.reelId)
         : CHAT_INSTRUCTIONS

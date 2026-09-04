@@ -30,6 +30,9 @@ vi.mock('@trigger.dev/sdk/v3', () => ({
   sessions: {
     retrieve: vi.fn(),
   },
+  runs: {
+    cancel: vi.fn(),
+  },
 }))
 
 import { getAuthFromEvent } from '../../lib/sessionFromRequest'

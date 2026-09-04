@@ -1,4 +1,4 @@
-import { sessions } from '@trigger.dev/sdk/v3'
+import { runs, sessions } from '@trigger.dev/sdk/v3'
 import { AgentChat } from '@trigger.dev/sdk/chat'
 import type { H3Event } from 'h3'
 import { getHeader, readBody, setResponseHeader, setResponseStatus } from 'h3'
@@ -18,6 +18,34 @@ import { ServiceError } from '../../lib/ServiceError'
 import type { reelChatAgent } from '../../trigger/reelChatAgent'
 
 const REEL_CHAT_AGENT_ID = 'reel-chat-agent'
+
+/** Bump when chat agent tools change so pinned runs recycle onto the new worker. */
+const CHAT_AGENT_WORKER_EPOCH = 'caption-bind-v2'
+const recycledEpochByConversation = new Map<string, string>()
+
+async function recyclePinnedChatRun(conversationId: string): Promise<void> {
+  if (recycledEpochByConversation.get(conversationId) === CHAT_AGENT_WORKER_EPOCH) {
+    return
+  }
+
+  recycledEpochByConversation.set(conversationId, CHAT_AGENT_WORKER_EPOCH)
+
+  try {
+    const session = (await sessions.retrieve(conversationId)) as {
+      currentRunId?: string | null
+    }
+    const runId =
+      typeof session.currentRunId === 'string' ? session.currentRunId : null
+
+    if (!runId) {
+      return
+    }
+
+    await runs.cancel(runId)
+  } catch (error) {
+    console.warn('[chat-stream] unable to recycle pinned chat run', error)
+  }
+}
 
 export type ChatStreamRequestBody = {
   message?: string
@@ -280,6 +308,7 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
   }
 
   await persistUserChatTurn(conversation.id, message)
+  await recyclePinnedChatRun(conversation.id)
 
   const lastEventId =
     readLastEventId(event) ?? conversation.lastEventId ?? undefined

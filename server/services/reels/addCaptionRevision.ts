@@ -12,13 +12,99 @@ import { applyPatches, compositionFromSourceClips, normalize, resolve } from './
 import type { CaptionItem } from './composition/types'
 
 export type AddCaptionInput = {
-  reelId: string
+  reelId?: string
+  conversationId?: string
   text: string
   start?: number
   duration?: number
   x?: number
   y?: number
   fontSize?: number
+}
+
+const reelLookupInclude = {
+  sourceClips: {
+    orderBy: { sort: 'asc' as const },
+    select: {
+      id: true,
+      durationSeconds: true,
+      sort: true,
+    },
+  },
+  versions: {
+    orderBy: { versionNumber: 'desc' as const },
+    take: 1,
+  },
+}
+
+async function findOwnedReel(
+  userId: string,
+  reelId: string,
+) {
+  return prisma.reel.findFirst({
+    where: { id: reelId, userId, deletedAt: null },
+    include: reelLookupInclude,
+  })
+}
+
+async function resolveOwnedReel(
+  userId: string,
+  input: { reelId?: string; conversationId?: string },
+) {
+  if (input.conversationId) {
+    const conversation = await prisma.conversation.findFirst({
+      where: { id: input.conversationId, userId },
+      select: { reelId: true },
+    })
+
+    if (conversation?.reelId) {
+      const fromConversation = await findOwnedReel(userId, conversation.reelId)
+
+      if (fromConversation) {
+        return fromConversation
+      }
+    }
+  }
+
+  const reelRef = input.reelId?.trim()
+
+  if (!reelRef) {
+    return null
+  }
+
+  const exact = await findOwnedReel(userId, reelRef)
+
+  if (exact) {
+    return exact
+  }
+
+  const byName = await prisma.reel.findFirst({
+    where: {
+      userId,
+      deletedAt: null,
+      name: reelRef,
+    },
+    include: reelLookupInclude,
+    orderBy: { createdAt: 'desc' },
+  })
+
+  if (byName) {
+    return byName
+  }
+
+  if (reelRef.length >= 8) {
+    return prisma.reel.findFirst({
+      where: {
+        userId,
+        deletedAt: null,
+        id: { startsWith: reelRef },
+      },
+      include: reelLookupInclude,
+      orderBy: { createdAt: 'desc' },
+    })
+  }
+
+  return null
 }
 
 export type AddCaptionResult =
@@ -47,26 +133,13 @@ export async function addCaptionRevision(
     return { ok: false, error: 'Caption text is required.' }
   }
 
-  const reel = await prisma.reel.findFirst({
-    where: { id: input.reelId, userId, deletedAt: null },
-    include: {
-      sourceClips: {
-        orderBy: { sort: 'asc' },
-        select: {
-          id: true,
-          durationSeconds: true,
-          sort: true,
-        },
-      },
-      versions: {
-        orderBy: { versionNumber: 'desc' },
-        take: 1,
-      },
-    },
+  const reel = await resolveOwnedReel(userId, {
+    reelId: input.reelId,
+    conversationId: input.conversationId,
   })
 
   if (!reel) {
-    throw new ServiceError('NOT_FOUND', 'Reel not found.')
+    return { ok: false, error: 'Reel not found.' }
   }
 
   const version = reel.versions[0]

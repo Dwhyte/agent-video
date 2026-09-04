@@ -516,7 +516,7 @@ function onTimelineSeek(seconds: number): void {
         </v-alert>
 
         <div
-          class="reel-editor-board flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
+          class="reel-editor-board surface-dot-grid flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
         >
           <ReelPlayerStage
             ref="playerStageRef"
@@ -546,11 +546,3 @@ function onTimelineSeek(seconds: number): void {
     </template>
   </div>
 </template>
-
-<style scoped>
-.reel-editor-board {
-  background-color: #ececea;
-  background-image: radial-gradient(circle, rgb(0 0 0 / 0.08) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
-</style>

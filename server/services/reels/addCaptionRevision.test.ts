@@ -9,6 +9,9 @@ const prismaMock = vi.hoisted(() => ({
   reel: {
     findFirst: vi.fn(),
   },
+  conversation: {
+    findFirst: vi.fn(),
+  },
   version: {
     create: vi.fn(),
   },
