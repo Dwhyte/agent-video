@@ -42,7 +42,7 @@ const { $trpc } = useNuxtApp();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const askStore = useReelAskStore();
 const agentStage = useAgentStageStore();
-const { captionDraft, pendingVersionId } = storeToRefs(agentStage);
+const { captionDraft, pendingVersionId, turnRevision } = storeToRefs(agentStage);
 const localSourcePreview = useLocalSourcePreviewStore();
 const backgroundUpload = useBackgroundReelUploadStore();
 const { notifyReelsChanged } = useReelsRefresh();
@@ -284,7 +284,7 @@ const canPreviewLocal = computed(
 watch(
   () => captionDraft.value?.start,
   (start) => {
-    if (start == null || captionDraft.value?.committed) {
+    if (start == null) {
       return;
     }
 
@@ -292,15 +292,62 @@ watch(
   },
 );
 
+async function showLatestCaptionOnStage(versionId?: string | null): Promise<void> {
+  await refetchReel();
+
+  const latest = reel.value?.versions.reduce((current, version) => {
+    if (!current || version.versionNumber > current.versionNumber) {
+      return version;
+    }
+
+    return current;
+  }, reel.value.versions[0] ?? null);
+
+  selectedVersionId.value = versionId ?? latest?.id ?? selectedVersionId.value;
+
+  await nextTick();
+
+  const captionStart =
+    captionDraft.value?.start
+    ?? latest?.remotionInputProps?.tracks.caption.at(-1)?.start
+    ?? null;
+
+  if (captionStart != null) {
+    playerStageRef.value?.seekTo(captionStart);
+  }
+
+  if (captionDraft.value && !captionDraft.value.committed) {
+    agentStage.commitCaptionDraft(versionId ?? latest?.id);
+  }
+}
+
 watch(pendingVersionId, async (versionId) => {
   if (!versionId) {
     return;
   }
 
-  await refetchReel();
-  selectedVersionId.value = versionId;
+  await showLatestCaptionOnStage(versionId);
   agentStage.setPendingVersionId(null);
 });
+
+watch(turnRevision, async (revision, previous) => {
+  if (!revision || revision === previous) {
+    return;
+  }
+
+  await showLatestCaptionOnStage(pendingVersionId.value);
+});
+
+watch(
+  () => selectedVersion.value?.remotionInputProps?.tracks.caption.at(-1) ?? null,
+  (caption, previous) => {
+    if (!caption || caption.id === previous?.id) {
+      return;
+    }
+
+    playerStageRef.value?.seekTo(caption.start);
+  },
+);
 
 watch(selectedVersionId, (nextId) => {
   askStore.setVersionId(nextId)
@@ -334,10 +381,26 @@ watch(
       return;
     }
 
-    selectedVersionId.value = loaded.currentVersion?.id ?? null;
+    const latest = loaded.versions.reduce((current, version) => {
+      if (!current || version.versionNumber > current.versionNumber) {
+        return version;
+      }
 
-    if (loaded.currentVersion?.versionNumber) {
-      timeline.state.version = loaded.currentVersion.versionNumber;
+      return current;
+    }, loaded.currentVersion);
+
+    const selected = loaded.versions.find(
+      (version) => version.id === selectedVersionId.value,
+    );
+
+    if (!selected) {
+      selectedVersionId.value = latest?.id ?? loaded.currentVersion?.id ?? null;
+    } else if (latest && latest.versionNumber > selected.versionNumber) {
+      selectedVersionId.value = latest.id;
+    }
+
+    if (latest?.versionNumber) {
+      timeline.state.version = latest.versionNumber;
     }
 
     timeline.syncFromReelStatus(loaded.status);

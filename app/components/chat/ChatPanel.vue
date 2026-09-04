@@ -284,6 +284,7 @@ function finishStreamText(text: string, reasoning?: string): void {
   });
   thinkingStartedAt.value = null;
   agentStage.clearToolProgress();
+  agentStage.notifyTurnSettled();
 }
 
 function toolProgressLabel(toolName: string | null): string {
@@ -306,24 +307,9 @@ function handleToolStart(toolName: string | null): void {
   agentStage.pushToolProgress(toolProgressLabel(toolName));
 }
 
-function handleToolResult(payload: {
-  toolName: string | null;
-  result: unknown;
-}): void {
-  agentStage.completeLatestToolProgress();
-
-  if (
-    payload.toolName !== "addCaption" ||
-    !payload.result ||
-    typeof payload.result !== "object"
-  ) {
-    return;
-  }
-
-  const result = payload.result as Record<string, unknown>
-
+function applyCaptionToolResult(result: Record<string, unknown>): boolean {
   if (result.ok !== true || result.type !== "caption_added") {
-    return;
+    return false;
   }
 
   const caption = result.caption as Record<string, unknown> | undefined
@@ -333,7 +319,7 @@ function handleToolResult(payload: {
     typeof result.versionNumber === "number" ? result.versionNumber : null
 
   if (!caption || versionIdResult == null || versionNumber == null) {
-    return;
+    return false;
   }
 
   const start = typeof caption.start === "number" ? caption.start : 1
@@ -365,8 +351,6 @@ function handleToolResult(payload: {
     versionNumber,
   })
 
-  agentStage.commitCaptionDraft(versionIdResult)
-
   askStore.appendAgentParts([
     {
       type: 'caption_preview',
@@ -380,6 +364,28 @@ function handleToolResult(payload: {
       versionId: versionIdResult,
     },
   ])
+
+  return true
+}
+
+function handleToolResult(payload: {
+  toolName: string | null;
+  result: unknown;
+}): void {
+  agentStage.completeLatestToolProgress();
+
+  if (!payload.result || typeof payload.result !== "object") {
+    return;
+  }
+
+  const result = payload.result as Record<string, unknown>
+
+  if (
+    payload.toolName === "addCaption"
+    || result.type === "caption_added"
+  ) {
+    applyCaptionToolResult(result)
+  }
 }
 
 async function promptAgentStub(message: string): Promise<void> {
@@ -408,6 +414,7 @@ function streamHandlers(message: string) {
     },
     onToolStart: handleToolStart,
     onToolResult: handleToolResult,
+    onCaption: applyCaptionToolResult,
     onDone: (payload: {
       conversationId: string
       triggerSessionId?: string | null
@@ -526,6 +533,7 @@ async function resumeInFlightTurn(): Promise<void> {
       },
       onToolStart: handleToolStart,
       onToolResult: handleToolResult,
+      onCaption: applyCaptionToolResult,
       onDone: (payload) => {
         askStore.setStreamSession({
           triggerSessionId: payload.triggerSessionId ?? null,

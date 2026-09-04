@@ -100,10 +100,33 @@ function chunkText(chunk: { delta?: unknown; text?: unknown }): string {
   return ''
 }
 
+function readChunkToolName(chunk: {
+  toolName?: unknown
+  tool?: unknown
+}): string | null {
+  if (typeof chunk.toolName === 'string' && chunk.toolName !== '') {
+    return chunk.toolName
+  }
+
+  if (typeof chunk.tool === 'string' && chunk.tool !== '') {
+    return chunk.tool
+  }
+
+  return null
+}
+
 function enqueueChatChunk(
   controller: ReadableStreamDefaultController<Uint8Array>,
   encoder: TextEncoder,
-  chunk: { type?: string; delta?: unknown; text?: unknown; toolName?: unknown; result?: unknown; output?: unknown },
+  chunk: {
+    type?: string
+    delta?: unknown
+    text?: unknown
+    toolName?: unknown
+    tool?: unknown
+    result?: unknown
+    output?: unknown
+  },
   lastEventId: string | undefined,
   acc: { text: string; reasoning: string },
 ): void {
@@ -142,7 +165,7 @@ function enqueueChatChunk(
         encodeSse(
           'tool-start',
           {
-            toolName: typeof chunk.toolName === 'string' ? chunk.toolName : null,
+            toolName: readChunkToolName(chunk),
           },
           lastEventId,
         ),
@@ -154,21 +177,33 @@ function enqueueChatChunk(
   if (
     chunk.type === 'tool-output-available'
     || chunk.type === 'tool-result'
+    || chunk.type === 'tool-output-error'
   ) {
     const result = chunk.result ?? chunk.output
+    const toolName = readChunkToolName(chunk)
 
     controller.enqueue(
       encoder.encode(
         encodeSse(
           'tool-result',
           {
-            toolName: typeof chunk.toolName === 'string' ? chunk.toolName : null,
+            toolName,
             result,
           },
           lastEventId,
         ),
       ),
     )
+
+    if (
+      result
+      && typeof result === 'object'
+      && (result as { type?: unknown }).type === 'caption_added'
+    ) {
+      controller.enqueue(
+        encoder.encode(encodeSse('caption', result, lastEventId)),
+      )
+    }
   }
 }
 

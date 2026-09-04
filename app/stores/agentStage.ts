@@ -22,6 +22,7 @@ export const useAgentStageStore = defineStore('agentStage', () => {
   const captionDraft = ref<AgentCaptionDraft | null>(null)
   const toolProgress = ref<AgentToolProgressItem[]>([])
   const pendingVersionId = ref<string | null>(null)
+  const turnRevision = ref(0)
 
   function beginCaptionDraft(input: Omit<AgentCaptionDraft, 'committed'>): void {
     captionDraft.value = {
@@ -88,6 +89,10 @@ export const useAgentStageStore = defineStore('agentStage', () => {
     pendingVersionId.value = id
   }
 
+  function notifyTurnSettled(): void {
+    turnRevision.value += 1
+  }
+
   function resetForReel(): void {
     captionDraft.value = null
     toolProgress.value = []
@@ -98,6 +103,7 @@ export const useAgentStageStore = defineStore('agentStage', () => {
     captionDraft,
     toolProgress,
     pendingVersionId,
+    turnRevision,
     beginCaptionDraft,
     commitCaptionDraft,
     updateCaptionDraftPosition,
@@ -106,6 +112,7 @@ export const useAgentStageStore = defineStore('agentStage', () => {
     completeLatestToolProgress,
     clearToolProgress,
     setPendingVersionId,
+    notifyTurnSettled,
     resetForReel,
   }
 })

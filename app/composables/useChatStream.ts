@@ -17,6 +17,7 @@ export type ChatStreamHandlers = {
   onReasoningEnd?: () => void
   onToolStart?: (toolName: string | null) => void
   onToolResult?: (payload: ChatToolResultEvent) => void
+  onCaption?: (result: Record<string, unknown>) => void
   onDone: (payload: ChatStreamDoneEvent) => void
   onError: (message: string, status?: number) => void
 }
@@ -103,6 +104,8 @@ async function consumeChatSseResponse(
                 typeof payload.toolName === 'string' ? payload.toolName : null,
               result: payload.result,
             })
+          } else if (parsed.event === 'caption') {
+            handlers.onCaption?.(payload)
           } else if (parsed.event === 'done') {
             handlers.onDone({
               conversationId: String(payload.conversationId ?? ''),
