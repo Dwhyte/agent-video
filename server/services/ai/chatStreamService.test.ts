@@ -17,6 +17,8 @@ vi.mock('./chatAgent', () => ({
   ensureConversation: vi.fn(),
   isChatStreamAvailable: vi.fn(() => true),
   persistUserChatTurn: vi.fn(),
+  loadLatestAssistantTurn: vi.fn(),
+  setConversationLastEventId: vi.fn(),
   setConversationTriggerSessionId: vi.fn(),
 }))
 

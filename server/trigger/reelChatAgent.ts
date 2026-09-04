@@ -151,8 +151,7 @@ export const reelChatAgent = chat
         maxOutputTokens: 8192,
         providerOptions: {
           anthropic: {
-            thinking: { type: 'adaptive', display: 'updates' },
-            sendReasoning: true,
+            thinking: { type: 'adaptive', display: 'summarized' },
           },
         },
       })

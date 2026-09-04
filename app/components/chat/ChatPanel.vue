@@ -14,10 +14,12 @@ import ChatMessage from '~/components/chat/ChatMessage.vue'
 import StreamingText from '~/components/chat/StreamingText.vue'
 import ThinkingReasoning from '~/components/chat/ThinkingReasoning.vue'
 import PinActionMenu from '~/components/reels/PinActionMenu.vue'
+import { useChatHistory } from '~/features/chat/queries'
 import { useChatStream } from '~/composables/useChatStream'
 import { useReelAskStore, type AgentAskMessage } from '~/stores/reelAsk'
 
 const { $trpc } = useNuxtApp()
+const route = useRoute()
 const askStore = useReelAskStore()
 const chatStream = useChatStream()
 const {
@@ -31,16 +33,28 @@ const {
   reelId,
 } = storeToRefs(askStore)
 
+const routeReelId = computed(() => {
+  const id = route.params.reelId
+
+  return typeof id === 'string' ? id : ''
+})
+
+const { data: history, isPending: historyPending } = useChatHistory(routeReelId)
+
 const LATEST_TURN_TOP_INSET = 24
 
 const threadRef = ref<HTMLElement | null>(null)
 const streamingMessageId = ref<string | null>(null)
 const liveStreamMessageId = ref<string | null>(null)
 const threadViewportHeight = ref(0)
+const threadReady = ref(false)
+const holdLatestTurn = ref(false)
 const actionsMenuOpen = ref(false)
 const thinkingStartedAt = ref<number | null>(null)
 let threadResizeObserver: ResizeObserver | null = null
 let streamAbort: AbortController | null = null
+let hydrateGeneration = 0
+let appliedHistoryFor: string | null = null
 
 const isAwaitingAgent = computed(() =>
   messages.value.some((message) => message.role === 'agent' && message.pending),
@@ -65,6 +79,16 @@ const liveAgentMinHeight = computed(() => {
     return undefined
   }
 
+  const isLive =
+    holdLatestTurn.value
+    || latestAgent.pending
+    || latestAgent.id === liveStreamMessageId.value
+    || latestAgent.id === streamingMessageId.value
+
+  if (!isLive) {
+    return undefined
+  }
+
   return `${threadViewportHeight.value}px`
 })
 
@@ -72,7 +96,15 @@ function measureThread(): void {
   threadViewportHeight.value = threadRef.value?.clientHeight ?? 0
 }
 
-function pinLatestQuestionToTop(): void {
+function afterThreadLayout(callback: () => void): void {
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(callback)
+    })
+  })
+}
+
+function pinLatestQuestionToTop(smooth = true): void {
   const thread = threadRef.value
   const latestTurn = thread?.querySelector<HTMLElement>(
     '[data-chat-turn="latest"]',
@@ -90,16 +122,40 @@ function pinLatestQuestionToTop(): void {
     - thread.getBoundingClientRect().top
     - LATEST_TURN_TOP_INSET
 
-  thread.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' })
+  if (smooth) {
+    thread.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' })
+    return
+  }
+
+  thread.scrollTop = Math.max(0, nextTop)
+}
+
+function snapThreadToEnd(): void {
+  const thread = threadRef.value
+
+  if (!thread) {
+    return
+  }
+
+  measureThread()
+  thread.scrollTop = thread.scrollHeight
+}
+
+function appearAtThreadEnd(): void {
+  afterThreadLayout(() => {
+    if (isAwaitingAgent.value) {
+      pinLatestQuestionToTop(false)
+    } else {
+      snapThreadToEnd()
+    }
+
+    threadReady.value = true
+  })
 }
 
 function revealLatestTurn(): void {
-  nextTick(() => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        pinLatestQuestionToTop()
-      })
-    })
+  afterThreadLayout(() => {
+    pinLatestQuestionToTop()
   })
 }
 
@@ -186,7 +242,9 @@ function applyStreamDelta(delta: string): void {
 
 function finishStreamText(text: string, reasoning?: string): void {
   const current = pendingAgentText()
-  const next = text.length >= current.length ? text : current || text || 'Done.'
+  const next =
+    (text.length >= current.length ? text : current || text).trim()
+    || 'I finished that turn but the reply did not stream. Ask again.'
   const pending = pendingAgent()
 
   askStore.resolvePendingAgent(next, null, {
@@ -301,6 +359,8 @@ function submitComposer(): void {
     return
   }
 
+  holdLatestTurn.value = true
+
   if (result.triggersRun) {
     void submitRevisionPins(result.userMessage)
   } else if (result.userMessage.text) {
@@ -386,33 +446,60 @@ watch(isAwaitingAgent, (awaiting, wasAwaiting) => {
   }
 })
 
-async function hydrateFromServer(): Promise<void> {
-  if (!reelId.value) {
+function applyHistory(id: string): void {
+  const thread = history.value
+
+  if (!thread) {
     return
   }
 
-  try {
-    const history = await $trpc.chat.history.query({ reelId: reelId.value })
-
-    if (history && history.messages.length > 0) {
-      askStore.hydrateThread(history)
-    } else if (history) {
-      conversationId.value = history.conversationId
-      askStore.setStreamSession({
-        triggerSessionId: history.triggerSessionId,
-        lastEventId: history.lastEventId,
-      })
-    }
-  } catch {
-    // Keep the reel seed if history cannot be loaded.
+  if (thread.messages.length > 0) {
+    askStore.hydrateThread({
+      ...thread,
+      reelId: id,
+    })
+    return
   }
 
-  await resumeInFlightTurn()
+  conversationId.value = thread.conversationId
+  askStore.setStreamSession({
+    triggerSessionId: thread.triggerSessionId,
+    lastEventId: thread.lastEventId,
+  })
 }
 
-watch(reelId, () => {
-  void hydrateFromServer()
-})
+watch(
+  [routeReelId, history, historyPending],
+  ([id, , pending]) => {
+    const generation = ++hydrateGeneration
+
+    if (!id) {
+      threadReady.value = true
+      return
+    }
+
+    if (appliedHistoryFor !== id) {
+      holdLatestTurn.value = false
+      askStore.prepareReel(id)
+      threadReady.value = false
+    }
+
+    if (pending || appliedHistoryFor === id) {
+      return
+    }
+
+    appliedHistoryFor = id
+    applyHistory(id)
+
+    if (generation !== hydrateGeneration) {
+      return
+    }
+
+    appearAtThreadEnd()
+    void resumeInFlightTurn()
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   measureThread()
@@ -423,8 +510,6 @@ onMounted(() => {
   if (threadRef.value) {
     threadResizeObserver.observe(threadRef.value)
   }
-
-  void hydrateFromServer()
 })
 
 onBeforeUnmount(() => {
@@ -444,6 +529,7 @@ onBeforeUnmount(() => {
     <div
       ref="threadRef"
       class="min-h-0 flex-1 overflow-y-auto overflow-anchor-none px-4 py-4 scroll-pt-6"
+      :class="threadReady ? undefined : 'invisible'"
     >
       <div
         v-if="messages.length === 0"
@@ -454,9 +540,9 @@ onBeforeUnmount(() => {
 
       <TransitionGroup
         v-else
-        name="chat-message"
+        :name="threadReady ? 'chat-message' : undefined"
         tag="div"
-        class="flex min-h-full flex-col gap-5"
+        class="flex min-h-full flex-col justify-end gap-5"
       >
         <ChatMessage
           v-for="(message, index) in messages"

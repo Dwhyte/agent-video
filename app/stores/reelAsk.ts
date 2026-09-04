@@ -133,43 +133,64 @@ export const useReelAskStore = defineStore('reelAsk', () => {
   const messages = ref<AskMessage[]>([])
   const pendingPins = ref<PinDraft[]>([])
   const draftText = ref('')
+  const historyApplied = ref(false)
+
+  function seedMessages(seedThread: AskThreadSeed[]): AskMessage[] {
+    return seedThread.map((message) => {
+      if (message.role === 'user') {
+        return {
+          id: message.id,
+          role: 'user' as const,
+          text: message.text,
+          pins: message.pins,
+          createdAt: message.createdAt,
+        }
+      }
+
+      return {
+        id: message.id,
+        role: 'agent' as const,
+        text: message.text ?? '',
+        reasoning: '',
+        reasoningSeconds: null,
+        versionNumber: message.versionNumber,
+        pending: message.pending,
+        createdAt: message.createdAt,
+      }
+    })
+  }
+
+  function prepareReel(id: string): void {
+    if (reelId.value === id) {
+      return
+    }
+
+    reelId.value = id
+    conversationId.value = null
+    versionId.value = null
+    playheadSeconds.value = 0
+    triggerSessionId.value = null
+    lastEventId.value = null
+    messages.value = []
+    pendingPins.value = []
+    draftText.value = ''
+    historyApplied.value = false
+  }
 
   function bindReel(id: string, seedThread: AskThreadSeed[] = []): void {
     if (reelId.value !== id) {
-      reelId.value = id
-      conversationId.value = null
-      versionId.value = null
-      playheadSeconds.value = 0
-      triggerSessionId.value = null
-      lastEventId.value = null
-      messages.value = seedThread.map((message) => {
-        if (message.role === 'user') {
-          return {
-            id: message.id,
-            role: 'user' as const,
-            text: message.text,
-            pins: message.pins,
-            createdAt: message.createdAt,
-          }
-        }
-
-        return {
-          id: message.id,
-          role: 'agent' as const,
-          text: message.text ?? '',
-          reasoning: '',
-          reasoningSeconds: null,
-          versionNumber: message.versionNumber,
-          pending: message.pending,
-          createdAt: message.createdAt,
-        }
-      })
-      pendingPins.value = []
-      draftText.value = ''
+      prepareReel(id)
     }
+
+    if (historyApplied.value || messages.value.length > 0) {
+      return
+    }
+
+    messages.value = seedMessages(seedThread)
   }
 
   function hydrateThread(input: {
+    reelId?: string
     conversationId: string
     triggerSessionId?: string | null
     lastEventId?: string | null
@@ -181,9 +202,19 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       createdAt: Date | string | number
     }>
   }): void {
+    if (input.reelId && reelId.value && input.reelId !== reelId.value) {
+      return
+    }
+
     conversationId.value = input.conversationId
     triggerSessionId.value = input.triggerSessionId ?? null
     lastEventId.value = input.lastEventId ?? null
+
+    if (input.messages.length === 0) {
+      return
+    }
+
+    historyApplied.value = true
     messages.value = input.messages.map((message) => {
       const createdAt = toMillis(message.createdAt)
 
@@ -331,6 +362,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     messages,
     pendingPins,
     draftText,
+    prepareReel,
     bindReel,
     hydrateThread,
     setVersionId,

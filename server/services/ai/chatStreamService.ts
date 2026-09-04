@@ -7,6 +7,7 @@ import { prisma } from '../../lib/prisma'
 import {
   ensureConversation,
   isChatStreamAvailable,
+  loadLatestAssistantTurn,
   persistUserChatTurn,
   setConversationLastEventId,
   setConversationTriggerSessionId,
@@ -59,29 +60,42 @@ async function assertReelAccessible(
   }
 }
 
+function chunkText(chunk: { delta?: unknown; text?: unknown }): string {
+  if (typeof chunk.delta === 'string' && chunk.delta !== '') {
+    return chunk.delta
+  }
+
+  if (typeof chunk.text === 'string' && chunk.text !== '') {
+    return chunk.text
+  }
+
+  return ''
+}
+
 function enqueueChatChunk(
   controller: ReadableStreamDefaultController<Uint8Array>,
   encoder: TextEncoder,
-  chunk: { type?: string; delta?: unknown },
+  chunk: { type?: string; delta?: unknown; text?: unknown },
   lastEventId: string | undefined,
   acc: { text: string; reasoning: string },
 ): void {
-  if (chunk.type === 'text-delta' && typeof chunk.delta === 'string' && chunk.delta !== '') {
-    acc.text += chunk.delta
+  const delta = chunkText(chunk)
+
+  if (chunk.type === 'text-delta' && delta !== '') {
+    acc.text += delta
     controller.enqueue(
-      encoder.encode(encodeSse('delta', { delta: chunk.delta }, lastEventId)),
+      encoder.encode(encodeSse('delta', { delta }, lastEventId)),
     )
     return
   }
 
   if (
-    chunk.type === 'reasoning-delta'
-    && typeof chunk.delta === 'string'
-    && chunk.delta !== ''
+    (chunk.type === 'reasoning-delta' || chunk.type === 'reasoning')
+    && delta !== ''
   ) {
-    acc.reasoning += chunk.delta
+    acc.reasoning += delta
     controller.enqueue(
-      encoder.encode(encodeSse('reasoning', { delta: chunk.delta }, lastEventId)),
+      encoder.encode(encodeSse('reasoning', { delta }, lastEventId)),
     )
     return
   }
@@ -132,6 +146,7 @@ function createAgentChat(input: {
   return new AgentChat<typeof reelChatAgent>({
     agent: REEL_CHAT_AGENT_ID,
     id: input.conversationId,
+    streamTimeoutSeconds: 240,
     clientData: {
       userId: input.userId,
       reelId: input.reelId ?? undefined,
@@ -140,6 +155,13 @@ function createAgentChat(input: {
     session: attachSession ? { lastEventId: input.lastEventId } : undefined,
     onTurnComplete: ({ lastEventId }) => input.onTurnComplete?.(lastEventId),
   })
+}
+
+async function advanceSessionCursor(
+  agentChat: AgentChat<typeof reelChatAgent>,
+): Promise<string | undefined> {
+  await agentChat.preload()
+  return catchUpSessionCursor(agentChat)
 }
 
 async function catchUpSessionCursor(
@@ -245,8 +267,14 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
       try {
         triggerSessionId = await captureTriggerSessionId(conversation.id)
 
-        if (existingSession && !lastEventId) {
-          const caughtUp = await catchUpSessionCursor(agentChat)
+        controller.enqueue(
+          encoder.encode(
+            encodeSse('start', { conversationId: conversation.id }),
+          ),
+        )
+
+        if (existingSession) {
+          const caughtUp = await advanceSessionCursor(agentChat)
 
           if (caughtUp) {
             completedLastEventId = caughtUp
@@ -268,6 +296,15 @@ export async function handleChatStreamPost(event: H3Event): Promise<Response> {
             agentChat.session.lastEventId,
             acc,
           )
+        }
+
+        if (acc.text === '') {
+          const persisted = await loadLatestAssistantTurn(conversation.id)
+
+          if (persisted?.content) {
+            acc.text = persisted.content
+            acc.reasoning = persisted.reasoning ?? acc.reasoning
+          }
         }
 
         const nextLastEventId =
@@ -411,6 +448,15 @@ export async function handleChatStreamGet(event: H3Event): Promise<Response> {
           }
         } finally {
           reader.releaseLock()
+        }
+
+        if (acc.text === '') {
+          const persisted = await loadLatestAssistantTurn(conversationId)
+
+          if (persisted?.content) {
+            acc.text = persisted.content
+            acc.reasoning = persisted.reasoning ?? acc.reasoning
+          }
         }
 
         controller.enqueue(

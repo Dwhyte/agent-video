@@ -6,7 +6,7 @@ import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { signatureLabelForReel } from '../signature/resolveSignatureBook'
 
-export const CHAT_MODEL = 'claude-haiku-4-5'
+export const CHAT_MODEL = 'claude-sonnet-4-6'
 
 export const CHAT_INSTRUCTIONS = `You are a helpful assistant for reel editing.
 
@@ -291,6 +291,17 @@ export async function persistUserChatTurn(
   await prisma.conversation.update({
     where: { id: conversationId },
     data: { updatedAt: new Date() },
+  })
+}
+
+export async function loadLatestAssistantTurn(conversationId: string): Promise<{
+  content: string
+  reasoning: string | null
+} | null> {
+  return prisma.conversationMessage.findFirst({
+    where: { conversationId, role: 'assistant' },
+    orderBy: { createdAt: 'desc' },
+    select: { content: true, reasoning: true },
   })
 }
 

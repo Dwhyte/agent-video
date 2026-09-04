@@ -13,6 +13,7 @@ import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
 import { isImageMedia } from "~/lib/mediaKind";
 import { pickReelPosterSource } from "~/lib/reelPlayerPoster";
+import { useChatHistory } from "~/features/chat/queries";
 import { useReel } from "~/features/reels/queries";
 import type { RemotionInputProps } from "~/remotion/types";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
@@ -51,6 +52,15 @@ const {
   isPending,
   refetch: refetchReel,
 } = useReel(reelId);
+useChatHistory(reelId);
+
+watch(
+  reelId,
+  (id) => {
+    askStore.prepareReel(id);
+  },
+  { immediate: true },
+);
 
 const selectedVersionId = ref<string | null>(null);
 const isPublishing = ref(false);

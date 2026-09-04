@@ -85,7 +85,7 @@ describe('sendChatMessage', () => {
       conversationId: 'conv-1',
     })
 
-    expect(anthropic).toHaveBeenCalledWith('claude-haiku-4-5')
+    expect(anthropic).toHaveBeenCalledWith('claude-sonnet-4-6')
     expect(generateText).toHaveBeenCalled()
     expect(result.text).toBe('Hello from agent.')
   })
