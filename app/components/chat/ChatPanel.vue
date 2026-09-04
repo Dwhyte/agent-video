@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
               :text="message.text"
               :animate="
                 message.id === streamingMessageId
-                  && message.id !== liveStreamMessageId
+                || message.id === liveStreamMessageId
               "
               :pending="message.pending"
               @complete="onStreamComplete"

@@ -9,11 +9,15 @@ function applyStreamingTextUpdate(input: {
     return input.nextText
   }
 
-  return ''
+  if (input.shown !== '' && !input.nextText.startsWith(input.shown)) {
+    return ''
+  }
+
+  return input.shown
 }
 
 describe('StreamingText live mode', () => {
-  it('keeps growing text when animate is false', () => {
+  it('keeps the current prefix when animate is false', () => {
     let shown = applyStreamingTextUpdate({
       animate: false,
       shown: 'Hello',
@@ -29,11 +33,21 @@ describe('StreamingText live mode', () => {
     expect(shown).toBe('Hello world')
   })
 
-  it('restarts typewriter output when animate is true', () => {
+  it('keeps the current prefix so the typewriter can catch up', () => {
     const shown = applyStreamingTextUpdate({
       animate: true,
       shown: 'Hello',
       nextText: 'Hello world',
+    })
+
+    expect(shown).toBe('Hello')
+  })
+
+  it('restarts when the next text is not a continuation', () => {
+    const shown = applyStreamingTextUpdate({
+      animate: true,
+      shown: 'Hello',
+      nextText: 'Goodbye',
     })
 
     expect(shown).toBe('')

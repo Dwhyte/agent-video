@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { renderChatMarkdown } from '~/lib/chat/renderMarkdown'
 
@@ -27,11 +27,6 @@ const shown = ref('')
 let intervalId: ReturnType<typeof setInterval> | null = null
 
 const html = computed(() => renderChatMarkdown(shown.value))
-const isStreaming = computed(
-  () =>
-    (props.animate && shown.value.length < props.text.length)
-    || (!props.animate && props.pending),
-)
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -46,7 +41,7 @@ function stopTypewriter(): void {
   intervalId = null
 }
 
-function showLiveText(): void {
+function snapToText(): void {
   stopTypewriter()
   shown.value = props.text
   emit('reveal')
@@ -56,40 +51,60 @@ function showLiveText(): void {
   }
 }
 
-function startTypewriter(): void {
-  stopTypewriter()
-  shown.value = ''
-
-  if (props.text === '' || !props.animate || prefersReducedMotion()) {
-    shown.value = props.text
-    emit('complete')
-
+function finishIfCaughtUp(): void {
+  if (shown.value.length < props.text.length) {
     return
   }
 
-  let cursor = 0
+  stopTypewriter()
+
+  if (!props.pending) {
+    emit('complete')
+  }
+}
+
+function startTypewriter(): void {
+  if (intervalId !== null) {
+    return
+  }
 
   intervalId = setInterval(() => {
-    cursor += CHARS_PER_TICK
-    shown.value = props.text.slice(0, cursor)
-    emit('reveal')
-
-    if (cursor >= props.text.length) {
-      stopTypewriter()
-      emit('complete')
+    if (shown.value.length >= props.text.length) {
+      finishIfCaughtUp()
+      return
     }
+
+    shown.value = props.text.slice(
+      0,
+      Math.min(shown.value.length + CHARS_PER_TICK, props.text.length),
+    )
+    emit('reveal')
+    finishIfCaughtUp()
   }, CHAR_MS)
+}
+
+function syncShown(): void {
+  if (!props.animate || prefersReducedMotion()) {
+    snapToText()
+    return
+  }
+
+  if (shown.value !== '' && !props.text.startsWith(shown.value)) {
+    shown.value = ''
+  }
+
+  if (shown.value.length < props.text.length) {
+    startTypewriter()
+    return
+  }
+
+  finishIfCaughtUp()
 }
 
 watch(
   () => [props.text, props.animate, props.pending] as const,
   () => {
-    if (!props.animate) {
-      showLiveText()
-      return
-    }
-
-    startTypewriter()
+    syncShown()
   },
   { immediate: true },
 )
@@ -102,7 +117,6 @@ onBeforeUnmount(() => {
 <template>
   <div class="chat-markdown">
     <div v-html="html" />
-    <span v-if="isStreaming" class="streaming-text-caret" />
   </div>
 </template>
 
@@ -159,20 +173,5 @@ onBeforeUnmount(() => {
 
 .chat-markdown :deep(strong) {
   font-weight: 600;
-}
-
-.streaming-text-caret {
-  display: inline-block;
-  width: 8px;
-  height: 1.05em;
-  margin-left: 2px;
-  background: var(--foreground);
-  vertical-align: text-bottom;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .streaming-text-caret {
-    display: none;
-  }
 }
 </style>
