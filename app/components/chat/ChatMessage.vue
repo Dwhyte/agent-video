@@ -44,6 +44,19 @@ const initials = computed(() => {
 
   return first !== '' ? first.toUpperCase() : 'Y'
 })
+
+const avatarFailed = ref(false)
+
+watch(
+  () => user.value?.avatarUrl,
+  () => {
+    avatarFailed.value = false
+  },
+)
+
+const showAvatarImage = computed(
+  () => Boolean(user.value?.avatarUrl) && !avatarFailed.value,
+)
 </script>
 
 <template>
@@ -74,9 +87,11 @@ const initials = computed(() => {
           size="14"
         />
         <v-img
-          v-else-if="user?.avatarUrl"
-          :src="user.avatarUrl"
+          v-else-if="showAvatarImage"
+          :src="user?.avatarUrl ?? undefined"
           :alt="displayName"
+          referrerpolicy="no-referrer"
+          @error="avatarFailed = true"
         />
         <span v-else class="text-[11px] font-semibold">{{ initials }}</span>
       </v-avatar>

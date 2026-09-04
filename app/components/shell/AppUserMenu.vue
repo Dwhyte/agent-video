@@ -26,6 +26,19 @@ const initials = computed(() => {
   return first !== "" ? first.toUpperCase() : "A";
 });
 
+const avatarFailed = ref(false);
+
+watch(
+  () => user.value?.avatarUrl,
+  () => {
+    avatarFailed.value = false;
+  },
+);
+
+const showAvatarImage = computed(
+  () => Boolean(user.value?.avatarUrl) && !avatarFailed.value,
+);
+
 const upcomingItems: { title: string; icon: string; badge?: string }[] = [
   { title: "Profile", icon: "fluent:person-16-regular" },
   { title: "Help", icon: "lucide:life-buoy" },
@@ -71,9 +84,11 @@ async function handleLogout(): Promise<void> {
               class="bg-muted text-foreground shrink-0"
             >
               <v-img
-                v-if="user?.avatarUrl"
-                :src="user.avatarUrl"
+                v-if="showAvatarImage"
+                :src="user?.avatarUrl ?? undefined"
                 :alt="displayName"
+                referrerpolicy="no-referrer"
+                @error="avatarFailed = true"
               />
               <span v-else class="text-xs font-bold">{{ initials }}</span>
             </v-avatar>
