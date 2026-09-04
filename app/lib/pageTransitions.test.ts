@@ -27,7 +27,7 @@ describe('pageTransitions', () => {
 
     expect(
       resolvePageTransition(
-        { path: '/reels/abc', meta: { layout: 'app' } },
+        { path: '/reels/abc', meta: { layout: 'editor' } },
         { path: '/', meta: { layout: 'app' } },
       ),
     ).toBe(false)

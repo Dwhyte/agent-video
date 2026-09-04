@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useDisplay } from "vuetify";
 
+import AppSidebarNav from "~/components/shell/AppSidebarNav.vue";
 import NotificationsBell from "~/components/shell/NotificationsBell.vue";
 import {
   headerBackToForPath,
@@ -12,6 +13,18 @@ import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useSignatureBook } from "~/composables/useSignatureBook";
 import { appSideNavItems, isAppNavPathActive } from "~/constants/appNav";
+import { APP_NAV_DRAWER_WIDTH } from "~/constants/appShell";
+
+const props = withDefaults(
+  defineProps<{
+    navAsMenu?: boolean;
+  }>(),
+  {
+    navAsMenu: false,
+  },
+);
+
+const navOpen = defineModel<boolean>("navOpen", { default: false });
 
 const emit = defineEmits<{
   openNav: [];
@@ -48,10 +61,18 @@ const showBarTitle = computed(() =>
   showBarTitleFromRoute(route.path, route.meta),
 );
 const sidebarOverlay = computed(() => route.meta.appSidebarOverlay === true);
-const showBackButton = computed(() =>
-  showBackFromRoute(route.path, route.meta),
-);
+const showBackButton = computed(() => {
+  if (props.navAsMenu) {
+    return false;
+  }
+
+  return showBackFromRoute(route.path, route.meta);
+});
 const showMenuButton = computed(() => {
+  if (props.navAsMenu) {
+    return true;
+  }
+
   if (showBackButton.value || route.meta.hideSidebar === true) {
     return false;
   }
@@ -139,8 +160,41 @@ function openMenu(): void {
         v-if="showMenuButton || showBackButton"
         class="flex shrink-0 items-center gap-2"
       >
+        <v-menu
+          v-if="navAsMenu && showMenuButton"
+          v-model="navOpen"
+          :close-on-content-click="true"
+          location="bottom start"
+          offset="8"
+          attach="#app"
+        >
+          <template #activator="{ props: activatorProps }">
+            <v-btn
+              v-bind="activatorProps"
+              icon
+              variant="text"
+              rounded="lg"
+              density="comfortable"
+              class="shrink-0 bg-foreground/5"
+              aria-label="Open menu"
+            >
+              <v-icon icon="lucide:menu" size="22" />
+            </v-btn>
+          </template>
+
+          <v-card
+            flat
+            rounded="lg"
+            class="surface-chrome-sidebar overflow-hidden"
+            :width="APP_NAV_DRAWER_WIDTH"
+            max-height="min(36rem, calc(100dvh - 4.5rem))"
+          >
+            <AppSidebarNav />
+          </v-card>
+        </v-menu>
+
         <v-btn
-          v-if="showMenuButton"
+          v-else-if="showMenuButton"
           icon
           variant="text"
           rounded="lg"
@@ -171,7 +225,7 @@ function openMenu(): void {
         class="flex min-w-0 items-center overflow-hidden"
         :class="
           headerLayout === 'breadcrumbs'
-            ? sidebarOverlay
+            ? sidebarOverlay || navAsMenu
               ? 'max-w-[55%]'
               : 'max-w-[40%]'
             : 'max-w-[70%]'

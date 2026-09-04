@@ -2,7 +2,6 @@
 definePageMeta({
   layout: "app",
   middleware: ["auth"],
-  hideAppHeader: true,
 });
 </script>
 

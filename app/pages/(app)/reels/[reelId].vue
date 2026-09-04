@@ -23,12 +23,8 @@ import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
 import { useReelAskStore } from "~/stores/reelAsk";
 
 definePageMeta({
-  layout: "app",
+  layout: "editor",
   middleware: ["auth"],
-  hideAppHeader: false,
-  hideBottomNav: true,
-  appSidebarRail: true,
-  appSidebarOverlay: false,
   appPanelEnd: "assistant",
   appHeaderMode: "stack",
   appHeaderBackTo: "/",

@@ -1,6 +1,7 @@
 const overlappingPageTransition = { name: 'page' }
 
 const PUBLIC_CHROME_LAYOUTS = new Set(['auth', 'onboarding'])
+const APP_CHROME_LAYOUTS = new Set(['app', 'editor'])
 
 export type PageTransitionRoute = {
   path: string
@@ -20,7 +21,7 @@ export function isPublicChromePath(path: string): boolean {
 export function isPublicChromeRoute(route: PageTransitionRoute): boolean {
   const layout = route.meta?.layout
 
-  if (layout === 'app') {
+  if (typeof layout === 'string' && APP_CHROME_LAYOUTS.has(layout)) {
     return false
   }
 
