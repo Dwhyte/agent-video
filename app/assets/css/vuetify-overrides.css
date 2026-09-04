@@ -34,14 +34,22 @@
     border-radius: var(--radius-2xl);
   }
 
-  .v-application .v-navigation-drawer.surface-chrome-sidebar,
   .v-application .v-navigation-drawer.surface-chrome-panel-end {
     border: none !important;
   }
 
   .v-application .v-navigation-drawer.surface-chrome-sidebar {
     background-color: var(--sidebar) !important;
-    box-shadow: var(--shadow-chrome-sidebar) !important;
+    box-shadow: none !important;
+  }
+
+  .v-application .v-navigation-drawer.app-sidenav {
+    background-color: #ffffff !important;
+    border: none !important;
+    border-inline-end: 1px solid var(--border) !important;
+    box-shadow:
+      1px 0 0 var(--border),
+      4px 0 14px rgb(15 23 42 / 0.08) !important;
   }
 
   .v-application .v-navigation-drawer.surface-chrome-panel-end {

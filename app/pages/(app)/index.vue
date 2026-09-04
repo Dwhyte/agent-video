@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { useDisplay } from "vuetify";
-
 import ReelLibraryFilters from "~/components/reels/ReelLibraryFilters.vue";
 import ReelList from "~/components/reels/ReelList.vue";
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
-import AppHeaderActions from "~/components/shell/AppHeaderActions.vue";
 import NotificationsBell from "~/components/shell/NotificationsBell.vue";
-import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useSnackbar } from "~/composables/useSnackbar";
@@ -26,26 +22,18 @@ import { useWorkspaceRunsStore } from "~/stores/workspaceRuns";
 definePageMeta({
   layout: "app",
   middleware: ["auth"],
-  appHeaderMode: "hub",
-  appHeaderShowTitle: true,
-  appHeaderFlush: true,
-  appHeaderHideDefaults: true,
+  hideAppHeader: true,
   pageTransition: false,
   viewTransition: false,
 });
 
-const display = useDisplay();
-const isDesktop = computed(() => display.mdAndUp.value);
 const { $trpc } = useNuxtApp();
-const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const { openUploadDialog } = useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
 const { showSnackbar } = useSnackbar();
 const pageView = usePageViewStore();
 const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
-
-setAppHeader({ title: "My Library" });
 
 const { data: reelsData, refetch: refetchReels } = useReelsList();
 const reels = computed(() => reelsData.value ?? []);
@@ -113,8 +101,6 @@ onBeforeUnmount(() => {
   if (pollTimer) {
     clearInterval(pollTimer);
   }
-
-  resetAppHeader();
 });
 
 function handleNewReel(): void {
@@ -161,39 +147,29 @@ async function requestDeleteReel(reelId: string): Promise<void> {
 
 <template>
   <div class="flex min-h-full flex-1 flex-col">
-    <AppHeaderActions v-if="isDesktop">
-      <NotificationsBell />
-      <v-btn
-        variant="flat"
-        rounded="lg"
-        color="primary"
-        density="compact"
-        height="32"
-        aria-label="New reel"
-        prepend-icon="lucide:plus"
-        @click="handleNewReel"
-      >
-        New reel
-      </v-btn>
-      <!-- <AppActionButton
-        v-else
-        :block="false"
-        prepend-icon="lucide:plus"
-        variant="tonal"
-        @click="handleNewReel"
-      >
-        New reel
-      </AppActionButton> -->
-    </AppHeaderActions>
-
-    <div class="app-page-shell flex flex-1 flex-col gap-6 pt-4 md:pt-6">
+    <div
+      class="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-6 px-7 pb-20 pt-7 lg:px-10 lg:pt-8"
+    >
       <div class="flex flex-col gap-4">
-        <h1
-          v-if="!isDesktop"
-          class="app-page-title flex min-w-0 items-center gap-2.5 font-bold"
-        >
-          My Library
-        </h1>
+        <div class="flex items-center justify-between gap-4">
+          <h1 class="app-page-title min-w-0 font-bold">My Library</h1>
+
+          <div class="flex shrink-0 items-center gap-3">
+            <NotificationsBell />
+            <v-btn
+              variant="flat"
+              rounded="lg"
+              color="primary"
+              density="compact"
+              height="32"
+              aria-label="New reel"
+              prepend-icon="lucide:plus"
+              @click="handleNewReel"
+            >
+              New reel
+            </v-btn>
+          </div>
+        </div>
 
         <ReelLibraryFilters
           v-model:status="statusFilter"

@@ -16,6 +16,7 @@ const route = useRoute();
 const display = useDisplay();
 const { openUploadDialog } = useCreateSheet();
 const isDesktop = computed(() => display.mdAndUp.value);
+const hideAppHeader = computed(() => route.meta.hideAppHeader === true);
 const mainScrollRef = ref<HTMLElement | null>(null);
 
 watch(
@@ -38,7 +39,7 @@ provide(APP_OPEN_NAV_KEY, openNav);
 
 <template>
   <v-app id="app" class="app-layout h-svh overflow-hidden">
-    <AppDesktopHeader @open-nav="openNav" />
+    <AppDesktopHeader v-if="!hideAppHeader" @open-nav="openNav" />
     <AppSidebar v-model="drawerOpen" />
 
     <v-main class="app-main-canvas flex h-dvh flex-col overflow-hidden">

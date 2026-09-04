@@ -176,7 +176,8 @@
 
   .surface-chrome-sidebar {
     background-color: var(--sidebar);
-    box-shadow: var(--shadow-chrome-sidebar);
+    box-shadow: none;
+    border-inline-end: 1px solid var(--border);
   }
 
   .surface-chrome-panel-end {
