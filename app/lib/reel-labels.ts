@@ -1,3 +1,4 @@
+import { isImageMedia } from './mediaKind'
 import type { ReelSummary } from '~/types/reel'
 
 export type ReelBucket =
@@ -339,12 +340,16 @@ export function reelCanOpenEditor(reel: ReelSummary): boolean {
   return reel.status !== 'uploaded'
 }
 
-/** Remote media is not on R2 yet — prefer a same-tab blob, else no poster. */
+/** Library cards use a still only — never the baked MP4. */
 export function reelPosterSrc(
-  reel: Pick<ReelSummary, 'status' | 'mediaUrl'>,
+  reel: Pick<ReelSummary, 'status' | 'posterUrl' | 'mediaUrl' | 'mediaMimeType'>,
   localUrl?: string | null,
 ): string | null {
-  if (localUrl) {
+  if (reel.posterUrl) {
+    return reel.posterUrl
+  }
+
+  if (localUrl && isImageMedia(null, localUrl)) {
     return localUrl
   }
 
@@ -352,7 +357,11 @@ export function reelPosterSrc(
     return null
   }
 
-  return reel.mediaUrl
+  if (isImageMedia(reel.mediaMimeType, reel.mediaUrl)) {
+    return reel.mediaUrl
+  }
+
+  return null
 }
 
 export function reelStatusColor(status: string): string {

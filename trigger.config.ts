@@ -24,6 +24,7 @@ export default defineConfig({
       '@remotion/renderer',
       '@rspack/binding',
       '@rspack/core',
+      'ffmpeg-static',
     ],
   },
 })

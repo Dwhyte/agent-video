@@ -4,7 +4,6 @@
 import DotMatrixSpinner from '~/components/DotMatrixSpinner.vue';
 import ReelRowOverflowMenu from '~/components/reels/ReelRowOverflowMenu.vue';
 import { formatTimestamp } from '~/lib/mediaUpload';
-import { isImageMedia } from '~/lib/mediaKind';
 import {
     REEL_POSTER_CARD_MIN_WIDTH,
     reelCanOpenEditor,
@@ -83,10 +82,6 @@ function posterSrc(reel: ReelSummary): string | null {
     return reelPosterSrc(reel, localSourcePreview.urlFor(reel.id, 0));
 }
 
-function isStillPreview(reel: ReelSummary): boolean {
-    return isImageMedia(reel.mediaMimeType, posterSrc(reel));
-}
-
 function posterDuration(reel: ReelSummary): string | null {
     const seconds = reel.durationSeconds;
 
@@ -143,15 +138,7 @@ function agentToneClass(reel: ReelSummary): string {
             <div class="reel-poster-card__media-wrap">
                 <NuxtLink :to="`/reels/${reel.id}`" class="reel-poster-card__link" :data-state="reelPosterState(reel.status)">
                     <div class="reel-poster-card__frame">
-                        <img v-if="posterSrc(reel) && isStillPreview(reel)" :src="posterSrc(reel)!" alt="" class="reel-poster-card__media" />
-                        <video
-                            v-else-if="posterSrc(reel)"
-                            :src="posterSrc(reel)!"
-                            class="reel-poster-card__media"
-                            muted
-                            playsinline
-                            preload="metadata"
-                        />
+                        <img v-if="posterSrc(reel)" :src="posterSrc(reel)!" alt="" class="reel-poster-card__media" />
                         <div v-else class="reel-poster-card__empty">
                             <v-icon icon="lucide:image" size="22" class="text-[#b4b4bc]" />
                             <p class="reel-poster-card__empty-hint">First frame — {{ reelTitle(reel) }}</p>

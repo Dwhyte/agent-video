@@ -8,6 +8,7 @@ import { prisma } from '../lib/prisma'
 import { runFirstPassAgentHeadline } from '../services/ai/firstPassAgent'
 import { resolveSignatureBook } from '../services/signature/resolveSignatureBook'
 import { resolveMediaMimeType } from '../lib/mediaKind'
+import { ensureVersionPoster } from '../services/reels/reelPoster'
 import { resolveMediaReadUrl } from '../services/uploads/mediaUploadService'
 import {
   applyPatches,
@@ -242,6 +243,13 @@ export const generateFirstPassTask = task({
       })
 
       const mediaUrl = await resolveMediaReadUrl(createdVersion.mediaKey)
+      const poster = await ensureVersionPoster(createdVersion.id).catch((error) => {
+        logger.warn('Poster extract failed', {
+          versionId: createdVersion.id,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        return null
+      })
 
       const finishedRun = await prisma.run.update({
         where: { id: run.id },
@@ -268,6 +276,7 @@ export const generateFirstPassTask = task({
             createdVersion.mediaKey,
             reel.sourceClips,
           ),
+          posterUrl: poster?.posterUrl ?? null,
         }),
       )
 
@@ -416,6 +425,7 @@ export const reviseFromPinsTask = task({
           versionNumber: version.versionNumber + 1,
           source: 'revision',
           mediaKey: version.mediaKey,
+          posterKey: version.posterKey,
           composition: workingComposition as unknown as Prisma.InputJsonValue,
           renderStale: true,
           vidiqRefs: {},
@@ -451,6 +461,9 @@ export const reviseFromPinsTask = task({
     })
 
     const mediaUrl = await resolveMediaReadUrl(nextVersion.mediaKey)
+    const posterUrl = nextVersion.posterKey
+      ? await resolveMediaReadUrl(nextVersion.posterKey)
+      : (await ensureVersionPoster(nextVersion.id).catch(() => null))?.posterUrl ?? null
 
     const finishedRun = await prisma.run.update({
       where: { id: run.id },
@@ -476,6 +489,7 @@ export const reviseFromPinsTask = task({
           nextVersion.mediaKey,
           version.reel.sourceClips,
         ),
+        posterUrl,
       }),
     )
 

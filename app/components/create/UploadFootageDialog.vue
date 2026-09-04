@@ -69,6 +69,22 @@ function staggerDelay(index: number, stepMs = SOURCE_STAGGER_MS): string {
 
 const listSummary = computed(() => summarizePendingFiles(pendingFiles.value));
 
+const silentTakeCount = computed(
+  () => pendingFiles.value.filter((file) => file.hasAudio === false).length,
+);
+
+const silentTakeWarning = computed(() => {
+  if (silentTakeCount.value === 1) {
+    return "1 take has no sound. Transcribe needs the mic in the file. You can still upload for picture.";
+  }
+
+  if (silentTakeCount.value > 1) {
+    return `${silentTakeCount.value} takes have no sound. Transcribe needs the mic in the file. You can still upload for picture.`;
+  }
+
+  return null;
+});
+
 const displayFiles = computed(() =>
   pendingFiles.value.map((file) => {
     const state = fileStates.value[file.id];
@@ -462,6 +478,15 @@ async function handleUpload(): Promise<void> {
           </div>
         </div>
       </Transition>
+
+      <v-alert
+        v-if="silentTakeWarning"
+        type="warning"
+        variant="tonal"
+        rounded="lg"
+      >
+        {{ silentTakeWarning }}
+      </v-alert>
 
       <v-alert
         v-if="fileLimitError"

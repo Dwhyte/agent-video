@@ -15,6 +15,7 @@ import {
   startFirstPass,
   submitRevisionBatch,
 } from '../../services/reels/reelService'
+import { startTranscribe } from '../../services/reels/transcribeReel'
 import { updateCaptionPositionRevision } from '../../services/reels/addCaptionRevision'
 import {
   completeUploadInputSchema,
@@ -84,6 +85,10 @@ export const reelsRouter = router({
 
   startFirstPass: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
     withTrpcError(async () => startFirstPass(ctx.userId, input.reelId)),
+  ),
+
+  startTranscribe: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => startTranscribe(ctx.userId, input.reelId)),
   ),
 
   updateCaptionPosition: protectedProcedure

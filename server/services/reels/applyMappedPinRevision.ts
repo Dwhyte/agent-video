@@ -106,6 +106,7 @@ export async function applyMappedPinRevision(
       versionNumber: version.versionNumber + 1,
       source: 'revision',
       mediaKey: version.mediaKey,
+      posterKey: version.posterKey,
       composition: workingComposition as unknown as Prisma.InputJsonValue,
       renderStale: true,
       vidiqRefs: {},

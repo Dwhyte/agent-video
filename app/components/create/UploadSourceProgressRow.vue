@@ -86,6 +86,8 @@ const displayName = computed(() =>
     ? sourceDisplayTitle(props.file.file.name)
     : props.file.file.name,
 );
+
+const showNoSound = computed(() => props.file.hasAudio === false);
 </script>
 
 <template>
@@ -119,6 +121,17 @@ const displayName = computed(() =>
         <p class="text-body-sm min-w-0 flex-1 truncate font-medium text-[#3f3f46]">
           {{ displayName }}
         </p>
+        <v-chip
+          v-if="showNoSound"
+          size="x-small"
+          color="warning"
+          variant="tonal"
+          label
+          :ripple="false"
+          class="shrink-0"
+        >
+          No sound
+        </v-chip>
 
         <template v-if="variant === 'pick'">
           <div

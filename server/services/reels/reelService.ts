@@ -9,6 +9,7 @@ import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { signatureLabelsForReels } from '../signature/resolveSignatureBook'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
+import { queueMissingVersionPosters, queueVersionPoster } from './reelPoster'
 import { sizeBytesToNumber } from '../../lib/sizeBytes'
 import { ensureUserWorkspace } from '../workspace/ensureUserWorkspace'
 import {
@@ -44,6 +45,15 @@ const reelInclude = {
     orderBy: { sort: 'asc' as const },
     ...sourceClipMediaSelect,
   },
+  runs: {
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+    select: {
+      id: true,
+      status: true,
+      headline: true,
+    },
+  },
 }
 
 const listReelInclude = {
@@ -51,8 +61,10 @@ const listReelInclude = {
     orderBy: { versionNumber: 'desc' as const },
     take: 1,
     select: {
+      id: true,
       versionNumber: true,
       mediaKey: true,
+      posterKey: true,
     },
   },
   runs: {
@@ -209,6 +221,16 @@ export async function createReelFromUpload(
     return created
   })
 
+  const createdVersion = await prisma.version.findFirst({
+    where: { reelId: reel.id },
+    orderBy: { versionNumber: 'desc' },
+    select: { id: true },
+  })
+
+  if (createdVersion && !holdForUpload) {
+    await queueVersionPoster(createdVersion.id)
+  }
+
   const run = await prisma.run.findFirst({
     where: { reelId: reel.id },
     orderBy: { createdAt: 'desc' },
@@ -344,6 +366,16 @@ export async function completeSourceUpload(
     where: { id: reelId },
     data: { status: 'uploaded' },
   })
+
+  const uploadedVersion = await prisma.version.findFirst({
+    where: { reelId },
+    orderBy: { versionNumber: 'desc' },
+    select: { id: true },
+  })
+
+  if (uploadedVersion) {
+    await queueVersionPoster(uploadedVersion.id)
+  }
 
   if (options?.startRun) {
     return startFirstPass(userId, reelId)
@@ -559,6 +591,9 @@ export async function serializeReelSummary(
       latestVersion?.mediaKey ?? reel.rawFootageKey,
       reel.sourceClips,
     ),
+    posterUrl: latestVersion?.posterKey
+      ? await resolveMediaReadUrl(latestVersion.posterKey)
+      : null,
     agentHeadline: latestRun?.headline ?? null,
     signatureLabel,
     sourceCount: reel._count.sourceClips,
@@ -582,6 +617,14 @@ export async function serializeReelSummaries(
       latestRun: reel.runs[0] ?? null,
     })),
   )
+
+  for (const reel of reels) {
+    const latestVersion = reel.versions[0]
+
+    if (latestVersion) {
+      queueMissingVersionPosters([latestVersion], reel.sourceClips)
+    }
+  }
 
   return Promise.all(
     reels.map((reel) =>
@@ -666,5 +709,12 @@ export async function serializeReelDetail(
     sourceClips,
     versions,
     currentVersion: versions[0] ?? null,
+    latestRun: reel.runs[0]
+      ? {
+          id: reel.runs[0].id,
+          status: reel.runs[0].status,
+          headline: reel.runs[0].headline,
+        }
+      : null,
   }
 }

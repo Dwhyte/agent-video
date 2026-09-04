@@ -3,6 +3,9 @@ import type { RemotionSpeechItem } from '~/remotion/types'
 
 const props = defineProps<{
   speech: RemotionSpeechItem[]
+  transcribing?: boolean
+  failed?: boolean
+  headline?: string | null
 }>()
 
 const grouped = computed(() => {
@@ -11,15 +14,51 @@ const grouped = computed(() => {
 
   return { included, excluded }
 })
+
+const progressLabel = computed(
+  () => props.headline?.trim() || 'Transcribing your takes…',
+)
 </script>
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-    <div v-if="speech.length === 0" class="text-muted-foreground text-sm">
+    <div
+      v-if="transcribing"
+      class="border-border bg-muted/30 flex items-center gap-3 rounded-lg border px-3 py-3"
+    >
+      <v-progress-circular
+        indeterminate
+        color="primary"
+        size="20"
+        width="2"
+      />
+      <div class="min-w-0">
+        <p class="text-foreground m-0 text-sm font-medium">
+          Transcribing
+        </p>
+        <p class="text-muted-foreground m-0 mt-0.5 text-xs">
+          {{ progressLabel }}
+        </p>
+      </div>
+    </div>
+
+    <v-alert
+      v-else-if="failed && headline"
+      type="error"
+      variant="tonal"
+      rounded="lg"
+    >
+      {{ headline }}
+    </v-alert>
+
+    <div
+      v-else-if="speech.length === 0"
+      class="text-muted-foreground text-sm"
+    >
       Transcript will appear here after the agent transcribes your takes.
     </div>
 
-    <template v-else>
+    <template v-if="speech.length > 0">
       <section v-if="grouped.included.length > 0">
         <h3 class="text-foreground m-0 mb-2 text-xs font-semibold uppercase tracking-wide">
           In the cut

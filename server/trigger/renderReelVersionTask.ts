@@ -13,6 +13,7 @@ import {
   hydrateRemotionProps,
   resolve,
 } from '../services/reels/composition'
+import { ensureVersionPoster } from '../services/reels/reelPoster'
 import {
   generateStorageKey,
   isR2Configured,
@@ -133,6 +134,17 @@ export const renderReelVersionTask = task({
         await storeDirectUpload(mediaKey, buffer)
       }
 
+      const poster = await ensureVersionPoster(version.id, {
+        videoPath: outputPath,
+        force: true,
+      }).catch((error) => {
+        logger.warn('Poster extract failed', {
+          versionId: version.id,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        return null
+      })
+
       await unlink(outputPath).catch(() => undefined)
 
       const updated = await prisma.version.update({
@@ -140,6 +152,7 @@ export const renderReelVersionTask = task({
         data: {
           mediaKey,
           renderStale: false,
+          ...(poster?.posterKey ? { posterKey: poster.posterKey } : {}),
         },
       })
 
@@ -149,6 +162,9 @@ export const renderReelVersionTask = task({
       })
 
       const mediaUrl = await resolveMediaReadUrl(updated.mediaKey)
+      const posterUrl =
+        poster?.posterUrl
+        ?? (updated.posterKey ? await resolveMediaReadUrl(updated.posterKey) : null)
 
       const finishedRun = await prisma.run.update({
         where: { id: run.id },
@@ -174,6 +190,7 @@ export const renderReelVersionTask = task({
             updated.mediaKey,
             version.reel.sourceClips,
           ),
+          posterUrl,
         }),
       )
 

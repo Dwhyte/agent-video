@@ -10,7 +10,7 @@ import {
 } from "~/constants/appNav";
 
 const DRAWER_WIDTH = 227;
-const EXPAND_ON_HOVER = false;
+const EXPAND_ON_HOVER = true;
 const RAIL_WIDTH = 60;
 
 const drawerOpen = defineModel<boolean>({ default: false });
@@ -65,9 +65,7 @@ function resolveItem(
     label: item.label,
     icon: item.icon,
     link: item.to,
-    active:
-      childActive
-      || isAppNavPathActive(currentPath, item.to, item.match),
+    active: childActive || isAppNavPathActive(currentPath, item.to, item.match),
     disabled: item.disabled === true,
     badge: item.badge ?? null,
     children,
@@ -89,7 +87,11 @@ const footerItems = computed(() =>
 );
 
 const overlay = computed(() => route.meta.appSidebarOverlay === true);
-const rail = computed(() => isDesktop.value && route.meta.appSidebarRail === true);
+// const rail = computed(
+//   () => isDesktop.value && route.meta.appSidebarRail === true,
+// );
+
+const rail = true;
 
 function syncDrawerOpenState(): void {
   if (!isDesktop.value || overlay.value) {
@@ -166,7 +168,10 @@ function navItemClass(active: boolean, disabled: boolean, extra = ""): string {
       variant="text"
     >
       <template v-for="group in navGroups" :key="group.key">
-        <div v-if="group.label && !rail" class="app-section-heading px-3 pb-1 pt-2">
+        <div
+          v-if="group.label && !rail"
+          class="app-section-heading px-3 pb-1 pt-2"
+        >
           {{ group.label }}
         </div>
 

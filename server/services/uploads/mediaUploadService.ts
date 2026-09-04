@@ -12,7 +12,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
@@ -368,6 +368,36 @@ export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
 
 export function localUploadPath(storageKey: string): string {
   return join(LOCAL_UPLOAD_ROOT, storageKey)
+}
+
+async function readableToBuffer(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = []
+
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  }
+
+  return Buffer.concat(chunks)
+}
+
+export async function readUploadBuffer(storageKey: string): Promise<Buffer> {
+  if (isR2Configured()) {
+    const client = getS3Client()
+    const response = await client.send(
+      new GetObjectCommand({
+        Bucket: getR2Config().bucket,
+        Key: storageKey,
+      }),
+    )
+
+    if (!response.Body) {
+      throw new Error(`Upload object not found: ${storageKey}`)
+    }
+
+    return readableToBuffer(response.Body as Readable)
+  }
+
+  return readFile(localUploadPath(storageKey))
 }
 
 const UPLOAD_KEY_PATTERN = /^uploads\/[a-zA-Z0-9._-]+$/

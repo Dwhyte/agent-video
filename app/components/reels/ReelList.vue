@@ -13,7 +13,6 @@ import {
   reelTitle,
   reelVersionTag,
 } from "~/lib/reel-labels";
-import { isImageMedia } from "~/lib/mediaKind";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
 import type { ReelSummary } from "~/types/reel";
@@ -78,10 +77,6 @@ function thumbSrc(reel: ReelSummary): string | null {
   return reelPosterSrc(reel, localSourcePreview.urlFor(reel.id, 0));
 }
 
-function isStillPreview(reel: ReelSummary): boolean {
-  return isImageMedia(reel.mediaMimeType, thumbSrc(reel));
-}
-
 function handleRowClick(reel: ReelSummary): void {
   if (reel.status === "uploaded") {
     return;
@@ -140,18 +135,10 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                 :class="{ 'opacity-60': reelIsActive(reel) }"
               >
                 <img
-                  v-if="thumbSrc(reel) && isStillPreview(reel)"
+                  v-if="thumbSrc(reel)"
                   :src="thumbSrc(reel)!"
                   alt=""
                   class="pointer-events-none size-full object-cover"
-                />
-                <video
-                  v-else-if="thumbSrc(reel)"
-                  :src="thumbSrc(reel)!"
-                  class="pointer-events-none size-full object-cover"
-                  muted
-                  playsinline
-                  preload="metadata"
                 />
                 <v-icon
                   v-else

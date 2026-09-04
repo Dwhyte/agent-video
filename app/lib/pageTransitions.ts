@@ -1,28 +1,48 @@
 const overlappingPageTransition = { name: 'page' }
 
+const PUBLIC_CHROME_LAYOUTS = new Set(['auth', 'onboarding'])
+
+export type PageTransitionRoute = {
+  path: string
+  meta?: { layout?: unknown }
+}
+
 export function normalizeAppPath(path: string): string {
   return path.replace(/\/+$/, '') || '/'
 }
 
-/** Match the PHP app: Library swaps instantly so reel appear is the motion. */
-export function isInstantTransitionPath(path: string): boolean {
+export function isPublicChromePath(path: string): boolean {
   const current = normalizeAppPath(path)
 
-  return current === '/' || current.startsWith('/reels/')
+  return current === '/login' || current.startsWith('/onboarding')
 }
 
-export function resolvePageTransition(
-  toPath: string,
-  fromPath: string,
-  useNativeViewTransitions: boolean,
-): { name: string } | false {
-  if (
-    useNativeViewTransitions
-    || isInstantTransitionPath(toPath)
-    || isInstantTransitionPath(fromPath)
-  ) {
+export function isPublicChromeRoute(route: PageTransitionRoute): boolean {
+  const layout = route.meta?.layout
+
+  if (layout === 'app') {
     return false
   }
 
-  return overlappingPageTransition
+  if (typeof layout === 'string' && PUBLIC_CHROME_LAYOUTS.has(layout)) {
+    return true
+  }
+
+  return isPublicChromePath(route.path)
+}
+
+/** App-shell routes swap instantly so drawer/header rail changes do not fade. */
+export function isInstantTransitionPath(path: string): boolean {
+  return !isPublicChromePath(path)
+}
+
+export function resolvePageTransition(
+  to: PageTransitionRoute,
+  from: PageTransitionRoute,
+): { name: string } | false {
+  if (isPublicChromeRoute(to) || isPublicChromeRoute(from)) {
+    return overlappingPageTransition
+  }
+
+  return false
 }

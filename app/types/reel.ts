@@ -6,6 +6,7 @@ export type ReelSummary = {
   latestVersionNumber: number | null
   mediaUrl: string | null
   mediaMimeType: string | null
+  posterUrl: string | null
   createdAt: string
   updatedAt: string
   agentHeadline: string | null
@@ -35,6 +36,7 @@ export type ReelRunOverlay = {
   latestVersionNumber?: number | null
   mediaUrl?: string | null
   mediaMimeType?: string | null
+  posterUrl?: string | null
   updatedAt?: string
   runPhase?: string | null
 }
@@ -50,5 +52,6 @@ export type ReelRunBroadcastPayload = {
   reelStatus: string
   mediaUrl: string | null
   mediaMimeType: string | null
+  posterUrl: string | null
   updatedAt: string
 }

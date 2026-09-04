@@ -27,7 +27,7 @@ definePageMeta({
   layout: "app",
   middleware: ["auth"],
   appHeaderMode: "hub",
-  appSidebarRail: true,
+  appSidebarRail: false,
   appHeaderShowTitle: true,
   appHeaderFlush: true,
   appHeaderHideDefaults: true,

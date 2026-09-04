@@ -129,6 +129,7 @@ model Version {
   versionNumber     Int           @map("version_number")
   source            VersionSource
   mediaKey          String        @map("media_key")
+  posterKey         String?       @map("poster_key")
   composition       Json?
   renderStale       Boolean       @default(true) @map("render_stale")
   vidiqRefs         Json          @default("{}") @map("vidiq_refs")

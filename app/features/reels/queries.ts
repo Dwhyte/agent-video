@@ -21,14 +21,12 @@ function reusePosterUrls(
   return next.map((reel) => {
     const existing = byId.get(reel.id)
 
-    if (
-      existing?.mediaUrl &&
-      existing.latestVersionNumber === reel.latestVersionNumber
-    ) {
+    if (existing?.latestVersionNumber === reel.latestVersionNumber) {
       return {
         ...reel,
-        mediaUrl: existing.mediaUrl,
+        mediaUrl: existing.mediaUrl ?? reel.mediaUrl,
         mediaMimeType: reel.mediaMimeType ?? existing.mediaMimeType,
+        posterUrl: reel.posterUrl ?? existing.posterUrl,
       }
     }
 

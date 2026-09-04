@@ -31,6 +31,8 @@ export type PendingReelFile = {
   file: File
   previewUrl: string
   durationSeconds: number | null
+  /** false = no audio track. null = stills or the browser could not tell. */
+  hasAudio: boolean | null
   status: PendingReelFileStatus
   progress: number
 }
@@ -59,6 +61,78 @@ export function isVideoSource(file: File): boolean {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
 
   return extension === 'mov' || extension === 'mp4'
+}
+
+type VideoWithAudioHints = HTMLVideoElement & {
+  audioTracks?: { length: number }
+  mozHasAudio?: boolean
+  webkitAudioDecodedByteCount?: number
+}
+
+export async function probeVideoHasAudioTrack(
+  file: File,
+): Promise<boolean | null> {
+  if (!isVideoSource(file)) {
+    return null
+  }
+
+  return new Promise((resolve) => {
+    const video = document.createElement('video') as VideoWithAudioHints
+    const url = URL.createObjectURL(file)
+    let settled = false
+
+    const finish = (value: boolean | null): void => {
+      if (settled) {
+        return
+      }
+
+      settled = true
+      window.clearTimeout(timer)
+      URL.revokeObjectURL(url)
+      video.removeAttribute('src')
+      video.load()
+      resolve(value)
+    }
+
+    const timer = window.setTimeout(() => {
+      finish(null)
+    }, 4000)
+
+    video.preload = 'auto'
+    video.muted = true
+    video.playsInline = true
+
+    video.onloadedmetadata = () => {
+      if (typeof video.mozHasAudio === 'boolean') {
+        finish(video.mozHasAudio)
+        return
+      }
+
+      if (video.audioTracks && typeof video.audioTracks.length === 'number') {
+        finish(video.audioTracks.length > 0)
+      }
+    }
+
+    video.onloadeddata = () => {
+      if (settled) {
+        return
+      }
+
+      // Only trust a positive signal. Zero bytes often just means "not decoded yet".
+      if (
+        typeof video.webkitAudioDecodedByteCount === 'number'
+        && video.webkitAudioDecodedByteCount > 0
+      ) {
+        finish(true)
+      }
+    }
+
+    video.onerror = () => {
+      finish(null)
+    }
+
+    video.src = url
+  })
 }
 
 export async function probeVideoDuration(file: File): Promise<number | null> {
@@ -139,13 +213,17 @@ export function summarizeCaptionedSources(files: PendingReelFile[]): string {
 }
 
 export async function createPendingReelFile(file: File): Promise<PendingReelFile> {
-  const durationSeconds = await probeVideoDuration(file)
+  const [durationSeconds, hasAudio] = await Promise.all([
+    probeVideoDuration(file),
+    probeVideoHasAudioTrack(file),
+  ])
 
   return {
     id: crypto.randomUUID(),
     file,
     previewUrl: URL.createObjectURL(file),
     durationSeconds,
+    hasAudio,
     status: 'ready',
     progress: 0,
   }

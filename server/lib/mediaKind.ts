@@ -3,6 +3,10 @@ export type SourceClipMedia = {
   mimeType: string
 }
 
+export function isImageMimeType(mimeType: string | null | undefined): boolean {
+  return Boolean(mimeType?.toLowerCase().startsWith('image/'))
+}
+
 export function mimeTypeFromStorageKey(storageKey: string): string {
   const path = storageKey.split('?')[0] ?? storageKey
   const extension = path.split('.').pop()?.toLowerCase() ?? ''

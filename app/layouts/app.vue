@@ -17,8 +17,6 @@ import { useAppRealtime } from '~/composables/useAppRealtime'
 import { useUploadActivitySync } from '~/composables/useUploadActivitySync'
 import { useMe } from '~/features/auth/queries'
 import { useReelsList } from '~/features/reels/queries'
-import { isInstantTransitionPath } from '~/lib/pageTransitions'
-import { canUseViewTransitions } from '~/lib/viewTransitions'
 
 useMe()
 useAppRealtime()
@@ -28,8 +26,6 @@ useUploadActivitySync()
 onMounted(() => {
   void preloadRouteComponents('/')
 })
-
-const PAGE_CHROME_MS = 180
 
 const drawerOpen = ref(false)
 const route = useRoute()
@@ -42,29 +38,8 @@ const hideAppHeader = computed(() => Boolean(route.meta.hideAppHeader))
 const showAppHeader = computed(
   () => !hideAppHeader.value && (isDesktop.value || route.meta.hideBottomNav === true),
 )
-const hideBottomNav = ref(Boolean(route.meta.hideBottomNav))
+const hideBottomNav = computed(() => Boolean(route.meta.hideBottomNav))
 const mainScrollRef = ref<HTMLElement | null>(null)
-let chromeTimer: ReturnType<typeof setTimeout> | null = null
-
-watch(
-  () => Boolean(route.meta.hideBottomNav),
-  (hide) => {
-    if (chromeTimer) {
-      clearTimeout(chromeTimer)
-      chromeTimer = null
-    }
-
-    if (hide || canUseViewTransitions() || isInstantTransitionPath(route.path)) {
-      hideBottomNav.value = hide
-      return
-    }
-
-    chromeTimer = setTimeout(() => {
-      hideBottomNav.value = false
-      chromeTimer = null
-    }, PAGE_CHROME_MS)
-  },
-)
 
 watch(
   () => route.path,
@@ -78,12 +53,6 @@ watch(
     }
   },
 )
-
-onBeforeUnmount(() => {
-  if (chromeTimer) {
-    clearTimeout(chromeTimer)
-  }
-})
 
 function openNav(): void {
   drawerOpen.value = true

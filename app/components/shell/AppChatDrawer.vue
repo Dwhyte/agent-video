@@ -33,6 +33,20 @@ const speechLines = computed((): RemotionSpeechItem[] => {
   return composition?.tracks?.speech ?? [];
 });
 
+const latestRun = computed(() => reel.value?.latestRun ?? null);
+
+const isTranscribing = computed(() => {
+  const status = latestRun.value?.status;
+
+  return status === "queued" || status === "running";
+});
+
+watch(isTranscribing, (active) => {
+  if (active) {
+    activeTab.value = "transcript";
+  }
+});
+
 function syncDrawerOpenState(): void {
   if (!enabled.value || !isDesktop.value) {
     drawerOpen.value = false;
@@ -85,6 +99,9 @@ watch([enabled, isDesktop], syncDrawerOpenState, { immediate: true });
         v-else
         class="min-h-0 flex-1"
         :speech="speechLines"
+        :transcribing="isTranscribing"
+        :failed="latestRun?.status === 'failed'"
+        :headline="latestRun?.headline"
       />
     </div>
   </v-navigation-drawer>
