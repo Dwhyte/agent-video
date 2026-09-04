@@ -1,8 +1,15 @@
 export type RemotionPictureItem = {
   id: string
   sourceClipId: string
+  inPoint?: number
   length: number
   src: string | null
+  playbackRate?: number
+  transform?: {
+    scale: number
+    x: number
+    y: number
+  }
 }
 
 export type RemotionCaptionItem = {
@@ -12,6 +19,17 @@ export type RemotionCaptionItem = {
   text: string
   x: number
   y: number
+  fontSize?: number
+}
+
+export type RemotionSpeechItem = {
+  id: string
+  sourceClipId: string
+  start: number
+  end: number
+  text: string
+  included: boolean
+  reason?: string | null
 }
 
 export type RemotionOverlayItem = {
@@ -33,14 +51,22 @@ export type RemotionAudioItem = {
   volume: number
 }
 
+export type RemotionCaptionStyle = {
+  preset: 'house' | 'bold' | 'minimal'
+  weight: number
+  fontSize: number
+}
+
 export type RemotionInputProps = {
   schema: number
   fps: number
   size: { width: number; height: number }
   duration: number
+  captionStyle?: RemotionCaptionStyle
   tracks: {
     picture: RemotionPictureItem[]
     caption: RemotionCaptionItem[]
+    speech: RemotionSpeechItem[]
     overlay: RemotionOverlayItem[]
     audio: RemotionAudioItem[]
   }

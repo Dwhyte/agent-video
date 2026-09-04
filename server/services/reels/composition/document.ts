@@ -37,13 +37,21 @@ export function validate(document: unknown): asserts document is CompositionDocu
     throw new CompositionError('Composition tracks must be an object.')
   }
 
-  for (const track of ['picture', 'caption', 'overlay', 'audio'] as const) {
-    if (!Array.isArray(tracks[track])) {
+  const normalizedTracks = {
+    picture: tracks.picture ?? [],
+    caption: tracks.caption ?? [],
+    speech: tracks.speech ?? [],
+    overlay: tracks.overlay ?? [],
+    audio: tracks.audio ?? [],
+  }
+
+  for (const track of ['picture', 'caption', 'speech', 'overlay', 'audio'] as const) {
+    if (!Array.isArray(normalizedTracks[track])) {
       throw new CompositionError(`Composition tracks.${track} must be an array.`)
     }
   }
 
-  for (const [index, item] of tracks.picture.entries()) {
+  for (const [index, item] of normalizedTracks.picture.entries()) {
     if (
       typeof item !== 'object'
       || item === null
@@ -58,6 +66,15 @@ export function validate(document: unknown): asserts document is CompositionDocu
 export function normalize(document: CompositionDocument): CompositionDocument {
   validate(document)
 
+  const tracks = document.tracks
+  const normalizedTracks = {
+    picture: tracks.picture ?? [],
+    caption: tracks.caption ?? [],
+    speech: tracks.speech ?? [],
+    overlay: tracks.overlay ?? [],
+    audio: tracks.audio ?? [],
+  }
+
   return {
     schema: 1,
     fps: document.fps ?? 30,
@@ -66,13 +83,15 @@ export function normalize(document: CompositionDocument): CompositionDocument {
       height: document.size?.height ?? 1920,
     },
     tracks: {
-      picture: [...(document.tracks.picture ?? [])],
-      caption: [...(document.tracks.caption ?? [])],
-      overlay: [...(document.tracks.overlay ?? [])],
-      audio: [...(document.tracks.audio ?? [])],
+      picture: [...normalizedTracks.picture],
+      caption: [...normalizedTracks.caption],
+      speech: [...normalizedTracks.speech],
+      overlay: [...normalizedTracks.overlay],
+      audio: [...normalizedTracks.audio],
     },
+    captionStyle: document.captionStyle,
     locked: [...new Set(document.locked ?? [])],
-    duration: durationFromPictureTrack(document.tracks.picture ?? []),
+    duration: durationFromPictureTrack(normalizedTracks.picture),
   }
 }
 
@@ -103,6 +122,7 @@ export function compositionFromSourceClips(
     return {
       id: clip.id,
       sourceClipId: clip.id,
+      inPoint: 0,
       length: Math.round(length * 100) / 100,
     }
   })
@@ -115,6 +135,7 @@ export function compositionFromSourceClips(
     tracks: {
       picture,
       caption: [],
+      speech: [],
       overlay: [],
       audio: [],
     },

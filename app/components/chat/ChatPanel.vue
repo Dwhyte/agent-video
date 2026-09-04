@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { PinActionTag } from "@prisma/client";
 import { storeToRefs } from "pinia";
 import {
   computed,
@@ -11,27 +10,40 @@ import {
 } from "vue";
 
 import ChatMessage from "~/components/chat/ChatMessage.vue";
+import ChatMessageParts from "~/components/chat/ChatMessageParts.vue";
+import ChatStarterChips from "~/components/chat/ChatStarterChips.vue";
+import ChatToolProgress from "~/components/chat/ChatToolProgress.vue";
 import StreamingText from "~/components/chat/StreamingText.vue";
 import ThinkingReasoning from "~/components/chat/ThinkingReasoning.vue";
-import PinActionMenu from "~/components/reels/PinActionMenu.vue";
 import { useChatStream } from "~/composables/useChatStream";
 import { useChatHistory } from "~/features/chat/queries";
+import { useAgentStageStore } from "~/stores/agentStage";
 import { useReelAskStore, type AgentAskMessage } from "~/stores/reelAsk";
+
+const emit = defineEmits<{
+  captionApplied: [
+    payload: {
+      start: number;
+      versionId: string;
+      versionNumber: number;
+    },
+  ];
+}>();
 
 const { $trpc } = useNuxtApp();
 const route = useRoute();
 const askStore = useReelAskStore();
+const agentStage = useAgentStageStore();
 const chatStream = useChatStream();
 const {
   messages,
   draftText,
-  pendingPins,
   conversationId,
   versionId,
-  playheadSeconds,
-  lastEventId,
   reelId,
+  lastEventId,
 } = storeToRefs(askStore);
+const { toolProgress } = storeToRefs(agentStage);
 
 const routeReelId = computed(() => {
   const id = route.params.reelId;
@@ -50,7 +62,6 @@ const liveStreamMessageId = ref<string | null>(null);
 const threadViewportHeight = ref(0);
 const threadReady = ref(false);
 const holdLatestTurn = ref(false);
-const actionsMenuOpen = ref(false);
 const thinkingStartedAt = ref<number | null>(null);
 let threadResizeObserver: ResizeObserver | null = null;
 let streamAbort: AbortController | null = null;
@@ -64,10 +75,7 @@ const canSend = computed(
   () =>
     !isAwaitingAgent.value &&
     Boolean(versionId.value) &&
-    (draftText.value.trim() !== "" || pendingPins.value.length > 0),
-);
-const canUseActions = computed(
-  () => !isAwaitingAgent.value && Boolean(versionId.value),
+    draftText.value.trim() !== "",
 );
 const latestUserIndex = computed(() =>
   messages.value.findLastIndex((message) => message.role === "user"),
@@ -97,6 +105,22 @@ const liveAgentMinHeight = computed(() => {
   }
 
   return `${threadViewportHeight.value}px`;
+});
+
+const starterChips = computed(() => {
+  const intro = messages.value.find(
+    (message) =>
+      message.role === "agent" &&
+      message.parts.some((part) => part.type === "starter_chips"),
+  );
+
+  if (!intro || intro.role !== "agent") {
+    return [] as string[];
+  }
+
+  const chipsPart = intro.parts.find((part) => part.type === "starter_chips");
+
+  return chipsPart?.type === "starter_chips" ? chipsPart.chips : [];
 });
 
 function measureThread(): void {
@@ -259,6 +283,103 @@ function finishStreamText(text: string, reasoning?: string): void {
     reasoningSeconds: pending?.reasoningSeconds ?? elapsedThinkingSeconds(),
   });
   thinkingStartedAt.value = null;
+  agentStage.clearToolProgress();
+}
+
+function toolProgressLabel(toolName: string | null): string {
+  if (toolName === "addCaption") {
+    return "Placing caption on canvas…";
+  }
+
+  if (toolName === "runHouseCut") {
+    return "Starting house cut…";
+  }
+
+  if (toolName === "inspectReel") {
+    return "Reading reel context…";
+  }
+
+  return "Working on your edit…";
+}
+
+function handleToolStart(toolName: string | null): void {
+  agentStage.pushToolProgress(toolProgressLabel(toolName));
+}
+
+function handleToolResult(payload: {
+  toolName: string | null;
+  result: unknown;
+}): void {
+  agentStage.completeLatestToolProgress();
+
+  if (
+    payload.toolName !== "addCaption" ||
+    !payload.result ||
+    typeof payload.result !== "object"
+  ) {
+    return;
+  }
+
+  const result = payload.result as Record<string, unknown>
+
+  if (result.ok !== true || result.type !== "caption_added") {
+    return;
+  }
+
+  const caption = result.caption as Record<string, unknown> | undefined
+  const versionIdResult =
+    typeof result.versionId === "string" ? result.versionId : null
+  const versionNumber =
+    typeof result.versionNumber === "number" ? result.versionNumber : null
+
+  if (!caption || versionIdResult == null || versionNumber == null) {
+    return;
+  }
+
+  const start = typeof caption.start === "number" ? caption.start : 1
+  const text = typeof caption.text === "string" ? caption.text : ""
+  const x = typeof caption.x === "number" ? caption.x : 50
+  const y = typeof caption.y === "number" ? caption.y : 84
+  const duration =
+    typeof caption.duration === "number" ? caption.duration : 2.4
+  const fontSize =
+    typeof caption.fontSize === "number" ? caption.fontSize : undefined
+  const id = typeof caption.id === "string" ? caption.id : `cap-${Date.now()}`
+
+  agentStage.beginCaptionDraft({
+    id,
+    start,
+    duration,
+    text,
+    x,
+    y,
+    fontSize,
+    versionId: versionIdResult,
+  })
+
+  agentStage.setPendingVersionId(versionIdResult)
+
+  emit("captionApplied", {
+    start,
+    versionId: versionIdResult,
+    versionNumber,
+  })
+
+  agentStage.commitCaptionDraft(versionIdResult)
+
+  askStore.appendAgentParts([
+    {
+      type: 'caption_preview',
+      captionId: id,
+      text,
+      start,
+    },
+    {
+      type: 'version',
+      versionNumber,
+      versionId: versionIdResult,
+    },
+  ])
 }
 
 async function promptAgentStub(message: string): Promise<void> {
@@ -278,9 +399,45 @@ async function promptAgentStub(message: string): Promise<void> {
   }
 }
 
+function streamHandlers(message: string) {
+  return {
+    onDelta: applyStreamDelta,
+    onReasoningDelta: applyReasoningDelta,
+    onReasoningEnd: () => {
+      markReasoningSettled();
+    },
+    onToolStart: handleToolStart,
+    onToolResult: handleToolResult,
+    onDone: (payload: {
+      conversationId: string
+      triggerSessionId?: string | null
+      lastEventId?: string
+      text: string
+      reasoning: string
+    }) => {
+      conversationId.value = payload.conversationId;
+      askStore.setStreamSession({
+        triggerSessionId: payload.triggerSessionId ?? null,
+        lastEventId: payload.lastEventId ?? null,
+      });
+      finishStreamText(payload.text, payload.reasoning);
+    },
+    onError: (_msg: string, status?: number) => {
+      if (status === 503 || status === 401) {
+        void promptAgentStub(message);
+        return;
+      }
+
+      askStore.resolvePendingAgent("Could not reach the assistant.", null);
+      agentStage.clearToolProgress();
+    },
+  };
+}
+
 async function promptAgentStream(message: string): Promise<void> {
   stopActiveStream();
   streamAbort = new AbortController();
+  agentStage.clearToolProgress();
 
   await chatStream.sendMessage(
     {
@@ -289,29 +446,7 @@ async function promptAgentStream(message: string): Promise<void> {
       reelId: reelId.value,
       lastEventId: lastEventId.value,
     },
-    {
-      onDelta: applyStreamDelta,
-      onReasoningDelta: applyReasoningDelta,
-      onReasoningEnd: () => {
-        markReasoningSettled();
-      },
-      onDone: (payload) => {
-        conversationId.value = payload.conversationId;
-        askStore.setStreamSession({
-          triggerSessionId: payload.triggerSessionId ?? null,
-          lastEventId: payload.lastEventId ?? null,
-        });
-        finishStreamText(payload.text, payload.reasoning);
-      },
-      onError: (_message, status) => {
-        if (status === 503 || status === 401) {
-          void promptAgentStub(message);
-          return;
-        }
-
-        askStore.resolvePendingAgent("Could not reach the assistant.", null);
-      },
-    },
+    streamHandlers(message),
     { signal: streamAbort.signal },
   );
 }
@@ -323,63 +458,28 @@ async function promptAgent(message: string): Promise<void> {
   await promptAgentStream(message);
 }
 
-async function submitRevisionPins(userMessage: {
-  text: string | null;
-  pins: Array<{ timestampStart: number; actionTag: PinActionTag }>;
-}): Promise<void> {
-  if (!reelId.value || !versionId.value) {
-    askStore.resolvePendingAgent(
-      "Select a version before running actions.",
-      null,
-    );
+function submitComposer(textOverride?: string): void {
+  if (isAwaitingAgent.value || !versionId.value) {
     return;
   }
 
-  askStore.pushAgentMessage({
-    text: "Running signature…",
-    pending: true,
-  });
-
-  try {
-    for (const pin of userMessage.pins) {
-      await $trpc.pins.create.mutate({
-        reelId: reelId.value,
-        versionId: versionId.value,
-        timestampStart: pin.timestampStart,
-        actionTag: pin.actionTag,
-        note: userMessage.text ?? undefined,
-      });
-    }
-
-    await $trpc.reels.submitRevisionBatch.mutate({ reelId: reelId.value });
-  } catch {
-    askStore.resolvePendingAgent("Could not start the revision run.", null);
-  }
-}
-
-function submitComposer(): void {
-  if (!canSend.value) {
-    return;
+  if (textOverride) {
+    draftText.value = textOverride;
   }
 
   const result = askStore.submitComposer();
 
-  if (!result.userMessage) {
+  if (!result.userMessage?.text) {
     return;
   }
 
   holdLatestTurn.value = true;
-
-  if (result.triggersRun) {
-    void submitRevisionPins(result.userMessage);
-  } else if (result.userMessage.text) {
-    thinkingStartedAt.value = Date.now();
-    askStore.pushAgentMessage({
-      text: "",
-      pending: true,
-    });
-    void promptAgent(result.userMessage.text);
-  }
+  thinkingStartedAt.value = Date.now();
+  askStore.pushAgentMessage({
+    text: "",
+    pending: true,
+  });
+  void promptAgent(result.userMessage.text);
 
   nextTick(() => {
     revealLatestTurn();
@@ -395,24 +495,20 @@ function onComposerKeydown(event: KeyboardEvent): void {
   submitComposer();
 }
 
-function onActionSelect(payload: {
-  actionTag: PinActionTag;
-  timestampStart: number;
-}): void {
-  askStore.attachPin(payload);
-  actionsMenuOpen.value = false;
+function onStarterChip(chip: string): void {
+  submitComposer(chip);
 }
 
 async function resumeInFlightTurn(): Promise<void> {
-  const pendingAgent = messages.value.find(
+  const pendingAgentMessage = messages.value.find(
     (message) => message.role === "agent" && message.pending,
   );
 
-  if (!conversationId.value || !pendingAgent) {
+  if (!conversationId.value || !pendingAgentMessage) {
     return;
   }
 
-  liveStreamMessageId.value = pendingAgent.id;
+  liveStreamMessageId.value = pendingAgentMessage.id;
   thinkingStartedAt.value ??= Date.now();
   stopActiveStream();
   streamAbort = new AbortController();
@@ -428,6 +524,8 @@ async function resumeInFlightTurn(): Promise<void> {
       onReasoningEnd: () => {
         markReasoningSettled();
       },
+      onToolStart: handleToolStart,
+      onToolResult: handleToolResult,
       onDone: (payload) => {
         askStore.setStreamSession({
           triggerSessionId: payload.triggerSessionId ?? null,
@@ -462,19 +560,18 @@ function applyHistory(id: string): void {
     return;
   }
 
-  if (thread.messages.length > 0) {
-    askStore.hydrateThread({
-      ...thread,
-      reelId: id,
-    });
-    return;
-  }
-
   conversationId.value = thread.conversationId;
   askStore.setStreamSession({
     triggerSessionId: thread.triggerSessionId,
     lastEventId: thread.lastEventId,
   });
+
+  if (thread.messages.length > 0) {
+    askStore.hydrateThread({
+      ...thread,
+      reelId: id,
+    });
+  }
 }
 
 watch(
@@ -490,6 +587,7 @@ watch(
     if (appliedHistoryFor !== id) {
       holdLatestTurn.value = false;
       askStore.prepareReel(id);
+      agentStage.resetForReel();
       threadReady.value = false;
     }
 
@@ -538,15 +636,7 @@ onBeforeUnmount(() => {
       class="min-h-0 flex-1 overflow-y-auto overflow-anchor-none px-4 py-4 scroll-pt-6"
       :class="threadReady ? undefined : 'invisible'"
     >
-      <div
-        v-if="messages.length === 0"
-        class="text-muted-foreground flex h-full flex-col items-center justify-center text-center text-sm"
-      >
-        No chats yet.
-      </div>
-
       <TransitionGroup
-        v-else
         :name="threadReady ? 'chat-message' : undefined"
         tag="div"
         class="flex min-h-full flex-col justify-end gap-5"
@@ -573,12 +663,28 @@ onBeforeUnmount(() => {
 
           <template v-else-if="message.role === 'agent'">
             <div class="flex flex-col gap-2">
+              <ChatToolProgress
+                v-if="message.pending && toolProgress.length > 0"
+                :items="toolProgress"
+              />
               <ThinkingReasoning
                 v-if="message.pending || message.reasoning"
                 :reasoning="message.reasoning"
                 :pending="message.pending && !message.text"
                 :elapsed-seconds="message.reasoningSeconds"
               />
+              <ChatMessageParts
+                v-if="message.parts.length > 0"
+                :parts="message.parts"
+              >
+                <template #starter-chips="{ chips }">
+                  <ChatStarterChips
+                    :chips="chips"
+                    :disabled="isAwaitingAgent"
+                    @select="onStarterChip"
+                  />
+                </template>
+              </ChatMessageParts>
               <StreamingText
                 v-if="message.text"
                 :text="message.text"
@@ -596,6 +702,13 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="shrink-0 px-3 pb-3">
+      <ChatStarterChips
+        v-if="starterChips.length > 0 && !isAwaitingAgent"
+        class="mb-2 px-1"
+        :chips="starterChips"
+        @select="onStarterChip"
+      />
+
       <div class="bg-muted flex flex-col gap-2 rounded-3xl px-4 pt-3.5 pb-2.5">
         <v-textarea
           v-model="draftText"
@@ -606,38 +719,14 @@ onBeforeUnmount(() => {
           variant="plain"
           hide-details
           density="compact"
-          placeholder="Ask me anything..."
+          placeholder="Ask for a change..."
           aria-label="Message"
           class="chat-composer-field"
           :disabled="isAwaitingAgent || !versionId"
           @keydown="onComposerKeydown"
         />
 
-        <div class="flex items-center justify-between">
-          <PinActionMenu
-            v-model="actionsMenuOpen"
-            :timestamp-start="playheadSeconds"
-            :disabled="!canUseActions"
-            location="top start"
-            @select="onActionSelect"
-          >
-            <template #activator="{ props: activatorProps }">
-              <v-btn
-                v-bind="activatorProps"
-                variant="text"
-                density="comfortable"
-                rounded="lg"
-                class="text-foreground text-none"
-                :disabled="!canUseActions"
-              >
-                <template #prepend>
-                  <v-icon icon="lucide:plus" size="18" />
-                </template>
-                Actions
-              </v-btn>
-            </template>
-          </PinActionMenu>
-
+        <div class="flex items-center justify-end">
           <v-btn
             icon
             variant="flat"
@@ -647,7 +736,7 @@ onBeforeUnmount(() => {
             :color="canSend ? 'primary' : 'foreground/10'"
             aria-label="Send"
             :disabled="!canSend"
-            @click="submitComposer"
+            @click="submitComposer()"
           >
             <v-icon icon="lucide:arrow-up" size="18" />
           </v-btn>

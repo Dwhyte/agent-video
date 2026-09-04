@@ -138,3 +138,38 @@ export async function broadcastReelRunUpdated(
     payload as unknown as Record<string, unknown>,
   )
 }
+
+export type ReelVersionUpdatedPayload = {
+  reelId: string
+  versionId: string
+  versionNumber: number
+  reelStatus: string
+  updatedAt: string
+}
+
+export function buildReelVersionUpdatedPayload(input: {
+  reelId: string
+  versionId: string
+  versionNumber: number
+  reelStatus: string
+}): ReelVersionUpdatedPayload {
+  return {
+    reelId: input.reelId,
+    versionId: input.versionId,
+    versionNumber: input.versionNumber,
+    reelStatus: input.reelStatus,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export async function broadcastReelVersionUpdated(
+  userId: string,
+  reelId: string,
+  payload: ReelVersionUpdatedPayload,
+): Promise<void> {
+  await broadcastToChannels(
+    [userChannel(userId), reelChannel(reelId)],
+    'ReelVersionUpdated',
+    payload as unknown as Record<string, unknown>,
+  )
+}

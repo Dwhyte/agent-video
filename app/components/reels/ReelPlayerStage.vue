@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { PinActionTag } from '@prisma/client'
-import ReelPlayerHud, { type HudPin } from '~/components/reels/ReelPlayerHud.vue'
+import AgentSelectionOverlay from '~/components/reels/AgentSelectionOverlay.vue'
+import ReelPlayerHud from '~/components/reels/ReelPlayerHud.vue'
 import { isImageMedia } from '~/lib/mediaKind'
 import { posterSeekSeconds } from '~/lib/reelPlayerPoster'
 import type { RemotionInputProps } from '~/remotion/types'
+import { useAgentStageStore } from '~/stores/agentStage'
 
 const PlayerViewWrapper = defineAsyncComponent(
   () => import('~/remotion/PlayerViewWrapper.vue'),
@@ -19,8 +20,8 @@ const props = defineProps<{
   durationSeconds: number
   status: string
   disabled?: boolean
-  pins?: HudPin[]
   remotionInputProps?: RemotionInputProps | null
+  captionDragEnabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,8 +29,13 @@ const emit = defineEmits<{
   playingChange: [playing: boolean]
   mutedChange: [muted: boolean]
   durationChange: [seconds: number]
-  pinSelect: [payload: { actionTag: PinActionTag; timestampStart: number }]
+  captionDragEnd: [
+    payload: { id: string; x: number; y: number; versionId?: string },
+  ]
 }>()
+
+const agentStage = useAgentStageStore()
+const { captionDraft } = storeToRefs(agentStage)
 
 const videoRef = ref<HTMLVideoElement | null>(null)
 const remotionRef = ref<InstanceType<typeof PlayerViewWrapper> | null>(null)
@@ -39,9 +45,7 @@ const isPlaying = ref(false)
 const isMuted = ref(false)
 const resolvedDuration = ref(props.durationSeconds)
 const isPointerOver = ref(false)
-const isPinMenuOpen = ref(false)
 const isScrubbing = ref(false)
-const wasPlayingBeforePinMenu = ref(false)
 const coverDismissed = ref(false)
 const coverVideoRef = ref<HTMLVideoElement | null>(null)
 
@@ -55,10 +59,6 @@ const isStill = computed(
   () => !usesRemotion.value && isImageMedia(props.mediaMimeType, props.mediaUrl),
 )
 const hasStage = computed(() => usesRemotion.value || Boolean(props.mediaUrl))
-const canPin = computed(
-  () => props.status === 'ready' && !props.disabled && !isStill.value,
-)
-const hudPins = computed(() => props.pins ?? [])
 const showStageCover = computed(
   () =>
     !coverDismissed.value &&
@@ -70,10 +70,6 @@ const showStageCover = computed(
 const isHudVisible = computed(() => {
   if (isProcessing.value || !hasStage.value || isStill.value) {
     return false
-  }
-
-  if (isPinMenuOpen.value) {
-    return true
   }
 
   if (isScrubbing.value) {
@@ -137,7 +133,7 @@ function clearHideHudTimer(): void {
 function scheduleHideHud(): void {
   clearHideHudTimer()
 
-  if (!isPlaying.value || isPinMenuOpen.value) {
+  if (!isPlaying.value || isScrubbing.value) {
     return
   }
 
@@ -153,35 +149,11 @@ function onPointerEnter(): void {
 }
 
 function onPointerLeave(): void {
-  if (!isPlaying.value || isPinMenuOpen.value) {
+  if (!isPlaying.value) {
     return
   }
 
   scheduleHideHud()
-}
-
-function onPinMenuOpen(open: boolean): void {
-  isPinMenuOpen.value = open
-
-  if (open) {
-    clearHideHudTimer()
-    wasPlayingBeforePinMenu.value = isPlaying.value
-    pause()
-
-    return
-  }
-
-  if (wasPlayingBeforePinMenu.value) {
-    togglePlay()
-  }
-
-  wasPlayingBeforePinMenu.value = false
-
-  if (isPlaying.value) {
-    isPointerOver.value = true
-  } else if (!isPointerOver.value) {
-    scheduleHideHud()
-  }
 }
 
 function onTimeUpdate(seconds: number): void {
@@ -202,7 +174,7 @@ function onPlayingChange(playing: boolean): void {
   emit('playingChange', playing)
 
   if (playing) {
-    if (!isPointerOver.value && !isPinMenuOpen.value) {
+    if (!isPointerOver.value) {
       scheduleHideHud()
     }
   } else {
@@ -331,12 +303,27 @@ function seekTo(seconds: number): void {
   onTimeUpdate(clamped)
 }
 
-function onScrub(value: number): void {
-  seekTo(value)
+function onCaptionPositionUpdate(x: number, y: number): void {
+  agentStage.updateCaptionDraftPosition(x, y)
 }
 
-function onPinSelect(payload: { actionTag: PinActionTag; timestampStart: number }): void {
-  emit('pinSelect', payload)
+function onCaptionDragEnd(payload: { x: number; y: number }): void {
+  const draft = captionDraft.value
+
+  if (!draft) {
+    return
+  }
+
+  emit('captionDragEnd', {
+    id: draft.id,
+    x: payload.x,
+    y: payload.y,
+    versionId: draft.versionId,
+  })
+}
+
+function onScrub(value: number): void {
+  seekTo(value)
 }
 
 function onCoverVideoReady(): void {
@@ -357,7 +344,6 @@ defineExpose({
   currentTime,
   isPlaying,
   isMuted,
-  canPin,
   pause,
   togglePlay,
   stepBack,
@@ -439,16 +425,24 @@ defineExpose({
         Preview
       </v-chip>
 
+      <AgentSelectionOverlay
+        v-if="captionDraft && !captionDraft.committed"
+        :x="captionDraft.x"
+        :y="captionDraft.y"
+        :text="captionDraft.text"
+        :committed="captionDraft.committed"
+        :draggable="captionDragEnabled !== false"
+        @update:x="(value) => onCaptionPositionUpdate(value, captionDraft?.y ?? 84)"
+        @update:y="(value) => onCaptionPositionUpdate(captionDraft?.x ?? 50, value)"
+        @drag-end="onCaptionDragEnd"
+      />
+
       <ReelPlayerHud
         v-if="hasStage && !isProcessing && !isStill"
         :visible="isHudVisible"
         :current-time="currentTime"
         :duration="resolvedDuration"
-        :can-pin="canPin"
-        :pins="hudPins"
         @scrub="onScrub"
-        @pin-select="onPinSelect"
-        @pin-menu-open="onPinMenuOpen"
         @scrubbing-change="isScrubbing = $event"
       />
 

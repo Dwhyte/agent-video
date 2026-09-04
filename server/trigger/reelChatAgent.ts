@@ -4,13 +4,17 @@ import { anthropic } from '@ai-sdk/anthropic'
 import { z } from 'zod'
 
 import {
+  buildAssistantPartsFromUIMessage,
   buildChatSystemPrompt,
   CHAT_MODEL,
   CHAT_INSTRUCTIONS,
   loadReelContext,
   persistAssistantChatTurn,
 } from '../services/ai/chatAgent'
+import { runHouseCut } from '../services/ai/reelChatIntro'
+import { addCaptionRevision } from '../services/reels/addCaptionRevision'
 import { applyMappedPinRevision } from '../services/reels/applyMappedPinRevision'
+import { isServiceError } from '../lib/ServiceError'
 
 const clientDataSchema = z.object({
   userId: z.string().uuid(),
@@ -18,34 +22,138 @@ const clientDataSchema = z.object({
   reelId: z.string().min(1).optional(),
 })
 
-const reelChatLocal = chat.local<z.infer<typeof clientDataSchema>>({
+type ReelChatClientData = z.infer<typeof clientDataSchema>
+
+const reelChatLocal = chat.local<ReelChatClientData>({
   id: 'reel-chat-context',
 })
+
+function bindReelChatLocal(clientData?: ReelChatClientData): void {
+  if (!clientData) {
+    return
+  }
+
+  reelChatLocal.userId = clientData.userId
+  reelChatLocal.conversationId = clientData.conversationId
+  reelChatLocal.reelId = clientData.reelId
+}
+
+function resolveSessionReel():
+  | { ok: true; userId: string; reelId: string }
+  | { ok: false; error: string } {
+  const session = reelChatLocal.get()
+  const userId = session.userId?.trim()
+  const reelId = session.reelId?.trim()
+
+  if (!userId || !reelId) {
+    return { ok: false, error: 'Missing reel context.' }
+  }
+
+  return { ok: true, userId, reelId }
+}
+
+function toolError(error: unknown, fallback: string): { ok: false; error: string } {
+  if (isServiceError(error)) {
+    return { ok: false, error: error.message }
+  }
+
+  if (error instanceof Error && error.message.trim() !== '') {
+    return { ok: false, error: error.message }
+  }
+
+  return { ok: false, error: fallback }
+}
 
 const tools = {
   inspectReel: tool({
     description: 'Return a concise summary of the reel the user is editing.',
-    inputSchema: z.object({
-      reelId: z.string().min(1).optional(),
-    }),
-    execute: async ({ reelId }) => {
-      const clientData = reelChatLocal.get()
-      const resolvedReelId = reelId ?? clientData?.reelId
+    inputSchema: z.object({}),
+    execute: async () => {
+      const session = resolveSessionReel()
 
-      if (!clientData?.userId || !resolvedReelId) {
+      if (!session.ok) {
         return 'No reel is in context for this chat.'
       }
 
-      const contextText = await loadReelContext(clientData.userId, resolvedReelId)
+      const contextText = await loadReelContext(session.userId, session.reelId)
 
       return contextText ?? 'Reel not found or not accessible.'
+    },
+  }),
+  addCaption: tool({
+    description:
+      'Add on-screen caption text to the latest reel version at a specific time and position. Uses the reel open in this chat — do not pass a reel id or name.',
+    inputSchema: z.object({
+      text: z.string().min(1).max(500),
+      start: z.number().min(0).optional(),
+      duration: z.number().min(0.8).max(30).optional(),
+      x: z.number().min(0).max(100).optional(),
+      y: z.number().min(0).max(100).optional(),
+      fontSize: z.number().min(12).max(200).optional(),
+    }),
+    execute: async (input) => {
+      const session = resolveSessionReel()
+
+      if (!session.ok) {
+        return session
+      }
+
+      try {
+        const result = await addCaptionRevision(session.userId, {
+          reelId: session.reelId,
+          text: input.text,
+          start: input.start,
+          duration: input.duration,
+          x: input.x,
+          y: input.y,
+          fontSize: input.fontSize,
+        })
+
+        if (!result.ok) {
+          return result
+        }
+
+        return {
+          ok: true,
+          type: 'caption_added',
+          caption: result.caption,
+          versionNumber: result.versionNumber,
+          versionId: result.versionId,
+        }
+      } catch (error) {
+        return toolError(error, 'Could not add the caption.')
+      }
+    },
+  }),
+  runHouseCut: tool({
+    description:
+      'Start the house-style first pass cut for this reel using the SignatureBook profile.',
+    inputSchema: z.object({}),
+    execute: async () => {
+      const session = resolveSessionReel()
+
+      if (!session.ok) {
+        return session
+      }
+
+      try {
+        const result = await runHouseCut(session.userId, session.reelId)
+
+        return {
+          ok: true,
+          type: 'house_cut_started',
+          reelId: session.reelId,
+          status: result.status,
+        }
+      } catch (error) {
+        return toolError(error, 'Could not start the cut.')
+      }
     },
   }),
   applyMappedPin: tool({
     description:
       'Apply a single mapped pin to the latest reel version and create the next revision version when mappable.',
     inputSchema: z.object({
-      reelId: z.string().min(1),
       actionTag: z.enum([
         'trim',
         'retime_speed',
@@ -58,27 +166,36 @@ const tools = {
       note: z.string().max(500).nullish(),
     }),
     execute: async (input) => {
-      const clientData = reelChatLocal.get()
+      const session = resolveSessionReel()
 
-      if (!clientData?.userId) {
+      if (!session.ok) {
         return { ok: false, error: 'Missing chat user context.' }
       }
 
-      const result = await applyMappedPinRevision(clientData.userId, input)
+      try {
+        const result = await applyMappedPinRevision(session.userId, {
+          reelId: session.reelId,
+          actionTag: input.actionTag,
+          timestampStart: input.timestampStart,
+          note: input.note,
+        })
 
-      if (result.status === 'unmapped') {
+        if (result.status === 'unmapped') {
+          return {
+            ok: true,
+            mapped: false,
+            reason: result.reason,
+          }
+        }
+
         return {
           ok: true,
-          mapped: false,
-          reason: result.reason,
+          mapped: true,
+          versionNumber: result.versionNumber,
+          versionId: result.versionId,
         }
-      }
-
-      return {
-        ok: true,
-        mapped: true,
-        versionNumber: result.versionNumber,
-        versionId: result.versionId,
+      } catch (error) {
+        return toolError(error, 'Could not apply that pin.')
       }
     },
   }),
@@ -109,16 +226,15 @@ export const reelChatAgent = chat
     uiMessageStreamOptions: {
       sendReasoning: true,
     },
-    onBoot: async () => {
+    onBoot: async ({ clientData }) => {
       reelChatLocal.init({
-        userId: '',
-        conversationId: '',
+        userId: clientData?.userId ?? '',
+        conversationId: clientData?.conversationId ?? '',
+        reelId: clientData?.reelId,
       })
     },
     onTurnStart: async ({ clientData }) => {
-      if (clientData) {
-        Object.assign(reelChatLocal, clientData)
-      }
+      bindReelChatLocal(clientData)
     },
     onTurnComplete: async ({ clientData, responseMessage }) => {
       const conversationId = clientData?.conversationId
@@ -131,7 +247,12 @@ export const reelChatAgent = chat
       const reasoning = reasoningFromUIMessage(responseMessage)
 
       if (text !== '') {
-        await persistAssistantChatTurn(conversationId, text, { reasoning })
+        const parts = buildAssistantPartsFromUIMessage(responseMessage)
+
+        await persistAssistantChatTurn(conversationId, text, {
+          reasoning,
+          parts: parts.length > 0 ? parts : null,
+        })
       }
     },
     run: async ({ messages, tools: turnTools, signal, clientData }) => {

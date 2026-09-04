@@ -5,6 +5,10 @@ import { anthropic } from '@ai-sdk/anthropic'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { signatureLabelForReel } from '../signature/resolveSignatureBook'
+import {
+  buildReelIntroMessage,
+  loadReelFootageSummary,
+} from './reelChatIntro'
 
 export const CHAT_MODEL = 'claude-sonnet-4-6'
 
@@ -16,7 +20,14 @@ Write replies in clean Markdown that is easy to scan:
 - Prefer short bullet lists (- item) over long paragraphs.
 - Bold key terms with **double asterisks**.
 - Close with one short line when it helps the reader act next.
-- Do not produce a single wall of text.`
+- Do not produce a single wall of text.
+
+When the user asks to add or change on-screen text, call addCaption with the exact words.
+Default caption placement is lower third (x: 50, y: 84) unless they specify otherwise.
+If they omit a time, use start: 1.0 seconds.
+Never pass a reel id or reel name into tools — the open reel is already bound to this chat.
+
+When they ask for a house cut or first pass, call runHouseCut.`
 
 const STUB_REPLY =
   'I can help with reel edits once the assistant API key is configured. Ask about pacing, captions, or structure in the meantime.'
@@ -102,10 +113,12 @@ export async function loadReelContext(
     reel.runs[0] ?? null,
   )
   const lines = [
+    `Reel id: ${reel.id}`,
     `Name: ${reel.name?.trim() || 'Untitled reel'}`,
     `Status: ${reel.status}`,
     `Source clips: ${reel._count.sourceClips}`,
     `Assets: ${reel._count.assets}`,
+    'This reel is already bound to the chat. Tool calls must not pass a reel id or name.',
   ]
 
   if (signatureLabel) {
@@ -150,11 +163,128 @@ export async function buildChatSystemPrompt(
     : CHAT_INSTRUCTIONS
 }
 
+export type ChatMessagePart =
+  | { type: 'starter_chips'; chips: string[] }
+  | { type: 'tool_progress'; label: string; done?: boolean }
+  | { type: 'caption_preview'; captionId: string; text: string; start: number }
+  | { type: 'version'; versionNumber: number; versionId: string }
+
+type UIMessagePart = Record<string, unknown>
+
+function readToolResult(part: UIMessagePart): unknown {
+  if ('output' in part && part.output != null) {
+    return part.output
+  }
+
+  if ('result' in part && part.result != null) {
+    return part.result
+  }
+
+  return null
+}
+
+function readToolName(part: UIMessagePart): string | null {
+  if (typeof part.toolName === 'string' && part.toolName !== '') {
+    return part.toolName
+  }
+
+  if (typeof part.type === 'string' && part.type.startsWith('tool-')) {
+    return part.type.slice('tool-'.length)
+  }
+
+  return null
+}
+
+function partsFromToolResult(
+  toolName: string | null,
+  result: unknown,
+): ChatMessagePart[] {
+  if (!result || typeof result !== 'object') {
+    return []
+  }
+
+  const payload = result as Record<string, unknown>
+
+  if (toolName === 'addCaption' && payload.ok === true && payload.type === 'caption_added') {
+    const caption = payload.caption as Record<string, unknown> | undefined
+    const versionNumber = payload.versionNumber
+    const versionId = payload.versionId
+
+    if (
+      !caption
+      || typeof caption.id !== 'string'
+      || typeof caption.text !== 'string'
+      || typeof caption.start !== 'number'
+      || typeof versionNumber !== 'number'
+      || typeof versionId !== 'string'
+    ) {
+      return []
+    }
+
+    return [
+      {
+        type: 'caption_preview',
+        captionId: caption.id,
+        text: caption.text,
+        start: caption.start,
+      },
+      {
+        type: 'version',
+        versionNumber,
+        versionId,
+      },
+    ]
+  }
+
+  return []
+}
+
+export function buildAssistantPartsFromUIMessage(message: {
+  parts?: UIMessagePart[]
+}): ChatMessagePart[] {
+  const merged: ChatMessagePart[] = []
+
+  for (const part of message.parts ?? []) {
+    const type = typeof part.type === 'string' ? part.type : ''
+
+    if (
+      type === 'tool-invocation'
+      || type === 'tool-result'
+      || type.startsWith('tool-')
+    ) {
+      const toolName = readToolName(part)
+      const result = readToolResult(part)
+      const next = partsFromToolResult(toolName, result)
+
+      for (const item of next) {
+        const exists = merged.some((existing) => {
+          if (item.type === 'version' && existing.type === 'version') {
+            return existing.versionId === item.versionId
+          }
+
+          if (item.type === 'caption_preview' && existing.type === 'caption_preview') {
+            return existing.captionId === item.captionId
+          }
+
+          return false
+        })
+
+        if (!exists) {
+          merged.push(item)
+        }
+      }
+    }
+  }
+
+  return merged
+}
+
 export type ReelChatHistoryMessage = {
   id: string
   role: 'user' | 'assistant'
   content: string
   reasoning: string | null
+  parts: ChatMessagePart[] | null
   createdAt: Date
 }
 
@@ -232,39 +362,62 @@ export async function ensureConversation(
 export async function loadReelChatHistory(
   userId: string,
   reelId: string,
-): Promise<ReelChatHistory | null> {
-  const conversation = await prisma.conversation.findFirst({
-    where: { userId, reelId },
+): Promise<ReelChatHistory> {
+  const conversation = await ensureConversation(userId, { reelId })
+
+  let messages = await prisma.conversationMessage.findMany({
+    where: { conversationId: conversation.id },
+    orderBy: { createdAt: 'asc' },
     select: {
       id: true,
-      triggerSessionId: true,
-      lastEventId: true,
-      messages: {
-        orderBy: { createdAt: 'asc' },
-        select: {
-          id: true,
-          role: true,
-          content: true,
-          reasoning: true,
-          createdAt: true,
-        },
-      },
+      role: true,
+      content: true,
+      reasoning: true,
+      parts: true,
+      createdAt: true,
     },
   })
 
-  if (!conversation) {
-    return null
+  if (messages.length === 0) {
+    const summary = await loadReelFootageSummary(reelId)
+    const intro = buildReelIntroMessage(summary)
+    const created = await prisma.conversationMessage.create({
+      data: {
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: intro,
+        parts: [
+          {
+            type: 'starter_chips',
+            chips: ['Add a caption', 'Cut the usual', 'Make it 15s'],
+          },
+        ],
+      },
+      select: {
+        id: true,
+        role: true,
+        content: true,
+        reasoning: true,
+        parts: true,
+        createdAt: true,
+      },
+    })
+
+    messages = [created]
   }
 
   return {
     conversationId: conversation.id,
     triggerSessionId: conversation.triggerSessionId,
     lastEventId: conversation.lastEventId,
-    messages: conversation.messages.map((message) => ({
+    messages: messages.map((message) => ({
       id: message.id,
       role: message.role === 'assistant' ? 'assistant' : 'user',
       content: message.content,
       reasoning: message.role === 'assistant' ? message.reasoning : null,
+      parts: Array.isArray(message.parts)
+        ? (message.parts as ChatMessagePart[])
+        : null,
       createdAt: message.createdAt,
     })),
   }
@@ -308,7 +461,10 @@ export async function loadLatestAssistantTurn(conversationId: string): Promise<{
 export async function persistAssistantChatTurn(
   conversationId: string,
   text: string,
-  extras?: { reasoning?: string | null },
+  extras?: {
+    reasoning?: string | null
+    parts?: ChatMessagePart[] | null
+  },
 ): Promise<void> {
   const trimmed = text.trim()
 
@@ -324,6 +480,7 @@ export async function persistAssistantChatTurn(
       role: 'assistant',
       content: trimmed,
       reasoning,
+      parts: extras?.parts ?? undefined,
     },
   })
 

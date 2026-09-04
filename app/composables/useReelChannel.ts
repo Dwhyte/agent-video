@@ -1,6 +1,10 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
-import type { ReelRunBroadcastPayload, ReelRealtimeEvent } from '~/types/realtime'
+import type {
+  ReelRunBroadcastPayload,
+  ReelRealtimeEvent,
+  ReelVersionBroadcastPayload,
+} from '~/types/realtime'
 
 export function useReelChannel(
   reelId: MaybeRefOrGetter<string | null | undefined>,
@@ -36,6 +40,16 @@ export function useReelChannel(
           onEvent({
             type: 'ReelRunUpdated',
             payload: message.payload as ReelRunBroadcastPayload,
+          })
+        },
+      )
+      .on(
+        'broadcast',
+        { event: 'ReelVersionUpdated' },
+        (message) => {
+          onEvent({
+            type: 'ReelVersionUpdated',
+            payload: message.payload as ReelVersionBroadcastPayload,
           })
         },
       )

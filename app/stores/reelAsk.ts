@@ -21,6 +21,12 @@ export type UserAskMessage = {
   createdAt: number
 }
 
+export type ChatMessagePart =
+  | { type: 'starter_chips'; chips: string[] }
+  | { type: 'tool_progress'; label: string; done?: boolean }
+  | { type: 'caption_preview'; captionId: string; text: string; start: number }
+  | { type: 'version'; versionNumber: number; versionId: string }
+
 export type AgentAskMessage = {
   id: string
   role: 'agent'
@@ -28,6 +34,7 @@ export type AgentAskMessage = {
   reasoning: string
   reasoningSeconds: number | null
   versionNumber: number | null
+  parts: ChatMessagePart[]
   pending: boolean
   createdAt: number
 }
@@ -67,60 +74,13 @@ function toMillis(value: Date | string | number | null | undefined): number {
   return Number.isNaN(parsed) ? Date.now() : parsed
 }
 
-export function buildAskSeedFromReel(input: {
+export function buildAskSeedFromReel(_input: {
   reelId: string
   versionNumber: number | null
   versionCreatedAt?: Date | string | null
   openPins: ReelPinSeed[]
 }): AskThreadSeed[] {
-  if (input.openPins.length === 0 && input.versionNumber === null) {
-    return []
-  }
-
-  const seed: AskThreadSeed[] = []
-
-  if (input.openPins.length > 0) {
-    const firstPin = input.openPins[0]!
-    const earliestPin = input.openPins.reduce((oldest, pin) => {
-      if (!pin.createdAt) {
-        return oldest
-      }
-
-      if (!oldest.createdAt) {
-        return pin
-      }
-
-      return toMillis(pin.createdAt) < toMillis(oldest.createdAt) ? pin : oldest
-    }, firstPin)
-
-    seed.push({
-      id: `ask-${input.reelId}-seed-user`,
-      role: 'user',
-      text: input.openPins.find((pin) => pin.note)?.note ?? null,
-      pins: input.openPins.map((pin) => ({
-        id: pin.id,
-        timestampStart: pin.timestampStart,
-        actionTag: pin.actionTag,
-      })),
-      versionNumber: null,
-      pending: false,
-      createdAt: toMillis(earliestPin.createdAt),
-    })
-  }
-
-  if (input.versionNumber !== null) {
-    seed.push({
-      id: `ask-${input.reelId}-seed-agent`,
-      role: 'agent',
-      text: `Done · v${input.versionNumber}`,
-      pins: [],
-      versionNumber: input.versionNumber,
-      pending: false,
-      createdAt: toMillis(input.versionCreatedAt),
-    })
-  }
-
-  return seed
+  return []
 }
 
 export const useReelAskStore = defineStore('reelAsk', () => {
@@ -154,6 +114,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
         reasoning: '',
         reasoningSeconds: null,
         versionNumber: message.versionNumber,
+        parts: [],
         pending: message.pending,
         createdAt: message.createdAt,
       }
@@ -199,6 +160,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       role: 'user' | 'assistant' | 'agent'
       content: string
       reasoning?: string | null
+      parts?: ChatMessagePart[] | null
       createdAt: Date | string | number
     }>
   }): void {
@@ -235,6 +197,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
         reasoning: message.reasoning ?? '',
         reasoningSeconds: null,
         versionNumber: null,
+        parts: message.parts ?? [],
         pending: false,
         createdAt,
       }
@@ -274,37 +237,33 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     pendingPins.value = pendingPins.value.filter((pin) => pin.id !== id)
   }
 
-  function sendMessage(): { triggersRun: boolean; userMessage: UserAskMessage | null } {
+  function sendMessage(): { userMessage: UserAskMessage | null } {
     const text = draftText.value.trim()
-    const pins = pendingPins.value.map((pin) => ({
-      id: pin.id,
-      timestampStart: pin.timestampStart,
-      actionTag: pin.actionTag,
-    }))
 
-    if (text === '' && pins.length === 0) {
-      return { triggersRun: false, userMessage: null }
+    if (text === '') {
+      return { userMessage: null }
     }
 
     const userMessage: UserAskMessage = {
       id: `ask-user-${Date.now()}`,
       role: 'user',
-      text: text || null,
-      pins,
+      text,
+      pins: [],
       createdAt: Date.now(),
     }
 
     messages.value.push(userMessage)
     draftText.value = ''
-    pendingPins.value = []
 
-    return {
-      triggersRun: pins.length > 0,
-      userMessage,
-    }
+    return { userMessage }
   }
 
-  function pushAgentMessage(payload: { text: string; versionNumber?: number | null; pending?: boolean }): void {
+  function pushAgentMessage(payload: {
+    text: string
+    versionNumber?: number | null
+    parts?: ChatMessagePart[]
+    pending?: boolean
+  }): void {
     messages.value.push({
       id: `ask-agent-${Date.now()}`,
       role: 'agent',
@@ -312,12 +271,13 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       reasoning: '',
       reasoningSeconds: null,
       versionNumber: payload.versionNumber ?? null,
+      parts: payload.parts ?? [],
       pending: payload.pending ?? false,
       createdAt: Date.now(),
     })
   }
 
-  function submitComposer(): { triggersRun: boolean; userMessage: UserAskMessage | null } {
+  function submitComposer(): { userMessage: UserAskMessage | null } {
     return sendMessage()
   }
 
@@ -328,6 +288,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
       pending?: boolean
       reasoning?: string
       reasoningSeconds?: number | null
+      parts?: ChatMessagePart[]
     },
   ): void {
     const keepPending = options?.pending ?? false
@@ -336,7 +297,7 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     )
 
     if (pendingIndex === -1) {
-      pushAgentMessage({ text, versionNumber, pending: keepPending })
+      pushAgentMessage({ text, versionNumber, pending: keepPending, parts: options?.parts })
 
       return
     }
@@ -345,10 +306,50 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     messages.value[pendingIndex] = {
       ...pendingMessage,
       text,
-      versionNumber,
+      versionNumber: versionNumber ?? pendingMessage.versionNumber,
       pending: keepPending,
       reasoning: options?.reasoning ?? pendingMessage.reasoning,
       reasoningSeconds: options?.reasoningSeconds ?? pendingMessage.reasoningSeconds,
+      parts: options?.parts ?? pendingMessage.parts,
+    }
+  }
+
+  function appendAgentParts(parts: ChatMessagePart[]): void {
+    const pendingIndex = messages.value.findLastIndex(
+      (message) => message.role === 'agent' && message.pending,
+    )
+
+    if (pendingIndex === -1) {
+      return
+    }
+
+    const pendingMessage = messages.value[pendingIndex] as AgentAskMessage
+    const merged = [...pendingMessage.parts]
+
+    for (const part of parts) {
+      const exists = merged.some((existing) => {
+        if (part.type === 'version' && existing.type === 'version') {
+          return existing.versionId === part.versionId
+        }
+
+        if (part.type === 'caption_preview' && existing.type === 'caption_preview') {
+          return existing.captionId === part.captionId
+        }
+
+        return false
+      })
+
+      if (!exists) {
+        merged.push(part)
+      }
+    }
+
+    messages.value[pendingIndex] = {
+      ...pendingMessage,
+      parts: merged,
+      versionNumber:
+        parts.find((part) => part.type === 'version')?.versionNumber
+        ?? pendingMessage.versionNumber,
     }
   }
 
@@ -374,5 +375,6 @@ export const useReelAskStore = defineStore('reelAsk', () => {
     submitComposer,
     pushAgentMessage,
     resolvePendingAgent,
+    appendAgentParts,
   }
 })

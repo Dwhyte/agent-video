@@ -15,11 +15,13 @@ import {
   startFirstPass,
   submitRevisionBatch,
 } from '../../services/reels/reelService'
+import { updateCaptionPositionRevision } from '../../services/reels/addCaptionRevision'
 import {
   completeUploadInputSchema,
   createPinInputSchema,
   createReelInputSchema,
   reelIdInputSchema,
+  updateCaptionPositionInputSchema,
 } from '../../schemas/reels'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, router } from '../trpc'
@@ -83,6 +85,20 @@ export const reelsRouter = router({
   startFirstPass: protectedProcedure.input(reelIdInputSchema).mutation(({ ctx, input }) =>
     withTrpcError(async () => startFirstPass(ctx.userId, input.reelId)),
   ),
+
+  updateCaptionPosition: protectedProcedure
+    .input(updateCaptionPositionInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () =>
+        updateCaptionPositionRevision(ctx.userId, {
+          reelId: input.reelId,
+          captionId: input.captionId,
+          x: input.x,
+          y: input.y,
+          versionId: input.versionId,
+        }),
+      ),
+    ),
 
   submitRevisionBatch: protectedProcedure
     .input(reelIdInputSchema)

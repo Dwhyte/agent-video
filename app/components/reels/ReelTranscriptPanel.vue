@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import type { RemotionSpeechItem } from '~/remotion/types'
+
+const props = defineProps<{
+  speech: RemotionSpeechItem[]
+}>()
+
+const grouped = computed(() => {
+  const included = props.speech.filter((line) => line.included)
+  const excluded = props.speech.filter((line) => !line.included)
+
+  return { included, excluded }
+})
+</script>
+
+<template>
+  <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+    <div v-if="speech.length === 0" class="text-muted-foreground text-sm">
+      Transcript will appear here after the agent transcribes your takes.
+    </div>
+
+    <template v-else>
+      <section v-if="grouped.included.length > 0">
+        <h3 class="text-foreground m-0 mb-2 text-xs font-semibold uppercase tracking-wide">
+          In the cut
+        </h3>
+        <div class="flex flex-col gap-2">
+          <div
+            v-for="line in grouped.included"
+            :key="line.id"
+            class="border-border rounded-lg border px-3 py-2 text-sm"
+          >
+            <span class="text-muted-foreground mr-2 tabular-nums text-xs">
+              {{ line.start.toFixed(1) }}s
+            </span>
+            {{ line.text }}
+          </div>
+        </div>
+      </section>
+
+      <section v-if="grouped.excluded.length > 0">
+        <h3 class="text-foreground m-0 mb-2 text-xs font-semibold uppercase tracking-wide">
+          Not used
+        </h3>
+        <div class="flex flex-col gap-2">
+          <div
+            v-for="line in grouped.excluded"
+            :key="line.id"
+            class="border-border bg-muted/30 rounded-lg border px-3 py-2 text-sm"
+          >
+            <span class="text-muted-foreground mr-2 tabular-nums text-xs">
+              {{ line.start.toFixed(1) }}s
+            </span>
+            <span class="text-muted-foreground line-through">{{ line.text }}</span>
+            <p v-if="line.reason" class="text-muted-foreground m-0 mt-1 text-xs">
+              {{ line.reason }}
+            </p>
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>

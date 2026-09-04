@@ -13,6 +13,7 @@ export { hydrateRemotionProps, hydrateRemotionPropsSync } from './hydrate'
 export type {
   AudioItem,
   CaptionItem,
+  CaptionStyle,
   CompositionDocument,
   CompositionExecuteOp,
   CompositionPatch,
@@ -22,4 +23,5 @@ export type {
   RemotionInputProps,
   SourceClipForComposition,
   SourceClipForHydration,
+  SpeechItem,
 } from './types'

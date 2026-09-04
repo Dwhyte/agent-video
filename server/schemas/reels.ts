@@ -39,6 +39,13 @@ export const completeUploadInputSchema = reelIdInputSchema.extend({
   startRun: z.boolean().optional(),
 })
 
+export const updateCaptionPositionInputSchema = reelIdInputSchema.extend({
+  captionId: z.string().min(1),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  versionId: z.string().min(1).optional(),
+})
+
 export const pinActionTagSchema = z.enum([
   'trim',
   'retime_speed',

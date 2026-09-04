@@ -4,12 +4,17 @@ import type {
   CompositionExecuteOp,
   CompositionPatch,
   PictureItem,
+  SpeechItem,
 } from './types'
 
 const ALLOWED_PATCH_PREFIXES = [
   '/tracks/caption/',
+  '/tracks/caption',
+  '/tracks/speech/',
+  '/tracks/speech',
   '/tracks/overlay',
   '/tracks/audio/',
+  '/captionStyle',
   '/locked',
 ]
 
@@ -34,13 +39,23 @@ function replaceAtPath(
     return
   }
 
-  const match = /^\/tracks\/(caption|overlay|audio)\/(\d+)\/(.+)$/.exec(path)
+  if (path === '/captionStyle') {
+    if (!value || typeof value !== 'object') {
+      throw new CompositionError('Caption style must be an object.')
+    }
+
+    document.captionStyle = value as CompositionDocument['captionStyle']
+
+    return
+  }
+
+  const match = /^\/tracks\/(caption|speech|overlay|audio)\/(\d+)\/(.+)$/.exec(path)
 
   if (!match) {
     throw new CompositionError(`Invalid patch path: ${path}`)
   }
 
-  const track = match[1] as 'caption' | 'overlay' | 'audio'
+  const track = match[1] as 'caption' | 'speech' | 'overlay' | 'audio'
   const index = Number.parseInt(match[2]!, 10)
   const field = match[3]!
 
@@ -81,20 +96,50 @@ export function applyPatches(
       }
 
       document.tracks.overlay.push(patch.value as CompositionDocument['tracks']['overlay'][number])
+    } else if (operation === 'add' && path === '/tracks/caption') {
+      if (!patch.value || typeof patch.value !== 'object') {
+        throw new CompositionError('Caption add requires an item value.')
+      }
+
+      document.tracks.caption.push(patch.value as CompositionDocument['tracks']['caption'][number])
+    } else if (operation === 'add' && path === '/tracks/speech') {
+      if (!patch.value || typeof patch.value !== 'object') {
+        throw new CompositionError('Speech add requires an item value.')
+      }
+
+      document.tracks.speech.push(patch.value as CompositionDocument['tracks']['speech'][number])
     } else if (operation === 'remove') {
       const overlayMatch = /^\/tracks\/overlay\/(\d+)$/.exec(path)
+      const captionMatch = /^\/tracks\/caption\/(\d+)$/.exec(path)
+      const speechMatch = /^\/tracks\/speech\/(\d+)$/.exec(path)
 
-      if (!overlayMatch) {
+      if (overlayMatch) {
+        const index = Number.parseInt(overlayMatch[1]!, 10)
+
+        if (!document.tracks.overlay[index]) {
+          throw new CompositionError(`Track item not found for path: ${path}`)
+        }
+
+        document.tracks.overlay.splice(index, 1)
+      } else if (captionMatch) {
+        const index = Number.parseInt(captionMatch[1]!, 10)
+
+        if (!document.tracks.caption[index]) {
+          throw new CompositionError(`Track item not found for path: ${path}`)
+        }
+
+        document.tracks.caption.splice(index, 1)
+      } else if (speechMatch) {
+        const index = Number.parseInt(speechMatch[1]!, 10)
+
+        if (!document.tracks.speech[index]) {
+          throw new CompositionError(`Track item not found for path: ${path}`)
+        }
+
+        document.tracks.speech.splice(index, 1)
+      } else {
         throw new CompositionError(`Unsupported patch operation: ${operation}`)
       }
-
-      const index = Number.parseInt(overlayMatch[1]!, 10)
-
-      if (!document.tracks.overlay[index]) {
-        throw new CompositionError(`Track item not found for path: ${path}`)
-      }
-
-      document.tracks.overlay.splice(index, 1)
     } else {
       throw new CompositionError(`Unsupported patch operation: ${operation}`)
     }
@@ -184,12 +229,48 @@ function transitionPicture(
   )
 }
 
+function setWindowPicture(
+  picture: PictureItem[],
+  id: string,
+  inPoint: number,
+  length: number,
+): PictureItem[] {
+  if (length < 1.6) {
+    throw new CompositionError('Picture length must be at least 1.6 seconds.')
+  }
+
+  if (inPoint < 0) {
+    throw new CompositionError('In point must be zero or greater.')
+  }
+
+  return picture.map((item) =>
+    item.id === id
+      ? {
+          ...item,
+          inPoint: Math.round(inPoint * 100) / 100,
+          length: Math.round(length * 100) / 100,
+        }
+      : item,
+  )
+}
+
+function patchSpeech(
+  speech: SpeechItem[],
+  id: string,
+  included: boolean,
+): SpeechItem[] {
+  return speech.map((item) =>
+    item.id === id ? { ...item, included } : item,
+  )
+}
+
 export function execute(
   composition: CompositionDocument,
   ops: CompositionExecuteOp[],
 ): CompositionDocument {
   const document = normalize(composition)
   let picture = document.tracks.picture
+  let speech = document.tracks.speech
 
   for (const operation of ops) {
     if (operation.op === 'reorder') {
@@ -207,12 +288,24 @@ export function execute(
       )
     } else if (operation.op === 'transition') {
       picture = transitionPicture(picture, operation.id, operation.transition)
+    } else if (operation.op === 'setWindow') {
+      picture = setWindowPicture(
+        picture,
+        operation.id,
+        operation.inPoint,
+        operation.length,
+      )
+    } else if (operation.op === 'excludeSpeech') {
+      speech = patchSpeech(speech, operation.id, false)
+    } else if (operation.op === 'restoreSpeech') {
+      speech = patchSpeech(speech, operation.id, true)
     } else {
       throw new CompositionError('Unsupported execute operation.')
     }
   }
 
   document.tracks.picture = picture
+  document.tracks.speech = speech
 
   return normalize(document)
 }

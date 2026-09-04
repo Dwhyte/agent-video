@@ -9,7 +9,27 @@ import {
 
 export type MainProps = RemotionInputProps
 
-export function Main({ fps, size, tracks, fallbackSrc }: MainProps) {
+function captionFontSize(
+  item: RemotionInputProps['tracks']['caption'][number],
+  size: RemotionInputProps['size'],
+  captionStyle?: RemotionInputProps['captionStyle'],
+): number {
+  if (item.fontSize != null && item.fontSize > 0) {
+    return item.fontSize
+  }
+
+  if (captionStyle?.fontSize != null && captionStyle.fontSize > 0) {
+    return captionStyle.fontSize
+  }
+
+  return Math.round(size.width * 0.045)
+}
+
+function captionWeight(captionStyle?: RemotionInputProps['captionStyle']): number {
+  return captionStyle?.weight ?? 700
+}
+
+export function Main({ fps, size, tracks, fallbackSrc, captionStyle }: MainProps) {
   const starts = pictureStarts(tracks.picture)
 
   return (
@@ -18,6 +38,11 @@ export function Main({ fps, size, tracks, fallbackSrc }: MainProps) {
         const from = secondsToFrames(starts.get(item.id) ?? 0, fps)
         const durationInFrames = secondsToFrames(item.length, fps)
         const src = item.src ?? fallbackSrc ?? undefined
+        const inPoint = item.inPoint ?? 0
+        const startFrom = secondsToFrames(inPoint, fps)
+        const scale = item.transform?.scale ?? 1
+        const originX = item.transform?.x ?? 50
+        const originY = item.transform?.y ?? 50
 
         if (!src) {
           return null
@@ -28,10 +53,14 @@ export function Main({ fps, size, tracks, fallbackSrc }: MainProps) {
             <AbsoluteFill>
               <Video
                 src={src}
+                startFrom={startFrom}
+                playbackRate={item.playbackRate ?? 1}
                 style={{
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
+                  transform: scale !== 1 ? `scale(${scale})` : undefined,
+                  transformOrigin: `${originX}% ${originY}%`,
                 }}
               />
             </AbsoluteFill>
@@ -62,8 +91,8 @@ export function Main({ fps, size, tracks, fallbackSrc }: MainProps) {
                   maxWidth: '88%',
                   color: '#ffffff',
                   fontFamily: 'Inter, system-ui, sans-serif',
-                  fontSize: Math.round(size.width * 0.045),
-                  fontWeight: 700,
+                  fontSize: captionFontSize(caption, size, captionStyle),
+                  fontWeight: captionWeight(captionStyle),
                   lineHeight: 1.15,
                   textAlign: 'center',
                   textShadow: '0 2px 16px rgba(0,0,0,0.65)',

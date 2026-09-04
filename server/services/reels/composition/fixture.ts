@@ -24,6 +24,7 @@ export function fixtureDocument(): CompositionDocument {
         { id: 'v13', start: 24.6, duration: 2.6, text: 'five clips, one reel', x: 50, y: 84 },
         { id: 'v14', start: 27.2, duration: 2.8, text: 'link in bio', x: 50, y: 50 },
       ],
+      speech: [],
       overlay: [
         { id: 'v2', start: 2.4, duration: 1.9, label: 'Desk still', x: 74, y: 66, width: 118, opacity: 100 },
         { id: 'v4', start: 6.9, duration: 1.6, label: 'Timeline screenshot', x: 50, y: 40, width: 170, opacity: 100 },

@@ -144,7 +144,7 @@ export async function createReelFromUpload(
 
   const rawFootageKey = resolveRawFootageKey(sources)
   const holdForUpload = options?.holdForUpload === true
-  const wantRun = options?.autoRun !== false
+  const wantRun = options?.autoRun === true
   const shouldTrigger = wantRun && !holdForUpload
   const normalizedName = options?.name?.trim() || null
   const normalizedPrompt = options?.prompt?.trim() || null

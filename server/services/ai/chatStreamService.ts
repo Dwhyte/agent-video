@@ -75,7 +75,7 @@ function chunkText(chunk: { delta?: unknown; text?: unknown }): string {
 function enqueueChatChunk(
   controller: ReadableStreamDefaultController<Uint8Array>,
   encoder: TextEncoder,
-  chunk: { type?: string; delta?: unknown; text?: unknown },
+  chunk: { type?: string; delta?: unknown; text?: unknown; toolName?: unknown; result?: unknown; output?: unknown },
   lastEventId: string | undefined,
   acc: { text: string; reasoning: string },
 ): void {
@@ -102,6 +102,45 @@ function enqueueChatChunk(
 
   if (chunk.type === 'reasoning-end') {
     controller.enqueue(encoder.encode(encodeSse('reasoning-end', {}, lastEventId)))
+    return
+  }
+
+  if (
+    chunk.type === 'tool-input-start'
+    || chunk.type === 'tool-call'
+  ) {
+    controller.enqueue(
+      encoder.encode(
+        encodeSse(
+          'tool-start',
+          {
+            toolName: typeof chunk.toolName === 'string' ? chunk.toolName : null,
+          },
+          lastEventId,
+        ),
+      ),
+    )
+    return
+  }
+
+  if (
+    chunk.type === 'tool-output-available'
+    || chunk.type === 'tool-result'
+  ) {
+    const result = chunk.result ?? chunk.output
+
+    controller.enqueue(
+      encoder.encode(
+        encodeSse(
+          'tool-result',
+          {
+            toolName: typeof chunk.toolName === 'string' ? chunk.toolName : null,
+            result,
+          },
+          lastEventId,
+        ),
+      ),
+    )
   }
 }
 

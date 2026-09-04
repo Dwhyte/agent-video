@@ -313,7 +313,7 @@ async function handleUpload(): Promise<void> {
     const reel = await startBackgroundReel(files, {
       name: name.value,
       prompt: prompt.value,
-      autoRun: true,
+      autoRun: false,
     });
 
     pendingFiles.value = [];

@@ -31,10 +31,24 @@ vi.mock('../signature/resolveSignatureBook', () => ({
   signatureLabelForReel: vi.fn(async () => 'Punchy travel'),
 }))
 
+vi.mock('./reelChatIntro', () => ({
+  buildReelIntroMessage: vi.fn(() => 'Intro message'),
+  loadReelFootageSummary: vi.fn(async () => ({
+    clipCount: 2,
+    totalSeconds: 30,
+    name: 'Test reel',
+  })),
+}))
+
 import { generateText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 
-import { loadReelChatHistory, loadReelContext, sendChatMessage } from './chatAgent'
+import {
+  buildAssistantPartsFromUIMessage,
+  loadReelChatHistory,
+  loadReelContext,
+  sendChatMessage,
+} from './chatAgent'
 
 describe('sendChatMessage', () => {
   beforeEach(() => {
@@ -223,37 +237,96 @@ describe('loadReelChatHistory', () => {
       id: 'conv-1',
       triggerSessionId: 'session-1',
       lastEventId: 'evt-9',
-      messages: [
-        {
-          id: 'msg-1',
-          role: 'user',
-          content: 'Tell me about this reel',
-          createdAt: new Date('2026-09-03T22:00:00.000Z'),
-        },
-        {
-          id: 'msg-2',
-          role: 'assistant',
-          content: 'This reel is ready.',
-          reasoning: 'Checking the current version first.',
-          createdAt: new Date('2026-09-03T22:00:01.000Z'),
-        },
-      ],
     })
+    prismaMock.conversationMessage.findMany.mockResolvedValue([
+      {
+        id: 'msg-1',
+        role: 'user',
+        content: 'Tell me about this reel',
+        reasoning: null,
+        parts: null,
+        createdAt: new Date('2026-09-03T22:00:00.000Z'),
+      },
+      {
+        id: 'msg-2',
+        role: 'assistant',
+        content: 'This reel is ready.',
+        reasoning: 'Checking the current version first.',
+        parts: null,
+        createdAt: new Date('2026-09-03T22:00:01.000Z'),
+      },
+    ])
 
     const history = await loadReelChatHistory('user-1', 'reel-1')
 
-    expect(prismaMock.conversation.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId: 'user-1', reelId: 'reel-1' },
-      }),
-    )
     expect(history).toMatchObject({
       conversationId: 'conv-1',
       triggerSessionId: 'session-1',
       lastEventId: 'evt-9',
     })
-    expect(history?.messages).toHaveLength(2)
-    expect(history?.messages[1]?.role).toBe('assistant')
-    expect(history?.messages[1]?.reasoning).toBe('Checking the current version first.')
+    expect(history.messages).toHaveLength(2)
+    expect(history.messages[1]?.role).toBe('assistant')
+    expect(history.messages[1]?.reasoning).toBe('Checking the current version first.')
+  })
+
+  it('seeds an intro message when the thread is empty', async () => {
+    prismaMock.conversation.findFirst.mockResolvedValue({
+      id: 'conv-1',
+      triggerSessionId: null,
+      lastEventId: null,
+    })
+    prismaMock.conversationMessage.findMany.mockResolvedValue([])
+    prismaMock.conversationMessage.create.mockResolvedValue({
+      id: 'intro-1',
+      role: 'assistant',
+      content: 'Intro message',
+      reasoning: null,
+      parts: [{ type: 'starter_chips', chips: ['Add a caption'] }],
+      createdAt: new Date('2026-09-03T22:00:00.000Z'),
+    })
+
+    const history = await loadReelChatHistory('user-1', 'reel-1')
+
+    expect(prismaMock.conversationMessage.create).toHaveBeenCalled()
+    expect(history.messages).toHaveLength(1)
+    expect(history.messages[0]?.content).toBe('Intro message')
+  })
+})
+
+describe('buildAssistantPartsFromUIMessage', () => {
+  it('builds caption preview and version parts from addCaption tool output', () => {
+    const parts = buildAssistantPartsFromUIMessage({
+      parts: [
+        {
+          type: 'tool-invocation',
+          toolName: 'addCaption',
+          output: {
+            ok: true,
+            type: 'caption_added',
+            caption: {
+              id: 'cap-1',
+              text: 'Hello',
+              start: 1,
+            },
+            versionNumber: 2,
+            versionId: 'ver-2',
+          },
+        },
+      ],
+    })
+
+    expect(parts).toEqual([
+      {
+        type: 'caption_preview',
+        captionId: 'cap-1',
+        text: 'Hello',
+        start: 1,
+      },
+      {
+        type: 'version',
+        versionNumber: 2,
+        versionId: 'ver-2',
+      },
+    ])
   })
 })

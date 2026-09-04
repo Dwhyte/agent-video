@@ -6,10 +6,17 @@ export type ChatStreamDoneEvent = {
   reasoning: string
 }
 
+export type ChatToolResultEvent = {
+  toolName: string | null
+  result: unknown
+}
+
 export type ChatStreamHandlers = {
   onDelta: (text: string) => void
   onReasoningDelta?: (text: string) => void
   onReasoningEnd?: () => void
+  onToolStart?: (toolName: string | null) => void
+  onToolResult?: (payload: ChatToolResultEvent) => void
   onDone: (payload: ChatStreamDoneEvent) => void
   onError: (message: string, status?: number) => void
 }
@@ -86,6 +93,16 @@ async function consumeChatSseResponse(
             handlers.onReasoningDelta?.(payload.delta)
           } else if (parsed.event === 'reasoning-end') {
             handlers.onReasoningEnd?.()
+          } else if (parsed.event === 'tool-start') {
+            handlers.onToolStart?.(
+              typeof payload.toolName === 'string' ? payload.toolName : null,
+            )
+          } else if (parsed.event === 'tool-result') {
+            handlers.onToolResult?.({
+              toolName:
+                typeof payload.toolName === 'string' ? payload.toolName : null,
+              result: payload.result,
+            })
           } else if (parsed.event === 'done') {
             handlers.onDone({
               conversationId: String(payload.conversationId ?? ''),

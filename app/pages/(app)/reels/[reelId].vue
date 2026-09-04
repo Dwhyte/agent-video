@@ -2,8 +2,8 @@
 import IconifyIcon from "~/components/IconifyIcon.vue";
 import AppHeaderActions from "~/components/shell/AppHeaderActions.vue";
 import NotificationsBell from "~/components/shell/NotificationsBell.vue";
+import ReelCompositionTimeline from "~/components/reels/ReelCompositionTimeline.vue";
 import ReelLoadingMediaDialog from "~/components/reels/ReelLoadingMediaDialog.vue";
-import type { HudPin } from "~/components/reels/ReelPlayerHud.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
 import { appLibraryLabel } from "~/constants/appNav";
@@ -18,7 +18,8 @@ import { useReel } from "~/features/reels/queries";
 import type { RemotionInputProps } from "~/remotion/types";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
-import { buildAskSeedFromReel, useReelAskStore } from "~/stores/reelAsk";
+import { useAgentStageStore } from "~/stores/agentStage";
+import { useReelAskStore } from "~/stores/reelAsk";
 
 definePageMeta({
   layout: "app",
@@ -40,6 +41,8 @@ const route = useRoute();
 const { $trpc } = useNuxtApp();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const askStore = useReelAskStore();
+const agentStage = useAgentStageStore();
+const { captionDraft, pendingVersionId } = storeToRefs(agentStage);
 const localSourcePreview = useLocalSourcePreviewStore();
 const backgroundUpload = useBackgroundReelUploadStore();
 const { notifyReelsChanged } = useReelsRefresh();
@@ -134,11 +137,50 @@ const playerRemotionProps = computed((): RemotionInputProps | null => {
     return null;
   }
 
-  return localSourcePreview.applyToRemotion(
+  const hydrated = localSourcePreview.applyToRemotion(
     reelId.value,
     reel.value.sourceClips,
     props,
   );
+
+  const draft = captionDraft.value;
+
+  if (!draft || draft.committed) {
+    return {
+      ...hydrated,
+      tracks: {
+        ...hydrated.tracks,
+        speech: hydrated.tracks.speech ?? [],
+      },
+    };
+  }
+
+  const captions = [...hydrated.tracks.caption];
+  const existingIndex = captions.findIndex((item) => item.id === draft.id);
+  const nextCaption = {
+    id: draft.id,
+    start: draft.start,
+    duration: draft.duration,
+    text: draft.text,
+    x: draft.x,
+    y: draft.y,
+    fontSize: draft.fontSize,
+  };
+
+  if (existingIndex === -1) {
+    captions.push(nextCaption);
+  } else {
+    captions[existingIndex] = nextCaption;
+  }
+
+  return {
+    ...hydrated,
+    tracks: {
+      ...hydrated.tracks,
+      caption: captions,
+      speech: hydrated.tracks.speech ?? [],
+    },
+  };
 });
 
 const playerPosterSource = computed(() =>
@@ -230,7 +272,7 @@ const canPublish = computed(
 );
 const canInteract = computed(
   () =>
-    reel.value?.status === "ready" &&
+    (reel.value?.status === "ready" || reel.value?.status === "uploaded") &&
     !isPublishing.value &&
     !timeline.isRunning.value,
 );
@@ -239,25 +281,25 @@ const canPreviewLocal = computed(
   () => Boolean(localSourcePreview.urlFor(reelId.value, 0)),
 );
 
-const hudPins = computed((): HudPin[] => {
-  const pending: HudPin[] = askStore.pendingPins.map((pin) => ({
-    id: pin.id,
-    timestampStart: pin.timestampStart,
-    actionTag: pin.actionTag,
-    kind: "pending" as const,
-  }));
+watch(
+  () => captionDraft.value?.start,
+  (start) => {
+    if (start == null || captionDraft.value?.committed) {
+      return;
+    }
 
-  const open =
-    selectedVersion.value?.pins
-      .filter((pin) => pin.status === "open")
-      .map((pin) => ({
-        id: pin.id,
-        timestampStart: pin.timestampStart,
-        actionTag: pin.actionTag,
-        kind: "open" as const,
-      })) ?? [];
+    playerStageRef.value?.seekTo(start);
+  },
+);
 
-  return [...pending, ...open];
+watch(pendingVersionId, async (versionId) => {
+  if (!versionId) {
+    return;
+  }
+
+  await refetchReel();
+  selectedVersionId.value = versionId;
+  agentStage.setPendingVersionId(null);
 });
 
 watch(selectedVersionId, (nextId) => {
@@ -285,22 +327,12 @@ watch(
   { immediate: true },
 );
 
-watch(selectedVersionId, (nextId) => {
-  askStore.setVersionId(nextId)
-}, { immediate: true })
-
-watch(playerCurrentTime, (seconds) => {
-  askStore.setPlayheadSeconds(seconds)
-})
-
 watch(
   reel,
-  (loaded, previous) => {
+  (loaded) => {
     if (!loaded) {
       return;
     }
-
-    const priorStatus = previous?.status ?? null;
 
     selectedVersionId.value = loaded.currentVersion?.id ?? null;
 
@@ -309,25 +341,6 @@ watch(
     }
 
     timeline.syncFromReelStatus(loaded.status);
-
-    const openPins =
-      loaded.currentVersion?.pins.filter((pin) => pin.status === "open") ?? [];
-    askStore.bindReel(
-      reelId.value,
-      buildAskSeedFromReel({
-        reelId: reelId.value,
-        versionNumber: loaded.currentVersion?.versionNumber ?? null,
-        versionCreatedAt: loaded.currentVersion?.createdAt ?? null,
-        openPins,
-      }),
-    );
-
-    if (priorStatus === "processing" && loaded.status === "ready") {
-      askStore.resolvePendingAgent(
-        `Done · v${loaded.currentVersion?.versionNumber ?? latestVersionNumber.value}`,
-        loaded.currentVersion?.versionNumber ?? null,
-      );
-    }
   },
   { immediate: true },
 );
@@ -339,6 +352,10 @@ onBeforeRouteLeave(() => {
 useReelChannel(reelId, (event) => {
   if (event.payload.reelId !== reelId.value) {
     return;
+  }
+
+  if (event.type === "ReelVersionUpdated") {
+    selectedVersionId.value = event.payload.versionId;
   }
 
   void refetchReel();
@@ -379,13 +396,6 @@ watch(
   },
 );
 
-function handlePinSelect(payload: {
-  actionTag: import("@prisma/client").PinActionTag;
-  timestampStart: number;
-}): void {
-  askStore.attachPin(payload);
-}
-
 async function cancelBackgroundUpload(): Promise<void> {
   backgroundUpload.cancel(reelId.value);
   await navigateTo("/");
@@ -404,6 +414,38 @@ async function publishReel(): Promise<void> {
   } finally {
     isPublishing.value = false;
   }
+}
+
+async function onCaptionDragEnd(payload: {
+  id: string;
+  x: number;
+  y: number;
+  versionId?: string;
+}): Promise<void> {
+  if (!reel.value) {
+    return;
+  }
+
+  try {
+    const result = await $trpc.reels.updateCaptionPosition.mutate({
+      reelId: reel.value.id,
+      captionId: payload.id,
+      x: payload.x,
+      y: payload.y,
+      versionId: payload.versionId,
+    });
+
+    if (result.ok) {
+      selectedVersionId.value = result.versionId;
+      agentStage.setPendingVersionId(result.versionId);
+    }
+  } catch {
+    // Keep the on-canvas preview even if persistence fails.
+  }
+}
+
+function onTimelineSeek(seconds: number): void {
+  playerStageRef.value?.seekTo(seconds);
 }
 </script>
 
@@ -474,7 +516,7 @@ async function publishReel(): Promise<void> {
         </v-alert>
 
         <div
-          class="flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
+          class="reel-editor-board flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
         >
           <ReelPlayerStage
             ref="playerStageRef"
@@ -487,13 +529,28 @@ async function publishReel(): Promise<void> {
             :duration-seconds="playerDuration"
             :status="reel.status"
             :disabled="!canInteract && !canPreviewLocal"
-            :pins="hudPins"
+            :caption-drag-enabled="canInteract"
             @time-update="playerCurrentTime = $event"
             @duration-change="playerDuration = $event"
-            @pin-select="handlePinSelect"
+            @caption-drag-end="onCaptionDragEnd"
           />
         </div>
+
+        <ReelCompositionTimeline
+          :composition="playerRemotionProps"
+          :current-time="playerCurrentTime"
+          :disabled="!canInteract && !canPreviewLocal"
+          @seek="onTimelineSeek"
+        />
       </div>
     </template>
   </div>
 </template>
+
+<style scoped>
+.reel-editor-board {
+  background-color: #ececea;
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+</style>

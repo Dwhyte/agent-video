@@ -62,7 +62,7 @@ export function useReelUpload() {
 
       const trimmedPrompt = options?.prompt?.trim()
       const trimmedName = options?.name?.trim()
-      const autoRun = options?.autoRun !== false
+      const autoRun = options?.autoRun === true
 
       const reelPromise = $trpc.reels.createFromUpload.mutate({
         sources: slots.map((slot, index) => ({
