@@ -1,5 +1,9 @@
 import { defineQueryOptions, useQuery, useQueryCache } from '@pinia/colada'
+import type { inferRouterOutputs } from '@trpc/server'
+import type { AppRouter } from 'agentvideo/trpc'
 import type { ReelSummary } from '~/types/reel'
+
+export type ReelsListData = inferRouterOutputs<AppRouter>['reels']['list']
 
 export const REEL_KEYS = {
   root: ['reels'] as const,

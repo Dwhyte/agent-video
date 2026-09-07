@@ -25,9 +25,11 @@ Vuetify 4 with Tailwind v4 and semantic design tokens. UI split rules live in `.
 
 | Path | Role |
 | --- | --- |
-| `app/assets/css/vuetify-overrides.css` | Global Vuetify shape/density overrides |
-| `app/assets/css/main.css` | Theme tokens synced with Vuetify light/dark |
+| `app/assets/css/vuetify/settings.scss` | Compiled Vuetify shape/type (`$field-*`, `$button-*`) |
+| `app/assets/css/vuetify-overrides.css` | Named leftovers and app-shell skins |
+| `app/plugins/vuetify.ts` | Theme colors, defaults, Iconify |
 | `app/components/AppActionButton.vue` | Primary CTA — see `action-buttons.mdc` |
+| `app/components/ui/AppButton.vue` | Default chrome button (36px, not the auth CTA) |
 
 ## Component conventions
 

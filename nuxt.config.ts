@@ -65,7 +65,6 @@ export default defineNuxtConfig({
     "~/assets/css/tailwind.css",
     "~/assets/css/main.css",
     "~/assets/css/vuetify-overrides.css",
-    "vuetify/styles",
     "vue-sonner/style.css",
   ],
 
@@ -168,9 +167,21 @@ export default defineNuxtConfig({
         ignored: watchIgnored,
       },
     },
+    css: {
+      preprocessorOptions: {
+        scss: {
+          api: "modern-compiler",
+        },
+      },
+    },
     plugins: [
       tailwindcss(),
-      vuetify({ autoImport: true }),
+      vuetify({
+        autoImport: true,
+        styles: {
+          configFile: resolve(packageRoot, "app/assets/css/vuetify/settings.scss"),
+        },
+      }),
       {
         name: "remotion-react-jsx",
         enforce: "pre",

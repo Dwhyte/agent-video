@@ -13,11 +13,14 @@ import ChatMessage from "~/components/chat/ChatMessage.vue";
 import ChatMessageParts from "~/components/chat/ChatMessageParts.vue";
 import ChatStarterChips from "~/components/chat/ChatStarterChips.vue";
 import ChatToolProgress from "~/components/chat/ChatToolProgress.vue";
+import ChatUnderstandPipeline from "~/components/chat/ChatUnderstandPipeline.vue";
 import StreamingText from "~/components/chat/StreamingText.vue";
 import ThinkingReasoning from "~/components/chat/ThinkingReasoning.vue";
 import { useChatStream } from "~/composables/useChatStream";
 import { useOverlayScrollbar } from "~/composables/useOverlayScrollbar";
 import { useChatHistory } from "~/features/chat/queries";
+import { useReel } from "~/features/reels/queries";
+import { isTranscribeRunActive } from "~/lib/reelRun";
 import { useAgentStageStore } from "~/stores/agentStage";
 import { useReelAskStore, type AgentAskMessage } from "~/stores/reelAsk";
 
@@ -54,6 +57,44 @@ const routeReelId = computed(() => {
 
 const { data: history, isPending: historyPending } =
   useChatHistory(routeReelId);
+const { data: reel } = useReel(routeReelId);
+
+const isUploadingReel = computed(() => reel.value?.status === "uploading");
+
+const speechLineCount = computed(() => {
+  const composition = reel.value?.currentVersion?.composition as
+    | { tracks?: { speech?: unknown[] } }
+    | null
+    | undefined;
+
+  return composition?.tracks?.speech?.length ?? 0;
+});
+
+const isTranscribing = computed(() =>
+  isTranscribeRunActive(reel.value?.latestRun ?? null),
+);
+
+const briefingClipCount = computed(() => {
+  const intro = messages.value.find(
+    (message) =>
+      message.role === "agent" &&
+      message.parts.some((part) => part.type === "briefing"),
+  );
+
+  if (!intro || intro.role !== "agent") {
+    return reel.value?.sourceClips.length ?? 0;
+  }
+
+  const briefing = intro.parts.find((part) => part.type === "briefing");
+
+  return briefing?.type === "briefing"
+    ? briefing.clips
+    : (reel.value?.sourceClips.length ?? 0);
+});
+
+function messageHasBriefing(message: AgentAskMessage): boolean {
+  return message.parts.some((part) => part.type === "briefing");
+}
 
 const LATEST_TURN_TOP_INSET = 24;
 
@@ -76,8 +117,12 @@ const isAwaitingAgent = computed(() =>
 const canSend = computed(
   () =>
     !isAwaitingAgent.value &&
+    !isUploadingReel.value &&
     Boolean(versionId.value) &&
     draftText.value.trim() !== "",
+);
+const composerDisabled = computed(
+  () => isAwaitingAgent.value || !versionId.value || isUploadingReel.value,
 );
 const latestUserIndex = computed(() =>
   messages.value.findLastIndex((message) => message.role === "user"),
@@ -468,7 +513,7 @@ async function promptAgent(message: string): Promise<void> {
 }
 
 function submitComposer(textOverride?: string): void {
-  if (isAwaitingAgent.value || !versionId.value) {
+  if (isAwaitingAgent.value || !versionId.value || isUploadingReel.value) {
     return;
   }
 
@@ -700,6 +745,12 @@ onBeforeUnmount(() => {
                   />
                 </template>
               </ChatMessageParts>
+              <ChatUnderstandPipeline
+                v-if="messageHasBriefing(message)"
+                :clip-count="briefingClipCount"
+                :is-transcribing="isTranscribing"
+                :has-speech="speechLineCount > 0"
+              />
               <StreamingText
                 v-if="message.text"
                 :text="message.text"
@@ -737,7 +788,7 @@ onBeforeUnmount(() => {
           placeholder="Ask for a change..."
           aria-label="Message"
           class="chat-composer-field"
-          :disabled="isAwaitingAgent || !versionId"
+          :disabled="composerDisabled"
           @keydown="onComposerKeydown"
         />
 

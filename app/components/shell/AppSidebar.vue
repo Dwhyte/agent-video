@@ -22,11 +22,12 @@ watch(
   <v-navigation-drawer
     v-model="drawerOpen"
     order="1"
-    class="app-sidenav"
+    class="border-r shadow-[0_1px_0_rgb(26_26_34/0.06),0_2px_8px_rgb(26_26_34/0.04)]"
     :width="APP_NAV_DRAWER_WIDTH"
     :temporary="!isDesktop"
     :permanent="isDesktop"
-    elevation="0"
+    flat
+    color="#F9FAFB"
   >
     <AppSidebarNav />
   </v-navigation-drawer>

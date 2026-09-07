@@ -1,6 +1,21 @@
 import { prisma } from '../../lib/prisma'
 import { startFirstPass } from '../reels/reelService'
 
+export const LAUNCH_SIGNATURE_BOOK_NAME = 'Bold gold'
+export const LAUNCH_MAX_LENGTH_LABEL = '0:30'
+
+export const REEL_UNDERSTAND_INTRO_TEXT = [
+  'I will read your words, find where you said the same line twice, and pick a take for each. Once you approve the words, I will cut the video to match. Your headings and captions come out in Bold gold.',
+  'Say the word and I will start.',
+].join('\n\n')
+
+export type ReelBriefingPart = {
+  type: 'briefing'
+  clips: number
+  signatureBook: string
+  maxLength: string
+}
+
 export async function runHouseCut(userId: string, reelId: string) {
   return startFirstPass(userId, reelId)
 }
@@ -37,32 +52,19 @@ export async function loadReelFootageSummary(reelId: string): Promise<{
   }
 }
 
-function formatDuration(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = Math.round(totalSeconds % 60)
-
-  if (minutes === 0) {
-    return `${seconds}s`
-  }
-
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
+export function buildReelIntroMessage(): string {
+  return REEL_UNDERSTAND_INTRO_TEXT
 }
 
-export function buildReelIntroMessage(input: {
-  name: string
+export function buildReelIntroParts(input: {
   clipCount: number
-  totalSeconds: number
-}): string {
-  const durationLabel =
-    input.totalSeconds > 0 ? formatDuration(input.totalSeconds) : 'your clips'
-  const clipLabel =
-    input.clipCount === 1 ? '1 clip' : `${input.clipCount} clips`
-
+}): ReelBriefingPart[] {
   return [
-    `${clipLabel} — ${durationLabel} of footage in **${input.name}**.`,
-    '',
-    'I can cut to your house style, add captions, trim takes, or just talk through what you want.',
-    '',
-    'Try **Add a caption** to see an edit land on the canvas live.',
-  ].join('\n')
+    {
+      type: 'briefing',
+      clips: input.clipCount,
+      signatureBook: LAUNCH_SIGNATURE_BOOK_NAME,
+      maxLength: LAUNCH_MAX_LENGTH_LABEL,
+    },
+  ]
 }

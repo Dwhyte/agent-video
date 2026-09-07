@@ -18,6 +18,23 @@ defineProps<{
         :chips="part.chips"
       />
       <div
+        v-else-if="part.type === 'briefing'"
+        class="border-border bg-muted/40 rounded-xl border px-3 py-2.5 text-sm"
+      >
+        <div class="flex items-center justify-between gap-3 py-0.5">
+          <span class="text-muted-foreground">Clips</span>
+          <span class="text-foreground font-medium tabular-nums">{{ part.clips }}</span>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-0.5">
+          <span class="text-muted-foreground">Signature book</span>
+          <span class="text-foreground font-medium">{{ part.signatureBook }}</span>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-0.5">
+          <span class="text-muted-foreground">Max length</span>
+          <span class="text-foreground font-medium tabular-nums">{{ part.maxLength }}</span>
+        </div>
+      </div>
+      <div
         v-else-if="part.type === 'caption_preview'"
         class="border-border bg-muted/40 rounded-xl border px-3 py-2 text-sm"
       >

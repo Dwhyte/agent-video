@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 
 import ChatPanel from "~/components/chat/ChatPanel.vue";
 import ReelTranscriptPanel from "~/components/reels/ReelTranscriptPanel.vue";
 import { useReel } from "~/features/reels/queries";
+import { isTranscribeRun, isTranscribeRunActive } from "~/lib/reelRun";
 import type { RemotionSpeechItem } from "~/remotion/types";
 
 const route = useRoute();
@@ -28,17 +29,12 @@ const speechLines = computed((): RemotionSpeechItem[] => {
 
 const latestRun = computed(() => reel.value?.latestRun ?? null);
 
-const isTranscribing = computed(() => {
-  const status = latestRun.value?.status;
+const isTranscribing = computed(() => isTranscribeRunActive(latestRun.value));
 
-  return status === "queued" || status === "running";
-});
-
-watch(isTranscribing, (active) => {
-  if (active) {
-    activeTab.value = "transcript";
-  }
-});
+const transcribeFailed = computed(
+  () =>
+    isTranscribeRun(latestRun.value) && latestRun.value?.status === "failed",
+);
 </script>
 
 <template>
@@ -84,7 +80,7 @@ watch(isTranscribing, (active) => {
         class="min-h-0 flex-1"
         :speech="speechLines"
         :transcribing="isTranscribing"
-        :failed="latestRun?.status === 'failed'"
+        :failed="transcribeFailed"
         :headline="latestRun?.headline"
       />
     </div>

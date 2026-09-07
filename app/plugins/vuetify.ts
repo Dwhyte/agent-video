@@ -1,7 +1,8 @@
+import 'vuetify/styles'
 import { createVuetify } from 'vuetify'
 import { readInitialResolvedAppearance } from '~/lib/readInitialAppearance'
 import iconify from '~/lib/vuetify-icons'
-import { readVuetifyThemeColors, vuetifyDarkThemeColors, vuetifyLightThemeColors } from '~/theme/tokens'
+import { CSS_VAR_FALLBACKS, readVuetifyThemeColors, vuetifyDarkThemeColors, vuetifyLightThemeColors } from '~/theme/tokens'
 import type { ResolvedAppearance } from '~/lib/appearanceResolve'
 
 const fieldMenuDefaults = {
@@ -29,9 +30,10 @@ export function createAppVuetify(initialTheme: ResolvedAppearance) {
     defaults: {
       VBtn: {
         rounded: 'lg',
+        variant: 'flat',
       },
       VCard: {
-        rounded: 'lg',
+        rounded: 'xl',
         variant: 'flat',
       },
       VTextField: appFieldDefaults,
@@ -60,9 +62,17 @@ export function createAppVuetify(initialTheme: ResolvedAppearance) {
       themes: {
         light: {
           colors: lightColors,
+          variables: {
+            'border-color': CSS_VAR_FALLBACKS.light['--ink'],
+            'border-opacity': 0.12,
+          },
         },
         dark: {
           colors: darkColors,
+          variables: {
+            'border-color': CSS_VAR_FALLBACKS.dark['--ink'],
+            'border-opacity': 0.04,
+          },
         },
       },
     },

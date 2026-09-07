@@ -3,10 +3,12 @@
 
 import DotMatrixSpinner from '~/components/DotMatrixSpinner.vue';
 import ReelRowOverflowMenu from '~/components/reels/ReelRowOverflowMenu.vue';
+import { useReelsRefresh } from '~/composables/useReelsRefresh';
 import { formatTimestamp } from '~/lib/mediaUpload';
 import {
     REEL_POSTER_CARD_MIN_WIDTH,
     reelCanOpenEditor,
+    reelIsActive,
     reelPosterAgentLine,
     reelPosterCaption,
     reelPosterSrc,
@@ -43,6 +45,79 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 
 const localSourcePreview = useLocalSourcePreviewStore();
 const backgroundUpload = useBackgroundReelUploadStore();
+const { notifyReelsChanged } = useReelsRefresh();
+
+const posterLoadStates = ref<Record<string, 'loading' | 'loaded' | 'error'>>({});
+const posterErrorRetried = new Set<string>();
+
+function posterLoadKey(reel: ReelSummary): string | null {
+    const src = posterSrc(reel);
+
+    return src ? `${reel.id}::${src}` : null;
+}
+
+function isPosterLoaded(reel: ReelSummary): boolean {
+    const key = posterLoadKey(reel);
+
+    return key ? posterLoadStates.value[key] === 'loaded' : false;
+}
+
+function showPosterLoader(reel: ReelSummary): boolean {
+    if (sourceUploadPercent(reel.id) !== null) {
+        return true;
+    }
+
+    if (reelIsActive(reel)) {
+        return true;
+    }
+
+    const src = posterSrc(reel);
+
+    if (!src) {
+        return false;
+    }
+
+    const key = posterLoadKey(reel);
+
+    if (!key) {
+        return false;
+    }
+
+    const state = posterLoadStates.value[key];
+
+    return state !== 'loaded' && state !== 'error';
+}
+
+function markPosterLoaded(reel: ReelSummary): void {
+    const key = posterLoadKey(reel);
+
+    if (!key) {
+        return;
+    }
+
+    posterLoadStates.value = {
+        ...posterLoadStates.value,
+        [key]: 'loaded',
+    };
+}
+
+function markPosterError(reel: ReelSummary): void {
+    const key = posterLoadKey(reel);
+
+    if (!key) {
+        return;
+    }
+
+    posterLoadStates.value = {
+        ...posterLoadStates.value,
+        [key]: 'error',
+    };
+
+    if (!posterErrorRetried.has(key)) {
+        posterErrorRetried.add(key);
+        notifyReelsChanged();
+    }
+}
 
 function sourceUploadPercent(reelId: string): number | null {
     return backgroundUpload.progressFor(reelId);
@@ -138,10 +213,19 @@ function agentToneClass(reel: ReelSummary): string {
             <div class="reel-poster-card__media-wrap">
                 <NuxtLink :to="`/reels/${reel.id}`" class="reel-poster-card__link" :data-state="reelPosterState(reel.status)">
                     <div class="reel-poster-card__frame">
-                        <img v-if="posterSrc(reel)" :src="posterSrc(reel)!" alt="" class="reel-poster-card__media" />
-                        <div v-else class="reel-poster-card__empty">
-                            <v-icon icon="lucide:image" size="22" class="text-[#b4b4bc]" />
-                            <p class="reel-poster-card__empty-hint">First frame — {{ reelTitle(reel) }}</p>
+                        <img
+                            v-if="posterSrc(reel)"
+                            :key="posterLoadKey(reel) ?? reel.id"
+                            :src="posterSrc(reel)!"
+                            alt=""
+                            class="reel-poster-card__media"
+                            :class="{ 'reel-poster-card__media--loaded': isPosterLoaded(reel) }"
+                            @load="markPosterLoaded(reel)"
+                            @error="markPosterError(reel)"
+                        />
+
+                        <div v-if="showPosterLoader(reel)" class="reel-poster-card__loader" aria-hidden="true">
+                            <DotMatrixSpinner :size="28" class="text-white/90" />
                         </div>
 
                         <div class="reel-poster-card__ring" aria-hidden="true" />
@@ -330,7 +414,7 @@ function agentToneClass(reel: ReelSummary): string {
     aspect-ratio: 9 / 16;
     height: auto;
     border-radius: 14px;
-    background: #e9e9e4;
+    background: #141418;
     box-shadow: 0 1px 2px rgb(20 20 24 / 0.07);
     transition:
         transform 180ms ease,
@@ -347,24 +431,22 @@ function agentToneClass(reel: ReelSummary): string {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    opacity: 0;
+    transition: opacity 220ms ease;
 }
 
-.reel-poster-card__empty {
-    display: flex;
-    height: 100%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 16px 12px;
-    text-align: center;
+.reel-poster-card__media--loaded {
+    opacity: 1;
 }
 
-.reel-poster-card__empty-hint {
-    font-size: 11.5px;
-    font-weight: 500;
-    line-height: 1.35;
-    color: #9a9aa6;
+.reel-poster-card__loader {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    background: #141418;
 }
 
 .reel-poster-card__ring {

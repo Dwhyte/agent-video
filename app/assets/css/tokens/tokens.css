@@ -7,7 +7,7 @@
 
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 10px;
+  --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
 
@@ -145,7 +145,7 @@
   :root,
   .v-theme--light {
     --line: var(--border);
-    --line-soft: #ededf1;
+    --line-soft: #e5e7eb;
     --line-mute: #f7f7f9;
     --elevation-canvas: var(--background);
     --elevation-raised: var(--card);
@@ -155,7 +155,7 @@
     --shadow-chrome-panel-end: -1px 0 0 rgb(26 26 34 / 0.06), -2px 0 8px rgb(26 26 34 / 0.04);
     --canvas-dot: rgb(15 23 42 / 0.07);
     --canvas-grid: 8px;
-    --app-radius: 10px;
+    --app-radius: 8px;
     --app-radius-sm: 8px;
     --app-text-ui: 0.8125rem;
     --app-text-meta: 0.75rem;

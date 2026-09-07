@@ -33,6 +33,14 @@ vi.mock('../signature/resolveSignatureBook', () => ({
 
 vi.mock('./reelChatIntro', () => ({
   buildReelIntroMessage: vi.fn(() => 'Intro message'),
+  buildReelIntroParts: vi.fn(() => [
+    {
+      type: 'briefing',
+      clips: 2,
+      signatureBook: 'Bold gold',
+      maxLength: '0:30',
+    },
+  ]),
   loadReelFootageSummary: vi.fn(async () => ({
     clipCount: 2,
     totalSeconds: 30,
@@ -281,13 +289,33 @@ describe('loadReelChatHistory', () => {
       role: 'assistant',
       content: 'Intro message',
       reasoning: null,
-      parts: [{ type: 'starter_chips', chips: ['Add a caption'] }],
+      parts: [
+        {
+          type: 'briefing',
+          clips: 2,
+          signatureBook: 'Bold gold',
+          maxLength: '0:30',
+        },
+      ],
       createdAt: new Date('2026-09-03T22:00:00.000Z'),
     })
 
     const history = await loadReelChatHistory('user-1', 'reel-1')
 
-    expect(prismaMock.conversationMessage.create).toHaveBeenCalled()
+    expect(prismaMock.conversationMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parts: [
+            {
+              type: 'briefing',
+              clips: 2,
+              signatureBook: 'Bold gold',
+              maxLength: '0:30',
+            },
+          ],
+        }),
+      }),
+    )
     expect(history.messages).toHaveLength(1)
     expect(history.messages[0]?.content).toBe('Intro message')
   })

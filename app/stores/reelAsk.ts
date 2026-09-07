@@ -22,6 +22,7 @@ export type UserAskMessage = {
 }
 
 export type ChatMessagePart =
+  | { type: 'briefing'; clips: number; signatureBook: string; maxLength: string }
   | { type: 'starter_chips'; chips: string[] }
   | { type: 'tool_progress'; label: string; done?: boolean }
   | { type: 'caption_preview'; captionId: string; text: string; start: number }

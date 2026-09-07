@@ -12,6 +12,7 @@ import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 import { queueMissingVersionPosters, queueVersionPoster } from './reelPoster'
 import { sizeBytesToNumber } from '../../lib/sizeBytes'
 import { ensureUserWorkspace } from '../workspace/ensureUserWorkspace'
+import { startTranscribe } from './transcribeReel'
 import {
   compositionFromSourceClips,
   fixtureDocument,
@@ -50,6 +51,7 @@ const reelInclude = {
     take: 1,
     select: {
       id: true,
+      kind: true,
       status: true,
       headline: true,
     },
@@ -379,6 +381,16 @@ export async function completeSourceUpload(
 
   if (options?.startRun) {
     return startFirstPass(userId, reelId)
+  }
+
+  try {
+    await startTranscribe(userId, reelId)
+  } catch (error) {
+    if (
+      !(error instanceof ServiceError && error.code === 'FAILED_PRECONDITION')
+    ) {
+      throw error
+    }
   }
 
   return { id: reel.id, status: 'uploaded' as const }
@@ -712,6 +724,7 @@ export async function serializeReelDetail(
     latestRun: reel.runs[0]
       ? {
           id: reel.runs[0].id,
+          kind: reel.runs[0].kind,
           status: reel.runs[0].status,
           headline: reel.runs[0].headline,
         }

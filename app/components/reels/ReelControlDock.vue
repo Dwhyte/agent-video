@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppTooltip from '~/components/ui/AppTooltip.vue'
+
 defineProps<{
   isPlaying: boolean
   isMuted: boolean
@@ -23,8 +25,8 @@ const emit = defineEmits<{
       class="bottom-nav-pill rounded-[14px] bg-shell-ink px-1.5 py-1.5 shadow-[0_12px_30px_rgba(10,10,11,0.45)]"
     >
       <div class="flex items-center gap-1.5">
-        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
-          <template #activator="{ props: tooltipProps }">
+        <AppTooltip :text="isPlaying ? 'Pause' : 'Play'">
+          <template #activator="tooltipProps">
             <v-btn
               v-bind="tooltipProps"
               :icon="isPlaying ? 'lucide:pause' : 'lucide:play'"
@@ -36,11 +38,10 @@ const emit = defineEmits<{
               @click="emit('togglePlay')"
             />
           </template>
-          {{ isPlaying ? 'Pause' : 'Play' }}
-        </v-tooltip>
+        </AppTooltip>
 
-        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
-          <template #activator="{ props: tooltipProps }">
+        <AppTooltip text="Step back">
+          <template #activator="tooltipProps">
             <v-btn
               v-bind="tooltipProps"
               icon="lucide:skip-back"
@@ -52,11 +53,10 @@ const emit = defineEmits<{
               @click="emit('stepBack')"
             />
           </template>
-          Step back
-        </v-tooltip>
+        </AppTooltip>
 
-        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
-          <template #activator="{ props: tooltipProps }">
+        <AppTooltip text="Step forward">
+          <template #activator="tooltipProps">
             <v-btn
               v-bind="tooltipProps"
               icon="lucide:skip-forward"
@@ -68,11 +68,10 @@ const emit = defineEmits<{
               @click="emit('stepForward')"
             />
           </template>
-          Step forward
-        </v-tooltip>
+        </AppTooltip>
 
-        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
-          <template #activator="{ props: tooltipProps }">
+        <AppTooltip :text="isMuted ? 'Unmute' : 'Mute'">
+          <template #activator="tooltipProps">
             <v-btn
               v-bind="tooltipProps"
               :icon="isMuted ? 'lucide:volume-x' : 'lucide:volume-2'"
@@ -84,11 +83,10 @@ const emit = defineEmits<{
               @click="emit('toggleMute')"
             />
           </template>
-          {{ isMuted ? 'Unmute' : 'Mute' }}
-        </v-tooltip>
+        </AppTooltip>
 
-        <v-tooltip location="top" content-class="app-ui-tooltip" :open-delay="350">
-          <template #activator="{ props: tooltipProps }">
+        <AppTooltip text="Fullscreen">
+          <template #activator="tooltipProps">
             <v-btn
               v-bind="tooltipProps"
               icon="lucide:maximize"
@@ -100,8 +98,7 @@ const emit = defineEmits<{
               @click="emit('toggleFullscreen')"
             />
           </template>
-          Fullscreen
-        </v-tooltip>
+        </AppTooltip>
       </div>
     </div>
   </nav>

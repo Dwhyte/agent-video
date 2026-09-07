@@ -65,15 +65,6 @@ watch(
 
 const selectedVersionId = ref<string | null>(null);
 const isPublishing = ref(false);
-const isStartingTranscribe = ref(false);
-
-const isTranscribing = computed(() => {
-  const status = reel.value?.latestRun?.status;
-
-  return (
-    isStartingTranscribe.value || status === "queued" || status === "running"
-  );
-});
 
 const reelStatus = computed(() => reel.value?.status);
 const sourceClips = computed(() => {
@@ -490,21 +481,6 @@ async function publishReel(): Promise<void> {
   }
 }
 
-async function transcribeReel(): Promise<void> {
-  if (!reel.value || isUploadingSources.value || isTranscribing.value) {
-    return;
-  }
-
-  isStartingTranscribe.value = true;
-
-  try {
-    await $trpc.reels.startTranscribe.mutate({ reelId: reel.value.id });
-    await refetchReel();
-  } finally {
-    isStartingTranscribe.value = false;
-  }
-}
-
 async function onCaptionDragEnd(payload: {
   id: string;
   x: number;
@@ -549,21 +525,6 @@ function onTimelineSeek(seconds: number): void {
 
     <AppHeaderActions v-if="!reelError">
       <NotificationsBell />
-      <v-btn
-        variant="tonal"
-        rounded="lg"
-        density="comfortable"
-        class="bg-muted/40 shrink-0"
-        aria-label="Transcribe"
-        :disabled="isUploadingSources || isTranscribing"
-        :loading="isTranscribing"
-        @click="transcribeReel"
-      >
-        <template #prepend>
-          <IconifyIcon name="lucide:audio-lines" class="size-[18px]" />
-        </template>
-        Transcribe
-      </v-btn>
       <v-btn
         variant="tonal"
         rounded="lg"

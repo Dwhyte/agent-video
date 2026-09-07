@@ -37,7 +37,7 @@
 
   .v-theme--light {
     --line: var(--border);
-    --line-soft: #ededf1;
+    --line-soft: #e5e7eb;
     --line-mute: #f7f7f9;
     --elevation-canvas: var(--background);
     --elevation-raised: var(--card);

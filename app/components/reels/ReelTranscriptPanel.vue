@@ -63,7 +63,7 @@ const progressLabel = computed(
       v-else-if="speech.length === 0"
       class="text-muted-foreground text-sm"
     >
-      Transcript will appear here after the agent transcribes your takes.
+      Nothing read yet. Transcribe and the words land here as they come in.
     </div>
 
     <template v-if="speech.length > 0">

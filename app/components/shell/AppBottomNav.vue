@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useDisplay } from 'vuetify'
 
-import { appNavItems, isAppNavPathActive } from '~/constants/appNav'
+import AppTooltip from '~/components/ui/AppTooltip.vue'
+import { appNavItems, appSideNavItems, isAppNavPathActive } from '~/constants/appNav'
 
 const emit = defineEmits<{
   openNav: []
@@ -49,6 +50,16 @@ function isLinkAction(
   return action.kind === 'link' || action.kind === 'home'
 }
 
+function isActionActive(action: Extract<BottomNavAction, { to: string }>): boolean {
+  const sideItem = appSideNavItems.find((item) => item.key === action.id)
+
+  if (sideItem) {
+    return isAppNavPathActive(route.path, sideItem.to, sideItem.match)
+  }
+
+  return isAppNavPathActive(route.path, action.to)
+}
+
 function actionClasses(): string {
   return 'bottom-nav-action shrink-0 text-white'
 }
@@ -77,13 +88,8 @@ function onAction(action: BottomNavAction): void {
     >
       <div class="bottom-nav-layer flex items-center gap-1.5 opacity-100">
         <template v-for="action in actions" :key="action.id">
-          <v-tooltip
-            location="top"
-            content-class="app-ui-tooltip"
-            :disabled="!isDesktop"
-            :open-delay="350"
-          >
-            <template #activator="{ props: tooltipProps }">
+          <AppTooltip :text="action.label" :disabled="!isDesktop">
+            <template #activator="tooltipProps">
               <v-btn
                 v-if="isLinkAction(action)"
                 v-bind="tooltipProps"
@@ -94,7 +100,7 @@ function onAction(action: BottomNavAction): void {
                 density="comfortable"
                 :class="actionClasses()"
                 :aria-label="action.label"
-                :active="isAppNavPathActive(route.path, action.to)"
+                :active="isActionActive(action)"
               />
 
               <v-btn
@@ -109,8 +115,7 @@ function onAction(action: BottomNavAction): void {
                 @click="onAction(action)"
               />
             </template>
-            {{ action.label }}
-          </v-tooltip>
+          </AppTooltip>
         </template>
       </div>
     </div>

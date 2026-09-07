@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import ReelLibraryFilters from "~/components/reels/ReelLibraryFilters.vue";
+import AppButton from "~/components/ui/AppButton.vue";
 import ReelList from "~/components/reels/ReelList.vue";
 import ReelPosterGrid from "~/components/reels/ReelPosterGrid.vue";
 import NotificationsBell from "~/components/shell/NotificationsBell.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useSnackbar } from "~/composables/useSnackbar";
+import { useSoftDeleteReel } from "~/features/reels/mutations";
 import { useReelsList } from "~/features/reels/queries";
 import {
   compareReelsForSort,
@@ -36,6 +38,7 @@ const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
 
 const { data: reelsData, refetch: refetchReels } = useReelsList();
+const { mutateAsync: softDeleteReel } = useSoftDeleteReel();
 const reels = computed(() => reelsData.value ?? []);
 const listReady = computed(() => reelsData.value !== undefined);
 const filterQuery = ref("");
@@ -97,6 +100,22 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => workspaceRuns.overlays,
+  (overlays, previous) => {
+    for (const [reelId, overlay] of Object.entries(overlays)) {
+      const nextPosterUrl = overlay.posterUrl;
+      const previousPosterUrl = previous?.[reelId]?.posterUrl;
+
+      if (nextPosterUrl && nextPosterUrl !== previousPosterUrl) {
+        notifyReelsChanged();
+        break;
+      }
+    }
+  },
+  { deep: true },
+);
+
 onBeforeUnmount(() => {
   if (pollTimer) {
     clearInterval(pollTimer);
@@ -134,8 +153,7 @@ async function startRun(reelId: string): Promise<void> {
 
 async function requestDeleteReel(reelId: string): Promise<void> {
   try {
-    await $trpc.reels.softDelete.mutate({ reelId });
-    notifyReelsChanged();
+    await softDeleteReel(reelId);
     showSnackbar("Reel moved to Recently deleted.", "success");
   } catch (error) {
     const message =
@@ -156,18 +174,16 @@ async function requestDeleteReel(reelId: string): Promise<void> {
 
           <div class="flex shrink-0 items-center gap-3">
             <NotificationsBell />
-            <v-btn
+            <AppButton
               variant="flat"
-              rounded="lg"
               color="primary"
-              density="compact"
-              height="32"
+              rounded="lg"
               aria-label="New reel"
               prepend-icon="lucide:plus"
               @click="handleNewReel"
             >
               New reel
-            </v-btn>
+            </AppButton>
           </div>
         </div>
 

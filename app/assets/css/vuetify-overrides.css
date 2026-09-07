@@ -1,18 +1,5 @@
-/**
- * Slim Vuetify shell overrides. Full palette lives in `main.css`; this file
- * only shapes chrome density and the rounded button look from the pre-Linear shell.
- */
 @layer vuetify-overrides {
-  /* .v-application:not(.onboarding-app) {
-        font-size: var(--app-text-body);
-    } */
-
-  /**
-   * The app shell (`AppLayout` / `OnboardingLayout`) pins the viewport and
-   * scrolls inside `v-main`. Vuetify's `__wrap` only sets `min-height`, so the
-   * inner `h-full` scroll area can't resolve a height and the page grows past
-   * the clipped `v-app` instead of scrolling. Give the wrap a definite height.
-   */
+  /* Vuetify's __wrap is min-height only; the pinned app shell needs a definite height to scroll inside v-main. */
   .v-application.app-layout > .v-application__wrap {
     height: 100%;
     min-height: 0;
@@ -23,15 +10,6 @@
   .v-application
     .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--temporary {
     z-index: 2001;
-  }
-
-  .v-application:not(.onboarding-app) .v-btn {
-    border-radius: var(--radius-lg);
-  }
-
-  .v-application:not(.onboarding-app) .v-card,
-  .v-application:not(.onboarding-app) .v-sheet.v-card {
-    border-radius: var(--radius-2xl);
   }
 
   .v-application .v-navigation-drawer.surface-chrome-panel-end {
@@ -105,27 +83,16 @@
     box-shadow: var(--shadow-overlay) !important;
   }
 
-  .v-theme--light .v-divider {
-    border-color: rgb(26 26 34 / 0.08) !important;
-    opacity: 1 !important;
-  }
-
-  .v-theme--dark .v-divider {
-    border-color: rgb(255 255 255 / 0.04) !important;
-    opacity: 1 !important;
-  }
-
-  .v-btn {
-    font-family: var(--font-inter), var(--font-sans), sans-serif;
-    text-transform: none;
-    padding: 6px 12px;
-    min-height: 32px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-  }
-
   .v-btn.v-btn--variant-flat.bg-primary {
     box-shadow: var(--shadow-brand);
+  }
+
+  .v-btn.v-btn--variant-flat:not(.bg-primary):not(.v-btn--disabled):hover {
+    background-color: color-mix(in srgb, var(--foreground) 8%, var(--muted));
+  }
+
+  .v-btn.v-btn--variant-flat:not(.bg-primary):hover > .v-btn__overlay {
+    opacity: 0;
   }
 
   .v-btn.v-btn--variant-outlined {
@@ -159,7 +126,6 @@
   }
 
   .v-list-item-title {
-    font-family: var(--font-sans), sans-serif;
     font-size: 0.875rem;
   }
 
@@ -219,8 +185,7 @@
     opacity: 1 !important;
   }
 
-  .v-overlay__content.traffic-ui-tooltip,
-  .v-overlay__content.app-ui-tooltip {
+  .v-overlay__content.traffic-ui-tooltip {
     background: rgb(20 20 24 / 0.96) !important;
     color: rgb(236 237 240) !important;
     border-radius: 12px !important;
@@ -920,28 +885,24 @@
     font-size: 13px !important;
   }
 
-  .v-overlay__content.app-field-menu .v-list,
-  .v-overlay__content.app-selector-menu .v-list {
+  .v-overlay__content.app-field-menu .v-list {
     padding: 4px !important;
   }
 
-  .v-overlay__content.app-field-menu .v-list-item,
-  .v-overlay__content.app-selector-menu .v-list-item {
+  .v-overlay__content.app-field-menu .v-list-item {
     min-height: var(--app-field-menu-item-min-height) !important;
     padding-inline: 10px !important;
     border-radius: 8px;
   }
 
-  .v-overlay__content.app-field-menu .v-list-item-title,
-  .v-overlay__content.app-selector-menu .v-list-item-title {
+  .v-overlay__content.app-field-menu .v-list-item-title {
     font-size: var(--app-field-font-size) !important;
     font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1.35;
   }
 
-  .v-overlay__content.app-field-menu .v-list-item--active,
-  .v-overlay__content.app-selector-menu .v-list-item--active {
+  .v-overlay__content.app-field-menu .v-list-item--active {
     background: color-mix(
       in srgb,
       var(--foreground) 6%,
@@ -950,45 +911,12 @@
   }
 
   .v-overlay__content.app-field-menu
-    .v-list-item:hover:not(.v-list-item--disabled),
-  .v-overlay__content.app-selector-menu
     .v-list-item:hover:not(.v-list-item--disabled) {
     background: color-mix(
       in srgb,
       var(--foreground) 4%,
       transparent
     ) !important;
-  }
-
-  .app-selector-activator.v-btn {
-    min-height: var(--app-field-min-height) !important;
-    height: auto !important;
-    padding-inline: 10px !important;
-    box-shadow: none !important;
-    letter-spacing: -0.01em;
-    text-transform: none;
-  }
-
-  .app-selector-activator.v-btn .v-btn__overlay {
-    opacity: 0;
-  }
-
-  .app-selector-activator.v-btn:hover:not(:disabled) {
-    background: color-mix(
-      in srgb,
-      var(--foreground) 6%,
-      var(--muted)
-    ) !important;
-  }
-
-  .app-selector-activator.v-btn .v-btn__content {
-    width: 100%;
-  }
-
-  .app-selector-activator.v-btn:focus-visible,
-  .app-selector-activator.v-btn.app-selector-activator--open {
-    outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent) !important;
   }
 
   .v-application .v-navigation-drawer.reel-editor-rail {

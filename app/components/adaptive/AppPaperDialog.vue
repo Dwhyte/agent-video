@@ -117,7 +117,7 @@ const paperStyle = computed(() => {
         <div v-if="$slots.footerStart" class="flex min-w-0 items-center">
           <slot name="footerStart" />
         </div>
-        <div class="flex shrink-0 items-center justify-end gap-2">
+        <div class="flex w-full shrink-0">
           <slot name="footer" />
         </div>
       </footer>

@@ -7,6 +7,7 @@ import { ServiceError } from '../../lib/ServiceError'
 import { signatureLabelForReel } from '../signature/resolveSignatureBook'
 import {
   buildReelIntroMessage,
+  buildReelIntroParts,
   loadReelFootageSummary,
 } from './reelChatIntro'
 
@@ -164,6 +165,7 @@ export async function buildChatSystemPrompt(
 }
 
 export type ChatMessagePart =
+  | { type: 'briefing'; clips: number; signatureBook: string; maxLength: string }
   | { type: 'starter_chips'; chips: string[] }
   | { type: 'tool_progress'; label: string; done?: boolean }
   | { type: 'caption_preview'; captionId: string; text: string; start: number }
@@ -380,18 +382,14 @@ export async function loadReelChatHistory(
 
   if (messages.length === 0) {
     const summary = await loadReelFootageSummary(reelId)
-    const intro = buildReelIntroMessage(summary)
+    const intro = buildReelIntroMessage()
+    const introParts = buildReelIntroParts({ clipCount: summary.clipCount })
     const created = await prisma.conversationMessage.create({
       data: {
         conversationId: conversation.id,
         role: 'assistant',
         content: intro,
-        parts: [
-          {
-            type: 'starter_chips',
-            chips: ['Add a caption', 'Cut the usual', 'Make it 15s'],
-          },
-        ],
+        parts: introParts,
       },
       select: {
         id: true,

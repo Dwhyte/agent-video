@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AppPaperDialog from "~/components/adaptive/AppPaperDialog.vue";
 import UploadSourceProgressRow from "~/components/create/UploadSourceProgressRow.vue";
+import AppButton from "~/components/ui/AppButton.vue";
+import AppInput from "~/components/ui/AppInput.vue";
 import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelUpload } from "~/composables/useReelUpload";
@@ -401,7 +403,7 @@ async function handleUpload(): Promise<void> {
             <p :class="listSummaryClass">
               {{ listSummary }}
             </p>
-            <v-btn
+            <AppButton
               variant="tonal"
               color="primary"
               rounded="lg"
@@ -410,7 +412,7 @@ async function handleUpload(): Promise<void> {
               @click="handleChooseFile"
             >
               Add more
-            </v-btn>
+            </AppButton>
           </div>
 
           <div
@@ -436,46 +438,28 @@ async function handleUpload(): Promise<void> {
             </TransitionGroup>
           </div>
 
-          <div class="space-y-1">
-            <label class="text-body-sm font-medium text-[#111111]">
-              Name for this reel
-              <span class="text-muted-foreground font-normal">— optional</span>
-            </label>
-            <v-text-field
-              v-model="name"
-              placeholder="Tuesday reel"
-              variant="outlined"
-              density="comfortable"
-              hide-details
-              single-line
-              persistent-placeholder
-              rounded="lg"
-              maxlength="255"
-              :disabled="uploadLocked"
-              aria-label="Name for this reel"
-            />
-          </div>
+          <AppInput
+            v-model="name"
+            label="Name for this reel"
+            tooltip="Optional. Leave blank to use a default name."
+            placeholder="Tuesday reel"
+            maxlength="255"
+            :disabled="uploadLocked"
+            aria-label="Name for this reel"
+            hide-details
+          />
 
-          <div class="space-y-1">
-            <label class="text-body-sm font-medium text-[#111111]">
-              Direction for this reel
-              <span class="text-muted-foreground font-normal"
-                >— optional, on top of your house SignatureBook</span
-              >
-            </label>
-            <v-textarea
-              v-model="prompt"
-              placeholder="Lead with the objection, keep it under 25 seconds..."
-              variant="outlined"
-              auto-grow
-              no-resize
-              rows="4"
-              max-rows="4"
-              rounded="lg"
-              :disabled="uploadLocked"
-              aria-label="Direction for this reel"
-            />
-          </div>
+          <AppInput
+            v-model="prompt"
+            label="Direction for this reel"
+            tooltip="Optional direction on top of your house SignatureBook."
+            placeholder="Lead with the objection, keep it under 25 seconds..."
+            multiline
+            :rows="4"
+            :max-rows="4"
+            :disabled="uploadLocked"
+            aria-label="Direction for this reel"
+          />
         </div>
       </Transition>
 
@@ -508,28 +492,21 @@ async function handleUpload(): Promise<void> {
     </div>
 
     <template #footer>
-      <v-btn
-        variant="tonal"
-        rounded="lg"
-        :disabled="uploadLocked"
-        @click="handleCancel"
-      >
-        Cancel
-      </v-btn>
-      <v-btn
-        variant="flat"
-        color="primary"
-        rounded="lg"
-        :disabled="!canUpload"
-        :loading="uploadLocked"
-        aria-label="Upload and run"
-        @click="handleUpload"
-      >
-        <span class="inline-flex items-center gap-2">
+      <div class="flex w-full items-center justify-between">
+        <AppButton variant="tonal" :disabled="uploadLocked" @click="handleCancel">
+          Cancel
+        </AppButton>
+        <AppButton
+          color="primary"
+          append-icon="lucide:arrow-right"
+          :disabled="!canUpload"
+          :loading="uploadLocked"
+          aria-label="Upload and run"
+          @click="handleUpload"
+        >
           Upload and run
-          <v-icon icon="lucide:arrow-right" size="18" />
-        </span>
-      </v-btn>
+        </AppButton>
+      </div>
     </template>
 
     <input
