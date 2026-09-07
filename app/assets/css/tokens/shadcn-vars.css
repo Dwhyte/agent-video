@@ -1,4 +1,5 @@
-:root {
+:root,
+.v-theme--light {
   --background: #ffffff;
   --foreground: #1a1a22;
   --card: #ffffff;
@@ -95,7 +96,8 @@
   --marketing-canvas: #f7f7f9;
 }
 
-.dark {
+.dark,
+.v-theme--dark {
   --background: #0f0f14;
   --foreground: #ececef;
   --card: #17171e;

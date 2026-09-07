@@ -102,9 +102,6 @@ const showBottomBorder = computed(
     route.meta.appHeaderBottomBorder === true,
 );
 const flush = computed(() => route.meta.appHeaderFlush === true);
-const headerChromeClass = computed(() =>
-  flush.value ? undefined : "surface-chrome-header",
-);
 const headerBarClass = computed(() => {
   if (flush.value) {
     return "app-desktop-header--flush";
@@ -147,9 +144,8 @@ function openMenu(): void {
     flat
     density="compact"
     order="2"
-    color="white"
-    class="app-desktop-header"
-    :class="[headerChromeClass, headerBarClass]"
+    class="app-desktop-header surface-chrome-header"
+    :class="headerBarClass"
     elevation="0"
   >
     <div

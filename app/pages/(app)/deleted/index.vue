@@ -13,13 +13,9 @@ import type { ReelSummary } from "~/types/reel";
 definePageMeta({
   layout: "app",
   middleware: ["auth"],
-  appHeaderMode: "stack",
-  appHeaderLayout: "breadcrumbs",
-  appHeaderShowTitle: true,
-  appHeaderFlush: true,
-  appHeaderHideDefaults: true,
-  appHeaderBackTo: "/",
-  appHeaderBackButton: true,
+  hideAppHeader: true,
+  pageTransition: false,
+  viewTransition: false,
 });
 
 const { $trpc } = useNuxtApp();
@@ -155,11 +151,7 @@ async function confirmForceDelete(): Promise<void> {
       </article>
     </div>
 
-    <v-dialog
-      v-model="forceDeleteDialogOpen"
-      max-width="420"
-      attach="#app"
-    >
+    <v-dialog v-model="forceDeleteDialogOpen" max-width="420" attach="#app">
       <v-card rounded="xl" class="pa-5">
         <v-card-title class="px-0 pt-0 text-lg font-bold">
           Delete forever?

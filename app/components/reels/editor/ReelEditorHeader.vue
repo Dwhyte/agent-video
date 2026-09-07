@@ -9,7 +9,7 @@ const { breadcrumbs, subtitle } = useAppHeaderContext();
 
 <template>
   <header
-    class="surface-chrome-header app-reel-editor-header border-border shrink-0 border-b bg-white"
+    class="surface-chrome-header app-reel-editor-header border-border shrink-0 border-b"
   >
     <div class="flex h-[3.25rem] w-full items-center gap-2 px-4">
       <v-btn
