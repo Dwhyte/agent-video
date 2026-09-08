@@ -9,6 +9,7 @@ import { runFirstPassAgentHeadline } from '../services/ai/firstPassAgent'
 import { resolveSignatureBook } from '../services/signature/resolveSignatureBook'
 import { resolveMediaMimeType } from '../lib/mediaKind'
 import { ensureVersionPoster } from '../services/reels/reelPoster'
+import { versionCut } from '../services/reels/runEvents'
 import { resolveMediaReadUrl } from '../services/uploads/mediaUploadService'
 import {
   applyPatches,
@@ -18,16 +19,6 @@ import {
   normalize,
   resolve,
 } from '../services/reels/composition'
-
-function pause(): Promise<void> {
-  if (process.env.NODE_ENV === 'test' || process.env.VITEST) {
-    return Promise.resolve()
-  }
-
-  return new Promise((resolve) => {
-    setTimeout(resolve, 400)
-  })
-}
 
 async function advanceRun(input: {
   run: Run
@@ -131,16 +122,6 @@ export const generateFirstPassTask = task({
     let signatureLabel: string | null = null
 
     try {
-      run = await advanceRun({
-        run,
-        userId: reel.userId,
-        status: 'running',
-        phase: 'ingest',
-        headline: 'Ingesting footage…',
-        signatureLabel,
-      })
-      await pause()
-
       const resolved = await resolveSignatureBook(reel)
       signatureLabel = resolved.label
 
@@ -157,7 +138,6 @@ export const generateFirstPassTask = task({
         headline: `Reading ${resolved.label} signature…`,
         signatureLabel,
       })
-      await pause()
 
       const agentHeadline = await runFirstPassAgentHeadline(reel, resolved.instructions)
 
@@ -170,7 +150,6 @@ export const generateFirstPassTask = task({
           headline: agentHeadline,
           signatureLabel,
         })
-        await pause()
       }
 
       run = await advanceRun({
@@ -181,7 +160,6 @@ export const generateFirstPassTask = task({
         headline: 'Generating clips…',
         signatureLabel,
       })
-      await pause()
 
       run = await advanceRun({
         run,
@@ -191,7 +169,6 @@ export const generateFirstPassTask = task({
         headline: 'Composing first pass…',
         signatureLabel,
       })
-      await pause()
 
       const mediaKey = reel.rawFootageKey
       const composition = compositionFromSourceClips(reel.sourceClips)
@@ -260,6 +237,13 @@ export const generateFirstPassTask = task({
           versionAfterId: createdVersion.id,
           finishedAt: new Date(),
         },
+      })
+
+      await versionCut({
+        run: finishedRun,
+        userId: reel.userId,
+        version: createdVersion,
+        body: 'First pass ready.',
       })
 
       await broadcastReelRunUpdated(

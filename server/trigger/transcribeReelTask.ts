@@ -65,8 +65,10 @@ export const transcribeReelTask = task({
       return { ok: false as const, reason: 'reel_not_found' }
     }
 
-    const clips = reel.sourceClips.filter((clip) =>
-      clip.mimeType.startsWith('video/'),
+    const clips = reel.sourceClips.filter(
+      (clip) =>
+        clip.mimeType.startsWith('video/')
+        && clip.ingestState !== 'read',
     )
 
     if (clips.length === 0) {

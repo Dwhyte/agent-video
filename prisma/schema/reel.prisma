@@ -10,6 +10,7 @@ enum ReelStatus {
 enum RunKind {
   initial_generate
   revision
+  add_sources
 }
 
 enum RunStatus {
@@ -22,10 +23,34 @@ enum RunStatus {
 
 enum RunPhase {
   ingest
+  reading
   resolve_signature
   generate_clips
   compose
   attach_version
+}
+
+enum SourceClipIngestState {
+  queued
+  uploading
+  stored
+  reading
+  read
+  failed
+}
+
+enum RunEventKind {
+  clips_received
+  clip_read
+  all_read
+  version_cut
+  user_ask
+  agent_reply
+}
+
+enum RunEventAuthor {
+  agent
+  user
 }
 
 enum VersionSource {
@@ -72,6 +97,7 @@ model Reel {
   assets      Asset[]
   runs        Run[]
   sourceClips SourceClip[]
+  runEvents   RunEvent[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, deletedAt(sort: Desc)])
@@ -91,11 +117,20 @@ model SourceClip {
   inCut            Boolean        @default(false) @map("in_cut")
   rejectReason     String?        @map("reject_reason")
   transcript       String?
-  createdAt        DateTime       @default(now()) @map("created_at")
+  ingestState      SourceClipIngestState @default(queued) @map("ingest_state")
+  ingestError      String?               @map("ingest_error")
+  posterKey        String?               @map("poster_key")
+  bytesReceived    BigInt                @default(0) @map("bytes_received")
+  readAt           DateTime?             @map("read_at")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
 
-  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  reel            Reel              @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  runEvents       RunEvent[]
+  versionClipNotes VersionClipNote[]
 
   @@index([reelId, sort])
+  @@index([reelId, ingestState])
   @@map("source_clips")
 }
 
@@ -118,9 +153,46 @@ model Run {
   resolvedSignature SignatureBook? @relation(fields: [resolvedSignatureId], references: [id], onDelete: SetNull)
   versionBefore     Version?       @relation("RunVersionBefore", fields: [versionBeforeId], references: [id], onDelete: SetNull)
   versionAfter      Version?       @relation("RunVersionAfter", fields: [versionAfterId], references: [id], onDelete: SetNull)
+  runEvents         RunEvent[]
 
   @@index([reelId, createdAt(sort: Desc)])
   @@map("runs")
+}
+
+model RunEvent {
+  id           String         @id @default(cuid())
+  runId        String         @map("run_id")
+  reelId       String         @map("reel_id")
+  sourceClipId String?        @map("source_clip_id")
+  versionId    String?        @map("version_id")
+  kind         RunEventKind
+  body         String
+  why          String?
+  author       RunEventAuthor
+  pending      Boolean        @default(false)
+  occurredAt   DateTime       @default(now()) @map("occurred_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  run        Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  reel       Reel        @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  sourceClip SourceClip? @relation(fields: [sourceClipId], references: [id], onDelete: SetNull)
+  version    Version?    @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([reelId, occurredAt])
+  @@map("run_events")
+}
+
+model VersionClipNote {
+  versionId    String @map("version_id")
+  sourceClipId String @map("source_clip_id")
+  reason       String
+
+  version    Version    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  sourceClip SourceClip @relation(fields: [sourceClipId], references: [id], onDelete: Cascade)
+
+  @@id([versionId, sourceClipId])
+  @@map("version_clip_notes")
 }
 
 model Version {
@@ -142,6 +214,8 @@ model Version {
   tasteLogsBefore TasteLogEntry[] @relation("VersionBefore")
   runsBefore      Run[]           @relation("RunVersionBefore")
   runsAfter       Run[]           @relation("RunVersionAfter")
+  runEvents       RunEvent[]
+  clipNotes       VersionClipNote[]
 
   @@unique([reelId, versionNumber])
   @@index([reelId])

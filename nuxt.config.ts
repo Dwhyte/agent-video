@@ -172,15 +172,15 @@ export default defineNuxtConfig({
         scss: {
           api: "modern-compiler",
         },
+        sass: {
+          api: "modern-compiler",
+        },
       },
     },
     plugins: [
       tailwindcss(),
       vuetify({
         autoImport: true,
-        styles: {
-          configFile: resolve(packageRoot, "app/assets/css/vuetify/settings.scss"),
-        },
       }),
       {
         name: "remotion-react-jsx",

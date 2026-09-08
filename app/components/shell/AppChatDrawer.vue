@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 
 import ChatPanel from "~/components/chat/ChatPanel.vue";
+import ReelRail from "~/components/reels/ReelRail.vue";
 import ReelTranscriptPanel from "~/components/reels/ReelTranscriptPanel.vue";
 import { useReel } from "~/features/reels/queries";
 import { isTranscribeRun, isTranscribeRunActive } from "~/lib/reelRun";
@@ -74,7 +75,12 @@ const transcribeFailed = computed(
         </v-btn>
       </div>
 
-      <ChatPanel v-if="activeTab === 'chat'" class="min-h-0 flex-1" />
+      <div v-if="activeTab === 'chat'" class="flex min-h-0 flex-1 flex-col">
+        <div class="shrink-0 px-3 pt-2">
+          <ReelRail />
+        </div>
+        <ChatPanel class="min-h-0 flex-1" />
+      </div>
       <ReelTranscriptPanel
         v-else
         class="min-h-0 flex-1"

@@ -7,6 +7,7 @@ import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelUpload } from "~/composables/useReelUpload";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
+import { useReelIngestStore } from "~/stores/reelIngest";
 import {
   createPendingReelFile,
   formatFileSize,
@@ -25,9 +26,10 @@ import { toUserMessage } from "~/lib/toUserMessage";
 const ADD_VIDEO_SUBTITLE =
   "Many files in, one reel out. Pick every take you might use — unused ones stay in the bin.";
 
-const { uploadOpen, closeCreateUpload, consumePendingUploadFiles } =
+const { uploadOpen, closeCreateUpload, consumePendingUploadFiles, openCreateUpload } =
   useCreateSheet();
 const { notifyReelsChanged } = useReelsRefresh();
+const ingest = useReelIngestStore();
 const {
   isBusy,
   uploadError,
@@ -320,33 +322,46 @@ async function handleUpload(): Promise<void> {
     return;
   }
 
+  const files = [...pendingFiles.value];
+  const reelTitle = name.value.trim() || "Untitled reel";
+  const reelPrompt = prompt.value.trim();
+
   uploadErrorMessage.value = null;
   fileLimitError.value = null;
   keepBlobUrls.value = true;
   skipDialogTransition.value = true;
-  isTransferring.value = true;
+  pendingFiles.value = [];
+  closeCreateUpload();
 
   try {
-    const files = pendingFiles.value;
     const reel = await startBackgroundReel(files, {
-      name: name.value,
-      prompt: prompt.value,
-      autoRun: false,
+      name: reelTitle,
+      prompt: reelPrompt,
+      autoRun: true,
     });
 
-    pendingFiles.value = [];
+    ingest.seedOptimistic({
+      reelId: reel.id,
+      files,
+      previewUrls: files.map((file) => file.previewUrl),
+    });
+
     notifyReelsChanged();
-    closeCreateUpload();
     await navigateTo(`/reels/${reel.id}`);
   } catch (error) {
     keepBlobUrls.value = false;
     skipDialogTransition.value = false;
-    isTransferring.value = false;
-    resetFilesToReady();
+    pendingFiles.value = files.map((file) => ({
+      ...file,
+      status: "ready",
+      progress: 0,
+    }));
     uploadErrorMessage.value = toUserMessage(
       error,
       "Could not start the reel. Try again.",
     );
+    ingest.failOptimistic(uploadErrorMessage.value);
+    openCreateUpload();
   }
 }
 </script>

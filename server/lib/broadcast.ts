@@ -176,3 +176,56 @@ export async function broadcastReelVersionUpdated(
     payload as unknown as Record<string, unknown>,
   )
 }
+
+export type SourceClipUpdatedPayload = {
+  reelId: string
+  clipId: string
+  sort: number
+  ingestState: string
+  name: string
+  durationSeconds: number | null
+  transcript: string | null
+  posterUrl: string | null
+  bytesReceived: number
+  sizeBytes: number
+  error: string | null
+  updatedAt: string
+}
+
+export type RunEventRecordedPayload = {
+  reelId: string
+  runId: string
+  eventId: string
+  kind: string
+  body: string
+  why: string | null
+  author: string
+  pending: boolean
+  clipId: string | null
+  versionId: string | null
+  occurredAt: string
+}
+
+export async function broadcastSourceClipUpdated(
+  userId: string,
+  reelId: string,
+  payload: SourceClipUpdatedPayload,
+): Promise<void> {
+  await broadcastToChannels(
+    [reelChannel(reelId)],
+    'SourceClipUpdated',
+    payload as unknown as Record<string, unknown>,
+  )
+}
+
+export async function broadcastRunEventRecorded(
+  userId: string,
+  reelId: string,
+  payload: RunEventRecordedPayload,
+): Promise<void> {
+  await broadcastToChannels(
+    [reelChannel(reelId)],
+    'RunEventRecorded',
+    payload as unknown as Record<string, unknown>,
+  )
+}

@@ -7,7 +7,7 @@ import {
 import { resolveMediaMimeType } from '../../lib/mediaKind'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
-import { signatureLabelsForReels } from '../signature/resolveSignatureBook'
+import { signatureLabelsForReels, resolveSignatureBook } from '../signature/resolveSignatureBook'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 import { queueMissingVersionPosters, queueVersionPoster } from './reelPoster'
 import { sizeBytesToNumber } from '../../lib/sizeBytes'
@@ -19,6 +19,11 @@ import {
   hydrateRemotionProps,
   resolve,
 } from './composition'
+import {
+  countPendingSources,
+  loadRail,
+  serializeSourceClipForDetail,
+} from './runEvents'
 
 const sourceClipMediaSelect = {
   select: {
@@ -44,7 +49,6 @@ const reelInclude = {
   },
   sourceClips: {
     orderBy: { sort: 'asc' as const },
-    ...sourceClipMediaSelect,
   },
   runs: {
     orderBy: { createdAt: 'desc' as const },
@@ -53,7 +57,9 @@ const reelInclude = {
       id: true,
       kind: true,
       status: true,
+      phase: true,
       headline: true,
+      resolvedSignatureId: true,
     },
   },
 }
@@ -188,6 +194,8 @@ export async function createReelFromUpload(
             kind: sourceClipKindFromMime(source.mimeType),
             durationSeconds: source.durationSeconds ?? null,
             sort: index,
+            ingestState: holdForUpload ? 'queued' : 'stored',
+            bytesReceived: holdForUpload ? BigInt(0) : BigInt(source.sizeBytes),
           })),
         },
       },
@@ -250,9 +258,9 @@ export async function createReelFromUpload(
     )
 
     await tasks.trigger(
-      'generate-first-pass',
+      'start-ingest',
       { reelId: reel.id, runId: run.id },
-      { idempotencyKey: `first-pass:${reel.id}` },
+      { idempotencyKey: `start-ingest:${reel.id}:${run.id}` },
     )
   }
 
@@ -339,9 +347,9 @@ export async function startFirstPass(userId: string, reelId: string) {
   )
 
   await tasks.trigger(
-    'generate-first-pass',
+    'start-ingest',
     { reelId: reel.id, runId: updatedRun.id },
-    { idempotencyKey: `first-pass:${reel.id}:${updatedRun.id}` },
+    { idempotencyKey: `start-ingest:${reel.id}:${updatedRun.id}` },
   )
 
   return { id: reel.id, status: 'processing' as const }
@@ -368,6 +376,21 @@ export async function completeSourceUpload(
     where: { id: reelId },
     data: { status: 'uploaded' },
   })
+
+  const clips = await prisma.sourceClip.findMany({
+    where: { reelId },
+    orderBy: { sort: 'asc' },
+  })
+
+  for (const clip of clips) {
+    await prisma.sourceClip.update({
+      where: { id: clip.id },
+      data: {
+        ingestState: 'stored',
+        bytesReceived: clip.sizeBytes,
+      },
+    })
+  }
 
   const uploadedVersion = await prisma.version.findFirst({
     where: { reelId },
@@ -654,17 +677,25 @@ export async function serializeReelDetail(
   )
 
   const sourceClips = await Promise.all(
-    reel.sourceClips.map(async (clip) => ({
-      id: clip.id,
-      originalFilename: clip.originalFilename,
-      mimeType: clip.mimeType,
-      kind: clip.kind,
-      durationSeconds: clip.durationSeconds,
-      sizeBytes: sizeBytesToNumber(clip.sizeBytes),
-      sort: clip.sort,
-      previewUrl: await resolveMediaReadUrl(clip.storageKey),
-    })),
+    reel.sourceClips.map((clip) => serializeSourceClipForDetail(clip)),
   )
+
+  const [runEvents, rail, signatureResolved] = await Promise.all([
+    prisma.runEvent.findMany({
+      where: { reelId: reel.id },
+      orderBy: { occurredAt: 'asc' },
+    }),
+    loadRail(reel.id),
+    resolveSignatureBook(reel),
+  ])
+
+  const pendingSources = countPendingSources(reel.sourceClips)
+
+  const signatureLabel =
+    reel.runs[0]?.resolvedSignatureId == null
+    && (reel.status === 'processing' || reel.status === 'uploading')
+      ? null
+      : signatureResolved.label
 
   const versions = await Promise.all(
     reel.versions.map(async (version) => {
@@ -719,6 +750,21 @@ export async function serializeReelDetail(
     updatedAt: reel.updatedAt,
     sourceBytesTotal,
     sourceClips,
+    pendingSources,
+    runEvents: runEvents.map((event) => ({
+      id: event.id,
+      runId: event.runId,
+      kind: event.kind,
+      body: event.body,
+      why: event.why,
+      author: event.author,
+      pending: event.pending,
+      clipId: event.sourceClipId,
+      versionId: event.versionId,
+      occurredAt: event.occurredAt.toISOString(),
+    })),
+    rail,
+    signatureLabel,
     versions,
     currentVersion: versions[0] ?? null,
     latestRun: reel.runs[0]
@@ -726,6 +772,7 @@ export async function serializeReelDetail(
           id: reel.runs[0].id,
           kind: reel.runs[0].kind,
           status: reel.runs[0].status,
+          phase: reel.runs[0].phase,
           headline: reel.runs[0].headline,
         }
       : null,

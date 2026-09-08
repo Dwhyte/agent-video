@@ -1,14 +1,19 @@
-import type { ReelRunBroadcastPayload } from '~/types/reel'
+import type {
+  ReelRunBroadcastPayload,
+  ReelVersionBroadcastPayload,
+  RunEventRecordedPayload,
+  SourceClipUpdatedPayload,
+} from '~/types/reel'
 
 export type { ReelRunBroadcastPayload }
 
-export type ReelVersionBroadcastPayload = {
-  reelId: string
-  versionId: string
-  versionNumber: number
-  reelStatus: string
-  updatedAt: string
-}
+export type ReelVersionUpdatedPayload = ReelVersionBroadcastPayload
+
+export type {
+  ReelVersionBroadcastPayload,
+  RunEventRecordedPayload,
+  SourceClipUpdatedPayload,
+} from '~/types/reel'
 
 export type ReelRealtimeEvent =
   | {
@@ -17,5 +22,13 @@ export type ReelRealtimeEvent =
     }
   | {
       type: 'ReelVersionUpdated'
-      payload: ReelVersionBroadcastPayload
+      payload: ReelVersionUpdatedPayload
+    }
+  | {
+      type: 'SourceClipUpdated'
+      payload: SourceClipUpdatedPayload
+    }
+  | {
+      type: 'RunEventRecorded'
+      payload: RunEventRecordedPayload
     }

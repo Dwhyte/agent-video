@@ -1,26 +1,34 @@
 <script setup lang="ts">
 import IconifyIcon from "~/components/IconifyIcon.vue";
+import ReelEditorHeaderActions from "~/components/reels/editor/ReelEditorHeaderActions.vue";
+import VersionStack from "~/components/reels/editor/VersionStack.vue";
+import type { VersionTake } from "~/components/reels/editor/VersionStack.vue";
+import IngestStrip from "~/components/reels/ingest/IngestStrip.vue";
 import ReelLoadingMediaDialog from "~/components/reels/ReelLoadingMediaDialog.vue";
 import ReelPlayerStage from "~/components/reels/ReelPlayerStage.vue";
 import AppChatDrawer from "~/components/shell/AppChatDrawer.vue";
 import AppHeaderActions from "~/components/shell/AppHeaderActions.vue";
 import NotificationsBell from "~/components/shell/NotificationsBell.vue";
 import { useAppHeaderContext } from "~/composables/useAppHeaderContext";
-import { useReelChannel } from "~/composables/useReelChannel";
+import { useReelIngestRealtime } from "~/composables/useReelIngestRealtime";
 import { useReelPlayerPoster } from "~/composables/useReelPlayerPoster";
 import { useReelsRefresh } from "~/composables/useReelsRefresh";
 import { useReelTimeline } from "~/composables/useReelTimeline";
-import { appLibraryLabel } from "~/constants/appNav";
 import { APP_CHAT_DRAWER_WIDTH } from "~/constants/appShell";
 import { useChatHistory } from "~/features/chat/queries";
 import { useReel } from "~/features/reels/queries";
+import { clipDisplayName } from "~/lib/ingest-labels";
 import { isImageMedia } from "~/lib/mediaKind";
+import { formatTimestamp } from "~/lib/mediaUpload";
+import type { CompositionDocument } from "~/lib/reels/versionRow";
+import { versionReceiptLabel } from "~/lib/reels/versionRow";
 import { pickReelPosterSource } from "~/lib/reelPlayerPoster";
 import type { RemotionInputProps } from "~/remotion/types";
 import { useAgentStageStore } from "~/stores/agentStage";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
 import { useReelAskStore } from "~/stores/reelAsk";
+import { useReelIngestStore } from "~/stores/reelIngest";
 
 definePageMeta({
   layout: "editor",
@@ -29,7 +37,8 @@ definePageMeta({
   appHeaderMode: "stack",
   appHeaderBackTo: "/",
   appHeaderBackButton: true,
-  appHeaderLayout: "breadcrumbs",
+  appHeaderLayout: "title",
+  appHeaderShowTitle: true,
   appHeaderHideDefaults: true,
   appHeaderFlush: true,
 });
@@ -39,10 +48,12 @@ const { $trpc } = useNuxtApp();
 const { setAppHeader, resetAppHeader } = useAppHeaderContext();
 const askStore = useReelAskStore();
 const agentStage = useAgentStageStore();
+const ingest = useReelIngestStore();
 const { captionDraft, pendingVersionId, turnRevision } =
   storeToRefs(agentStage);
 const localSourcePreview = useLocalSourcePreviewStore();
 const backgroundUpload = useBackgroundReelUploadStore();
+const { fileStates } = storeToRefs(backgroundUpload);
 const { notifyReelsChanged } = useReelsRefresh();
 
 const reelId = computed(() => route.params.reelId as string);
@@ -54,6 +65,7 @@ const {
   refetch: refetchReel,
 } = useReel(reelId);
 useChatHistory(reelId);
+useReelIngestRealtime(reelId, () => refetchReel());
 
 watch(
   reelId,
@@ -65,8 +77,13 @@ watch(
 
 const selectedVersionId = ref<string | null>(null);
 const isPublishing = ref(false);
+const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
+const playerCurrentTime = ref(0);
+const playerDuration = ref(0);
+const isPlayerPlaying = ref(false);
 
-const reelStatus = computed(() => reel.value?.status);
+const reelStatus = computed(() => reel.value?.status ?? "uploading");
+
 const sourceClips = computed(() => {
   const clips = reel.value?.sourceClips ?? [];
 
@@ -78,21 +95,21 @@ const sourceClips = computed(() => {
 });
 
 const composition = computed(
-  () =>
-    (reel.value?.currentVersion?.composition as
-      | Record<string, unknown>
-      | null
-      | undefined) ?? null,
+  (): CompositionDocument | null =>
+    (reel.value?.currentVersion?.composition as CompositionDocument | null) ??
+    null,
 );
-
-const playerCurrentTime = ref(0);
-const playerStageRef = ref<InstanceType<typeof ReelPlayerStage> | null>(null);
-const playerDuration = ref(0);
 
 const timeline = useReelTimeline({
   reelStatus,
   sourceClips,
-  composition,
+  composition: computed(
+    () =>
+      (reel.value?.currentVersion?.composition as
+        | Record<string, unknown>
+        | null
+        | undefined) ?? null,
+  ),
   currentTime: playerCurrentTime,
   onSeek: (seconds) => {
     playerStageRef.value?.seekTo(seconds);
@@ -184,8 +201,8 @@ const playerRemotionProps = computed((): RemotionInputProps | null => {
 const playerPosterSource = computed(() =>
   pickReelPosterSource({
     pictureSrc:
-      playerRemotionProps.value?.tracks.picture.find((item) => item.src)?.src ??
-      null,
+      playerRemotionProps.value?.tracks.picture.find((item) => item.src)
+        ?.src ?? null,
     stillUrl:
       sourceClips.value.find((clip) =>
         isImageMedia(clip.mimeType, clip.previewUrl),
@@ -223,54 +240,127 @@ const uploadInterrupted = computed(
     !localSourcePreview.urlFor(reelId.value, 0),
 );
 
-const statusLabel = computed((): string => {
-  if (!reel.value) {
-    return "";
+const showCut = computed(
+  () => reel.value?.status === "ready" || ingest.hasVersionCut,
+);
+
+const showReadingStrip = computed(() => ingest.stage === "reading");
+
+const showVersionRow = computed(() => isCutting.value || showCut.value);
+
+const isCutting = computed(() => !showCut.value && ingest.stage === "deciding");
+
+const versionTakes = computed((): VersionTake[] => {
+  if (isCutting.value) {
+    return ingest.clips.map((clip) => ({
+      id: clip.id,
+      name: clip.name,
+      durationSeconds: clip.durationSeconds,
+      posterUrl: clip.posterUrl ?? clip.previewUrl,
+    }));
   }
 
-  if (uploadJob.value?.status === "finishing") {
-    return "Finishing upload";
-  }
-
-  if (isUploadingSources.value) {
-    return `Uploading ${uploadJob.value?.progress ?? 0}%`;
-  }
-
-  if (uploadInterrupted.value) {
-    return "Upload interrupted";
-  }
-
-  if (reel.value.status === "uploading") {
-    return "Uploading";
-  }
-
-  if (reel.value.status === "processing" || timeline.isRunning.value) {
-    return "Running signature";
-  }
-
-  if (reel.value.status === "failed") {
-    return uploadJob.value?.error ?? "Run failed";
-  }
-
-  if (reel.value.status === "approved") {
-    return "Published";
-  }
-
-  if (reel.value.status === "uploaded") {
-    return "Ready to run";
-  }
-
-  return `Last run · v${latestVersionNumber.value}`;
+  return sourceClips.value.map((clip) => ({
+    id: clip.id,
+    name: clipDisplayName(clip.originalFilename),
+    durationSeconds: clip.durationSeconds,
+    posterUrl: clip.posterUrl ?? clip.previewUrl,
+  }));
 });
 
-const reelTitle = computed(() => `Reel ${reelId.value.slice(0, 8)}`);
+const earlierVersions = computed(() => {
+  const currentNumber =
+    selectedVersion.value?.versionNumber ?? latestVersionNumber.value;
+
+  return (reel.value?.versions ?? [])
+    .filter((version) => version.versionNumber < currentNumber)
+    .sort((left, right) => right.versionNumber - left.versionNumber)
+    .map((version) => ({
+      versionNumber: version.versionNumber,
+      durationSeconds: playerDuration.value || 30,
+      receipt: null as string | null,
+      posterUrl: playerPosterUrl.value,
+    }));
+});
+
+const clipCount = computed(() => {
+  if (ingest.clips.length > 0) {
+    return ingest.totalCount;
+  }
+
+  return reel.value?.sourceClips.length ?? 0;
+});
+
+const reelDisplayName = computed(
+  () => reel.value?.name?.trim() || `Reel ${reelId.value.slice(0, 8)}`,
+);
+
+const signatureLabel = computed(() => reel.value?.signatureLabel ?? null);
+
+const headerPill = computed((): string => {
+  if (ingest.stage === "reading") {
+    return "Reading your clips";
+  }
+
+  if (isCutting.value) {
+    return ingest.stage === "deciding"
+      ? "Working out the cut"
+      : "Making the cut";
+  }
+
+  if (reel.value?.status === "approved") {
+    return "Posted";
+  }
+
+  return "New cut";
+});
+
+const headerSub = computed((): string => {
+  const clipsLabel = `${clipCount.value} clip${clipCount.value === 1 ? "" : "s"}`;
+
+  if (ingest.stage === "reading") {
+    return `Bringing in ${clipsLabel}`;
+  }
+
+  const cuts = reel.value?.versions.length ?? 0;
+
+  return `${clipsLabel} in · ${cuts} cut${cuts === 1 ? "" : "s"}`;
+});
+
+const versionTag = computed(
+  (): string =>
+    `v${Math.max(1, selectedVersion.value?.versionNumber ?? latestVersionNumber.value)}`,
+);
+
+const versionDurationLabel = computed((): string | null => {
+  if (!selectedVersion.value) {
+    return null;
+  }
+
+  const duration = playerDuration.value || 0;
+
+  return duration > 0 ? formatTimestamp(duration) : null;
+});
+
+const versionReceipt = computed((): string | null => {
+  if (!showCut.value) {
+    return null;
+  }
+
+  return versionReceiptLabel(
+    composition.value,
+    sourceClips.value.length,
+    reel.value?.latestRun?.headline,
+  );
+});
 
 const canPublish = computed(
   () => reel.value?.status === "ready" && !isPublishing.value,
 );
+
 const canInteract = computed(
   () =>
-    (reel.value?.status === "ready" || reel.value?.status === "uploaded") &&
+    reel.value?.status === "ready" &&
     !isPublishing.value &&
     !timeline.isRunning.value,
 );
@@ -278,6 +368,115 @@ const canInteract = computed(
 const canPreviewLocal = computed(() =>
   Boolean(localSourcePreview.urlFor(reelId.value, 0)),
 );
+
+function hydrateIngestFromReel(): void {
+  if (!reel.value) {
+    return;
+  }
+
+  ingest.hydrate(
+    {
+      id: reel.value.id,
+      name: reel.value.name,
+      status: reel.value.status,
+      sourceClips: reel.value.sourceClips,
+      pendingSources: reel.value.pendingSources,
+      runEvents: reel.value.runEvents,
+      latestRun: reel.value.latestRun,
+    },
+    (previewReelId, sort) => localSourcePreview.urlFor(previewReelId, sort),
+  );
+}
+
+function toggleHeroPlay(): void {
+  playerStageRef.value?.togglePlay();
+}
+
+watch(
+  fileStates,
+  (states) => {
+    if (!uploadJob.value || uploadJob.value.reelId !== reelId.value) {
+      return;
+    }
+
+    for (const clip of ingest.clips) {
+      const state = states[clip.id]
+
+      if (!state) {
+        continue
+      }
+
+      ingest.applyUploadProgress({
+        reelId: reelId.value,
+        fileIndex: clip.sort,
+        percent: state.progress,
+      })
+    }
+  },
+  { deep: true },
+)
+
+watch(
+  [reelDisplayName, headerPill, headerSub],
+  () => {
+    setAppHeader({
+      title: reelDisplayName.value,
+      subtitle: `${headerPill.value} · ${headerSub.value}`,
+      breadcrumbs: null,
+      backDisabled: false,
+      hasPageActions: true,
+    });
+  },
+  { immediate: true },
+);
+
+watch(
+  reel,
+  (loaded) => {
+    if (!loaded) {
+      return;
+    }
+
+    hydrateIngestFromReel();
+
+    const latest = loaded.versions.reduce((current, version) => {
+      if (!current || version.versionNumber > current.versionNumber) {
+        return version;
+      }
+
+      return current;
+    }, loaded.currentVersion);
+
+    const selected = loaded.versions.find(
+      (version) => version.id === selectedVersionId.value,
+    );
+
+    if (!selected) {
+      selectedVersionId.value = latest?.id ?? loaded.currentVersion?.id ?? null;
+    } else if (latest && latest.versionNumber > selected.versionNumber) {
+      selectedVersionId.value = latest.id;
+    }
+
+    if (latest?.versionNumber) {
+      timeline.state.version = latest.versionNumber;
+    }
+
+    timeline.syncFromReelStatus(loaded.status);
+  },
+  { immediate: true },
+);
+
+watch(
+  selectedVersionId,
+  (nextId) => {
+    askStore.setVersionId(nextId);
+  },
+  { immediate: true },
+);
+
+watch(playerCurrentTime, (seconds) => {
+  askStore.setPlayheadSeconds(seconds);
+});
 
 watch(
   () => captionDraft.value?.start,
@@ -351,93 +550,6 @@ watch(
 );
 
 watch(
-  selectedVersionId,
-  (nextId) => {
-    askStore.setVersionId(nextId);
-  },
-  { immediate: true },
-);
-
-watch(playerCurrentTime, (seconds) => {
-  askStore.setPlayheadSeconds(seconds);
-});
-
-watch(
-  [reelTitle, statusLabel],
-  () => {
-    setAppHeader({
-      breadcrumbs: [
-        { label: appLibraryLabel, to: "/" },
-        { label: reelTitle.value },
-      ],
-      title: reelTitle.value,
-      subtitle: statusLabel.value,
-      backDisabled: false,
-      hasPageActions: true,
-    });
-  },
-  { immediate: true },
-);
-
-watch(
-  reel,
-  (loaded) => {
-    if (!loaded) {
-      return;
-    }
-
-    const latest = loaded.versions.reduce((current, version) => {
-      if (!current || version.versionNumber > current.versionNumber) {
-        return version;
-      }
-
-      return current;
-    }, loaded.currentVersion);
-
-    const selected = loaded.versions.find(
-      (version) => version.id === selectedVersionId.value,
-    );
-
-    if (!selected) {
-      selectedVersionId.value = latest?.id ?? loaded.currentVersion?.id ?? null;
-    } else if (latest && latest.versionNumber > selected.versionNumber) {
-      selectedVersionId.value = latest.id;
-    }
-
-    if (latest?.versionNumber) {
-      timeline.state.version = latest.versionNumber;
-    }
-
-    timeline.syncFromReelStatus(loaded.status);
-  },
-  { immediate: true },
-);
-
-onBeforeRouteLeave(() => {
-  playerStageRef.value?.pause();
-});
-
-useReelChannel(reelId, (event) => {
-  if (event.payload.reelId !== reelId.value) {
-    return;
-  }
-
-  if (event.type === "ReelVersionUpdated") {
-    selectedVersionId.value = event.payload.versionId;
-  }
-
-  void refetchReel();
-});
-
-onBeforeUnmount(() => {
-  if (!backgroundUpload.isActive(reelId.value)) {
-    localSourcePreview.forget(reelId.value);
-  }
-
-  resetAppHeader();
-});
-
-watch(
   () => uploadJob.value?.status,
   (status, previous) => {
     if (status === previous || (status !== "complete" && status !== "failed")) {
@@ -445,6 +557,7 @@ watch(
     }
 
     notifyReelsChanged();
+    void refetchReel();
   },
 );
 
@@ -460,6 +573,19 @@ watch(
     }
   },
 );
+
+onBeforeRouteLeave(() => {
+  playerStageRef.value?.pause();
+});
+
+onBeforeUnmount(() => {
+  if (!backgroundUpload.isActive(reelId.value)) {
+    localSourcePreview.forget(reelId.value);
+  }
+
+  ingest.clear(reelId.value);
+  resetAppHeader();
+});
 
 async function cancelBackgroundUpload(): Promise<void> {
   backgroundUpload.cancel(reelId.value);
@@ -508,10 +634,6 @@ async function onCaptionDragEnd(payload: {
     // Keep the on-canvas preview even if persistence fails.
   }
 }
-
-function onTimelineSeek(seconds: number): void {
-  playerStageRef.value?.seekTo(seconds);
-}
 </script>
 
 <template>
@@ -524,6 +646,7 @@ function onTimelineSeek(seconds: number): void {
     />
 
     <AppHeaderActions v-if="!reelError">
+      <ReelEditorHeaderActions :signature-label="signatureLabel" />
       <NotificationsBell />
       <v-btn
         variant="tonal"
@@ -585,24 +708,44 @@ function onTimelineSeek(seconds: number): void {
           </v-alert>
 
           <div
-            class="reel-editor-board surface-dot-grid flex min-h-0 flex-1 items-center justify-center px-6 py-4 md:px-10 md:py-5"
+            class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-11 pt-[18px]"
           >
-            <ReelPlayerStage
-              ref="playerStageRef"
-              class="h-full min-h-0 w-auto shrink-0"
-              :media-url="playerMediaUrl"
-              :poster-url="playerPosterUrl"
-              :poster-video-url="playerPosterVideoUrl"
-              :media-mime-type="selectedVersion?.mediaMimeType ?? null"
-              :remotion-input-props="playerRemotionProps"
-              :duration-seconds="playerDuration"
-              :status="reel.status"
-              :disabled="!canInteract && !canPreviewLocal"
-              :caption-drag-enabled="canInteract"
-              @time-update="playerCurrentTime = $event"
-              @duration-change="playerDuration = $event"
-              @caption-drag-end="onCaptionDragEnd"
-            />
+            <div class="flex flex-col gap-7">
+              <IngestStrip v-if="showReadingStrip" />
+
+              <VersionStack
+                v-if="showVersionRow"
+                :show-cut="showCut"
+                :cutting="isCutting"
+                :version-tag="versionTag"
+                :duration-label="versionDurationLabel"
+                :receipt="versionReceipt"
+                :takes="versionTakes"
+                :composition="composition"
+                :playing="isPlayerPlaying"
+                :earlier-versions="earlierVersions"
+                @play="toggleHeroPlay"
+              >
+                <ReelPlayerStage
+                  v-if="showCut && selectedVersion"
+                  ref="playerStageRef"
+                  class="version-hero-player size-full min-h-0"
+                  :media-url="playerMediaUrl"
+                  :poster-url="playerPosterUrl"
+                  :poster-video-url="playerPosterVideoUrl"
+                  :media-mime-type="selectedVersion.mediaMimeType"
+                  :remotion-input-props="playerRemotionProps"
+                  :duration-seconds="playerDuration"
+                  :status="reel.status"
+                  :disabled="!canInteract && !canPreviewLocal"
+                  :caption-drag-enabled="canInteract"
+                  @time-update="playerCurrentTime = $event"
+                  @duration-change="playerDuration = $event"
+                  @playing-change="isPlayerPlaying = $event"
+                  @caption-drag-end="onCaptionDragEnd"
+                />
+              </VersionStack>
+            </div>
           </div>
         </div>
 
@@ -613,3 +756,9 @@ function onTimelineSeek(seconds: number): void {
     </template>
   </div>
 </template>
+
+<style scoped>
+.version-hero-player :deep(.reel-player-shell) {
+  border-radius: 0.75rem;
+}
+</style>
