@@ -22,12 +22,11 @@ watch(
   <v-navigation-drawer
     v-model="drawerOpen"
     order="1"
-    class="border-r shadow-[0_1px_0_rgb(26_26_34/0.06),0_2px_8px_rgb(26_26_34/0.04)]"
+    class="app-sidenav surface-chrome-sidebar"
     :width="APP_NAV_DRAWER_WIDTH"
     :temporary="!isDesktop"
     :permanent="isDesktop"
-    flat
-    color="#F9FAFB"
+    elevation="0"
   >
     <AppSidebarNav />
   </v-navigation-drawer>

@@ -220,9 +220,10 @@
   }
 
   .app-sidenav {
-    background-color: #ffffff;
-    border-inline-end: 1px solid var(--border);
-    box-shadow: none;
+    background-color: var(--sidebar);
+    color: var(--sidebar-foreground);
+    border-inline-end: 1px solid var(--sidebar-border);
+    box-shadow: var(--shadow-chrome-sidebar);
   }
 
   .scrollbar-overlay {

@@ -20,10 +20,11 @@
   }
 
   .v-application .v-navigation-drawer.app-sidenav {
-    background-color: #ffffff !important;
+    background-color: var(--sidebar) !important;
+    color: var(--sidebar-foreground) !important;
     border: none !important;
-    border-inline-end: 1px solid var(--border) !important;
-    box-shadow: none !important;
+    border-inline-end: 1px solid var(--sidebar-border) !important;
+    box-shadow: var(--shadow-chrome-sidebar) !important;
   }
 
   .v-application .v-navigation-drawer.surface-chrome-panel-end {
@@ -391,12 +392,12 @@
   }
 
   .side-nav-item--inactive.v-list-item .v-list-item-title {
-    color: #374151 !important;
+    color: var(--sidebar-foreground) !important;
   }
 
   .side-nav-item--inactive.v-list-item .v-icon,
   .side-nav-item--inactive.v-list-item .side-nav-item-icon {
-    color: #374151;
+    color: var(--sidebar-foreground);
     opacity: 1;
   }
 
