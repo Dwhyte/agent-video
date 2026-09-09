@@ -697,6 +697,8 @@
   .v-overlay__content.app-paper-dialog > .app-paper {
     min-height: 0;
     border-radius: inherit;
+    background-color: var(--card) !important;
+    color: var(--foreground) !important;
   }
 
   .app-desktop-header--bordered {

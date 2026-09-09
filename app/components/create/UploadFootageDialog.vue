@@ -105,7 +105,7 @@ const displayFiles = computed(() =>
   }),
 );
 
-const listSummaryClass = "text-body-sm font-medium text-[#111111]";
+const listSummaryClass = "text-body-sm font-medium text-foreground";
 
 const canUpload = computed(
   () => pendingFiles.value.length > 0 && !uploadLocked.value,
@@ -390,7 +390,7 @@ async function handleUpload(): Promise<void> {
         >
           <v-icon icon="system-uicons:upload" size="28" class="text-primary" />
           <div class="space-y-1">
-            <p class="text-base font-semibold text-[#111111]">
+            <p class="text-foreground text-base font-semibold">
               Drop your clips and stills
             </p>
             <p class="text-muted-foreground text-body-sm leading-snug">
@@ -540,9 +540,9 @@ async function handleUpload(): Promise<void> {
     persistent
     scrim="rgba(0, 0, 0, 0.45)"
   >
-    <v-card class="rounded-2xl bg-white">
+    <v-card class="bg-card rounded-2xl">
       <v-card-text class="px-5 pt-5 pb-2">
-        <p class="text-lg font-semibold tracking-tight text-[#111111]">
+        <p class="text-foreground text-lg font-semibold tracking-tight">
           Are you sure?
         </p>
         <p class="text-muted-foreground text-body-sm mt-2 leading-relaxed">

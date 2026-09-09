@@ -64,7 +64,7 @@ const paperStyle = computed(() => {
     content-class="app-paper-dialog"
   >
     <div
-      class="app-paper flex flex-col bg-white text-[#111111]"
+      class="app-paper bg-card text-foreground flex flex-col"
       :style="paperStyle"
     >
       <header
@@ -76,7 +76,7 @@ const paperStyle = computed(() => {
             <slot name="titleIcon" />
             <h2
               v-if="title"
-              class="min-w-0 truncate text-lg font-semibold tracking-tight text-[#111111]"
+              class="text-foreground min-w-0 truncate text-lg font-semibold tracking-tight"
             >
               {{ title }}
             </h2>
@@ -111,7 +111,7 @@ const paperStyle = computed(() => {
 
       <footer
         v-if="$slots.footer || $slots.footerStart"
-        class="flex shrink-0 items-center gap-2 border-t border-[#ececec] px-5 py-2"
+        class="border-border flex shrink-0 items-center gap-2 border-t px-5 py-2"
         :class="$slots.footerStart ? 'justify-between' : 'justify-end'"
       >
         <div v-if="$slots.footerStart" class="flex min-w-0 items-center">
