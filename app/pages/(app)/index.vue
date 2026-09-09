@@ -19,6 +19,7 @@ import {
 } from "~/lib/reel-labels";
 import { usePageViewStore } from "~/stores/pageView";
 import { useRealtimeStore } from "~/stores/realtime";
+import { useReelSelectionStore } from "~/stores/reelSelection";
 import { useWorkspaceRunsStore } from "~/stores/workspaceRuns";
 
 definePageMeta({
@@ -36,6 +37,7 @@ const { showSnackbar } = useSnackbar();
 const pageView = usePageViewStore();
 const workspaceRuns = useWorkspaceRunsStore();
 const realtime = useRealtimeStore();
+const selection = useReelSelectionStore();
 
 const { data: reelsData, refetch: refetchReels } = useReelsList();
 const { mutateAsync: softDeleteReel } = useSoftDeleteReel();
@@ -120,9 +122,15 @@ onBeforeUnmount(() => {
   if (pollTimer) {
     clearInterval(pollTimer);
   }
+
+  selection.clear();
 });
 
 function handleNewReel(): void {
+  if (selection.hasSelection) {
+    return;
+  }
+
   openUploadDialog();
 }
 
@@ -154,6 +162,7 @@ async function startRun(reelId: string): Promise<void> {
 async function requestDeleteReel(reelId: string): Promise<void> {
   try {
     await softDeleteReel(reelId);
+    selection.remove(reelId);
     showSnackbar("Reel moved to Recently deleted.", "success");
   } catch (error) {
     const message =
@@ -180,6 +189,7 @@ async function requestDeleteReel(reelId: string): Promise<void> {
               rounded="lg"
               aria-label="New reel"
               prepend-icon="lucide:plus"
+              :disabled="selection.hasSelection"
               @click="handleNewReel"
             >
               New reel

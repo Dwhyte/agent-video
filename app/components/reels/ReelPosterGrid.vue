@@ -3,6 +3,7 @@
 
 import DotMatrixSpinner from '~/components/DotMatrixSpinner.vue';
 import ReelRowOverflowMenu from '~/components/reels/ReelRowOverflowMenu.vue';
+import ReelSelectToggle from '~/components/reels/ReelSelectToggle.vue';
 import { useReelsRefresh } from '~/composables/useReelsRefresh';
 import { formatTimestamp } from '~/lib/mediaUpload';
 import {
@@ -19,6 +20,7 @@ import {
 } from '~/lib/reel-labels';
 import { useBackgroundReelUploadStore } from '~/stores/backgroundReelUpload';
 import { useLocalSourcePreviewStore } from '~/stores/localSourcePreview';
+import { useReelSelectionStore } from '~/stores/reelSelection';
 import type { ReelSummary } from '~/types/reel';
 
 withDefaults(
@@ -45,6 +47,7 @@ function isStartingRun(reelId: string, startingRunIds: Set<string>): boolean {
 
 const localSourcePreview = useLocalSourcePreviewStore();
 const backgroundUpload = useBackgroundReelUploadStore();
+const selection = useReelSelectionStore();
 const { notifyReelsChanged } = useReelsRefresh();
 
 const posterLoadStates = ref<Record<string, 'loading' | 'loaded' | 'error'>>({});
@@ -207,7 +210,11 @@ function agentToneClass(reel: ReelSummary): string {
             v-for="(reel, index) in reels"
             :key="reel.id"
             class="reel-poster-card group"
-            :class="{ 'reel-poster-card--lead': index === 0 }"
+            :class="{
+                'reel-poster-card--lead': index === 0,
+                'reel-poster-card--selecting': selection.hasSelection,
+                'reel-poster-card--selected': selection.isSelected(reel.id),
+            }"
             :style="{ '--stagger-index': index }"
         >
             <div class="reel-poster-card__media-wrap">
@@ -280,6 +287,13 @@ function agentToneClass(reel: ReelSummary): string {
                         </div>
                     </div>
                 </NuxtLink>
+
+                <div class="reel-poster-card__hover-check" @click.stop @mousedown.stop>
+                    <ReelSelectToggle
+                        :reel-id="reel.id"
+                        :reel-title="reelTitle(reel)"
+                    />
+                </div>
 
                 <div class="reel-poster-card__hover-menu" @click.stop @mousedown.stop>
                     <ReelRowOverflowMenu
@@ -385,19 +399,36 @@ function agentToneClass(reel: ReelSummary): string {
     font-size: 14px;
 }
 
+.reel-poster-card__hover-check,
 .reel-poster-card__hover-menu {
     position: absolute;
     top: 8px;
-    right: 8px;
     z-index: 3;
     opacity: 0;
     pointer-events: none;
     transition: opacity 160ms ease;
 }
 
-.reel-poster-card:hover .reel-poster-card__hover-menu {
+.reel-poster-card__hover-check {
+    left: 8px;
+}
+
+.reel-poster-card__hover-menu {
+    right: 8px;
+}
+
+.reel-poster-card:hover .reel-poster-card__hover-check,
+.reel-poster-card:hover .reel-poster-card__hover-menu,
+.reel-poster-card--selecting .reel-poster-card__hover-check,
+.reel-poster-card--selected .reel-poster-card__hover-check {
     opacity: 1;
     pointer-events: auto;
+}
+
+.reel-poster-card:hover .reel-poster-card__pill,
+.reel-poster-card--selecting .reel-poster-card__pill,
+.reel-poster-card--selected .reel-poster-card__pill {
+    opacity: 0;
 }
 
 .reel-poster-card__link,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ReelRowOverflowMenu from "~/components/reels/ReelRowOverflowMenu.vue";
+import ReelSelectToggle from "~/components/reels/ReelSelectToggle.vue";
 import {
   formatReelRelativeTime,
   reelActionVerb,
@@ -15,6 +16,7 @@ import {
 } from "~/lib/reel-labels";
 import { useBackgroundReelUploadStore } from "~/stores/backgroundReelUpload";
 import { useLocalSourcePreviewStore } from "~/stores/localSourcePreview";
+import { useReelSelectionStore } from "~/stores/reelSelection";
 import type { ReelSummary } from "~/types/reel";
 
 const props = defineProps<{
@@ -32,6 +34,7 @@ const emit = defineEmits<{
 
 const backgroundUpload = useBackgroundReelUploadStore();
 const localSourcePreview = useLocalSourcePreviewStore();
+const selection = useReelSelectionStore();
 
 function sourceUploadPercent(reelId: string): number | null {
   return backgroundUpload.progressFor(reelId);
@@ -77,7 +80,16 @@ function thumbSrc(reel: ReelSummary): string | null {
   return reelPosterSrc(reel, localSourcePreview.urlFor(reel.id, 0));
 }
 
-function handleRowClick(reel: ReelSummary): void {
+function handleRowClick(reel: ReelSummary, event: MouseEvent): void {
+  const target = event.target;
+
+  if (
+    target instanceof Element &&
+    target.closest(".reel-row-overflow-activator, .reel-row-select, .v-overlay")
+  ) {
+    return;
+  }
+
   if (reel.status === "uploaded") {
     return;
   }
@@ -126,30 +138,44 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
         :style="{ '--stagger-index': rowStaggerIndex(reelIndex) }"
       >
             <article
-              class="border-border bg-card flex items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
-              :class="reel.status === 'uploaded' ? 'cursor-default' : 'cursor-pointer'"
-              @click="handleRowClick(reel)"
+              class="reel-row border-border bg-card flex cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2.5 shadow-sm transition-colors"
+              :class="{
+                'cursor-default': reel.status === 'uploaded',
+                'reel-row--selecting': selection.hasSelection,
+                'reel-row--selected': selection.isSelected(reel.id),
+              }"
+              @click="handleRowClick(reel, $event)"
             >
-              <div
-                class="reel-row__thumb bg-muted flex h-[52px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
-                :class="{ 'opacity-60': reelIsActive(reel) }"
-              >
-                <img
-                  v-if="thumbSrc(reel)"
-                  :src="thumbSrc(reel)!"
-                  alt=""
-                  class="pointer-events-none size-full object-cover"
-                />
-                <v-icon
-                  v-else
-                  :icon="
-                    reelIsActive(reel)
-                      ? 'lucide:sparkles'
-                      : 'lucide:clapperboard'
-                  "
-                  size="16"
-                  class="text-muted-foreground"
-                />
+              <div class="reel-row__thumb-wrap relative shrink-0">
+                <div
+                  class="reel-row__thumb bg-muted flex h-[52px] w-[38px] items-center justify-center overflow-hidden rounded-lg"
+                  :class="{
+                    'opacity-60': reelIsActive(reel) && !selection.hasSelection,
+                  }"
+                >
+                  <img
+                    v-if="thumbSrc(reel)"
+                    :src="thumbSrc(reel)!"
+                    alt=""
+                    class="pointer-events-none size-full object-cover"
+                  />
+                  <v-icon
+                    v-else
+                    :icon="
+                      reelIsActive(reel)
+                        ? 'lucide:sparkles'
+                        : 'lucide:clapperboard'
+                    "
+                    size="16"
+                    class="text-muted-foreground"
+                  />
+                </div>
+                <div class="reel-row-select">
+                  <ReelSelectToggle
+                    :reel-id="reel.id"
+                    :reel-title="reelTitle(reel)"
+                  />
+                </div>
               </div>
 
               <div class="reel-row__body min-w-0 flex-1">
@@ -184,7 +210,9 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
                   >
                     {{ rowStateLine(reel) }}
                   </span>
-                  <template v-if="reelStateMeta(reel)">
+                  <template
+                    v-if="reelStateMeta(reel) && sourceUploadPercent(reel.id) === null"
+                  >
                     <span class="text-muted-foreground shrink-0">·</span>
                     <span class="text-muted-foreground truncate">{{
                       reelStateMeta(reel)
@@ -243,6 +271,24 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
 </template>
 
 <style scoped>
+.reel-row-select {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.reel-row:hover .reel-row-select,
+.reel-row--selecting .reel-row-select,
+.reel-row--selected .reel-row-select {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .reel-row-btn {
   min-width: 4.5rem;
 }
@@ -365,7 +411,8 @@ function handleAction(reel: ReelSummary, event: MouseEvent): void {
   .reel-list-row-enter-active .reel-row__body,
   .reel-list-row-appear-active .reel-row__body,
   .reel-list-row-enter-active .reel-row__actions,
-  .reel-list-row-appear-active .reel-row__actions {
+  .reel-list-row-appear-active .reel-row__actions,
+  .reel-row-select {
     transition: none;
     transition-delay: 0ms;
   }

@@ -14,6 +14,7 @@ import { useCreateSheet } from "~/composables/useCreateSheet";
 import { useSignatureBook } from "~/composables/useSignatureBook";
 import { appSideNavItems, isAppNavPathActive } from "~/constants/appNav";
 import { APP_NAV_DRAWER_WIDTH } from "~/constants/appShell";
+import { useReelSelectionStore } from "~/stores/reelSelection";
 
 const props = withDefaults(
   defineProps<{
@@ -36,6 +37,7 @@ const display = useDisplay();
 const config = useRuntimeConfig();
 const { openBook } = useSignatureBook();
 const { openUploadDialog } = useCreateSheet();
+const selection = useReelSelectionStore();
 const { title, subtitle, breadcrumbs, backDisabled, hasPageActions } =
   useAppHeaderContext();
 
@@ -131,6 +133,10 @@ function handleBack(): void {
 }
 
 function openCreate(): void {
+  if (selection.hasSelection) {
+    return;
+  }
+
   openUploadDialog();
 }
 
@@ -362,6 +368,7 @@ function openMenu(): void {
             class="shrink-0 bg-muted/40"
             aria-label="Create"
             color="primary"
+            :disabled="selection.hasSelection"
             @click="openCreate"
           >
             <v-icon size="18" icon="tabler:plus" />
