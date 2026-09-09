@@ -1,11 +1,62 @@
 import tailwindcss from "@tailwindcss/vite";
 import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { transformWithEsbuild } from "vite";
+import { transformWithEsbuild, type Plugin } from "vite";
 import vuetify, { transformAssetUrls } from "vite-plugin-vuetify";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
+const vuetifySettingsScss = resolve(
+  packageRoot,
+  "app/assets/css/vuetify/settings.scss",
+);
+const vuetifyLib = resolve(packageRoot, "node_modules/vuetify/lib");
+const VUETIFY_VIRTUAL_PREFIX = "virtual:plugin-vuetify:";
+
+function normalizeVirtualVuetifyId(source: string): string | null {
+  const withoutVitePrefix = source
+    .replace(/^\/@id\//, "")
+    .replace(/^\0/, "")
+    .replace(/^\//, "");
+  const [withoutQuery] = withoutVitePrefix.split("?");
+
+  if (!withoutQuery?.startsWith(VUETIFY_VIRTUAL_PREFIX)) {
+    return null;
+  }
+
+  return withoutQuery;
+}
+
+function vuetifyVirtualStylesFallback(): Plugin {
+  const posixConfig = vuetifySettingsScss.split(sep).join("/");
+
+  return {
+    name: "vuetify-virtual-styles-fallback",
+    enforce: "pre",
+    resolveId(source) {
+      return normalizeVirtualVuetifyId(source);
+    },
+    load(id) {
+      const virtualId = normalizeVirtualVuetifyId(id);
+
+      if (!virtualId) {
+        return null;
+      }
+
+      const relativeFile = virtualId.slice(VUETIFY_VIRTUAL_PREFIX.length);
+      const target = join(vuetifyLib, relativeFile);
+
+      if (!existsSync(target)) {
+        return null;
+      }
+
+      const posixTarget = target.split(sep).join("/");
+      const suffix = target.endsWith(".scss") ? ";\n" : "\n";
+
+      return `@use "${posixConfig}"${suffix}@use "${posixTarget}"${suffix}`;
+    },
+  };
+}
 const certPath = resolve(packageRoot, "certs/cert.pem");
 const keyPath = resolve(packageRoot, "certs/key.pem");
 
@@ -155,6 +206,9 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    optimizeDeps: {
+      exclude: ["vuetify"],
+    },
     vue: {
       template: {
         transformAssetUrls,
@@ -181,7 +235,11 @@ export default defineNuxtConfig({
       tailwindcss(),
       vuetify({
         autoImport: true,
+        styles: {
+          configFile: vuetifySettingsScss,
+        },
       }),
+      vuetifyVirtualStylesFallback(),
       {
         name: "remotion-react-jsx",
         enforce: "pre",

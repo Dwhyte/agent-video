@@ -6,32 +6,53 @@
     overflow: hidden;
   }
 
-  /* Temporary sidebar (mobile + reel overlay): above app bar + scrim */
-  .v-application
-    .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--temporary {
-    z-index: 2001;
-  }
-
-  .v-application .v-navigation-drawer.surface-chrome-panel-end {
-    border: none !important;
+  @media (max-width: 839px) {
+    .v-application
+      .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--temporary {
+      z-index: 2001;
+    }
   }
 
   .v-application .v-navigation-drawer.surface-chrome-sidebar {
     background-color: var(--sidebar) !important;
-    box-shadow: none !important;
+    border: none !important;
+    box-shadow: var(--shadow-chrome-sidebar) !important;
   }
 
   .v-application .v-navigation-drawer.app-sidenav {
-    background-color: var(--sidebar) !important;
-    color: var(--sidebar-foreground) !important;
+    background-color: #ffffff !important;
     border: none !important;
-    border-inline-end: 1px solid var(--sidebar-border) !important;
-    box-shadow: var(--shadow-chrome-sidebar) !important;
+    border-inline-end: 1px solid var(--border) !important;
+    box-shadow: none !important;
   }
 
   .v-application .v-navigation-drawer.surface-chrome-panel-end {
     background-color: var(--elevation-raised) !important;
+    border: none !important;
+  }
+  /*
+  .v-application
+    .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--rail:not(.v-navigation-drawer--expand-on-hover)
+    .v-list-item__content,
+  .v-application
+    .v-navigation-drawer.surface-chrome-sidebar.v-navigation-drawer--rail.v-navigation-drawer--expand-on-hover:not(
+      .v-navigation-drawer--is-hovering
+    )
+    .v-list-item__content {
+    min-width: unset !important;
+  } */
+
+  .v-application .v-navigation-drawer.surface-chrome-panel-end {
     box-shadow: var(--shadow-chrome-panel-end) !important;
+  }
+
+  .v-application
+    .v-navigation-drawer.app-chat-drawer
+    .v-navigation-drawer__content {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .v-application .v-card.surface-raised,
@@ -52,18 +73,8 @@
     box-shadow: var(--shadow-raised) !important;
   }
 
-  .v-application .v-app-bar.surface-chrome-header,
-  .v-application .v-app-bar.app-desktop-header {
-    background-color: var(--elevation-raised) !important;
-  }
-
   .v-application .v-app-bar.surface-raised .v-toolbar__content,
   .v-application .v-app-bar.surface-raised .v-toolbar__extension {
-    background-color: var(--elevation-raised) !important;
-  }
-
-  .v-application .v-app-bar.surface-chrome-header .v-toolbar__content,
-  .v-application .v-app-bar.app-desktop-header .v-toolbar__content {
     background-color: var(--elevation-raised) !important;
   }
 
@@ -380,12 +391,12 @@
   }
 
   .side-nav-item--inactive.v-list-item .v-list-item-title {
-    color: var(--sidebar-foreground) !important;
+    color: #374151 !important;
   }
 
   .side-nav-item--inactive.v-list-item .v-icon,
   .side-nav-item--inactive.v-list-item .side-nav-item-icon {
-    color: var(--sidebar-foreground);
+    color: #374151;
     opacity: 1;
   }
 
@@ -671,41 +682,8 @@
   }
 
   /**
-   * SignatureBook — Fabric-style floating paper. Radius lives on the
-   * overlay content so Vuetify's wrapper does not square off the card.
-   */
-  .v-overlay__content.signature-book-dialog {
-    display: flex !important;
-    flex-direction: column;
-    width: min(1120px, calc(100vw - 40px)) !important;
-    height: calc(100dvh - 40px) !important;
-    max-height: calc(100dvh - 40px) !important;
-    overflow: hidden !important;
-    padding: 0 !important;
-    border-radius: 32px !important;
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.08),
-      0 24px 80px rgb(0 0 0 / 0.22) !important;
-  }
-
-  .v-overlay__content.signature-book-dialog > .signature-book-paper {
-    min-height: 0;
-    flex: 1;
-    border-radius: inherit;
-  }
-
-  @media (max-width: 959px) {
-    .v-overlay__content.signature-book-dialog {
-      width: calc(100vw - 16px) !important;
-      height: calc(100dvh - 16px) !important;
-      max-height: calc(100dvh - 16px) !important;
-      border-radius: 24px !important;
-    }
-  }
-
-  /**
-   * Compact Fabric-style paper dialogs (Upload, New project).
-   */
+     * Compact Fabric-style paper dialogs (Upload, New project).
+     */
   .v-overlay__content.app-paper-dialog {
     overflow: hidden !important;
     padding: 0 !important;
@@ -718,13 +696,6 @@
   .v-overlay__content.app-paper-dialog > .app-paper {
     min-height: 0;
     border-radius: inherit;
-  }
-
-  .v-overlay__content.reel-loading-media-dialog {
-    overflow: hidden !important;
-    padding: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
   }
 
   .app-desktop-header--bordered {
@@ -742,15 +713,29 @@
 
   .app-header-filter-field {
     flex: 0 0 auto;
-    height: 32px !important;
-    min-height: 32px !important;
-    max-height: 32px !important;
+  }
+
+  .app-header-filter-field .v-field {
+    min-height: 36px !important;
+    background-color: var(--muted) !important;
+    box-shadow: none !important;
+  }
+
+  .app-header-filter-field .v-field__input {
+    min-height: 36px;
+    padding-block: 0;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .app-header-filter-field .v-field__prepend-inner {
+    padding-inline-start: 4px;
   }
 
   /**
-   * Dense form controls — 13px + 32px height (past compact density).
-   * Fill/outline comes from the field's variant. Auth/onboarding keep
-   * their own .auth-field rules (15px / 52px).
+   * Dense form controls — 13px + 38px height.
+   * Must cover teleported overlays (dialogs/menus live outside .app-layout).
+   * Auth/onboarding keep their own .auth-field rules (15px / 52px).
    *
    * Vuetify compact outlined uses asymmetric padding:
    *   padding-top  = --v-input-padding-top (8px)
@@ -869,9 +854,7 @@
   }
 
   /* Special surfaces — restore after dense defaults */
-  .v-application:not(.auth-layout):not(.onboarding-layout)
-    .reel-ask-composer
-    .v-field {
+  .reel-ask-composer .v-field {
     min-height: 44px !important;
   }
 
@@ -882,6 +865,17 @@
     padding-block: 11px !important;
     padding-inline: 16px 8px;
     line-height: 1.25;
+    font-size: 13px !important;
+  }
+
+  .app-header-filter-field .v-field {
+    min-height: 36px !important;
+  }
+
+  .app-header-filter-field input.v-field__input {
+    min-height: 36px;
+    height: 36px;
+    line-height: 36px;
     font-size: 13px !important;
   }
 
@@ -925,6 +919,13 @@
 
   .v-application
     .v-navigation-drawer.reel-editor-rail
+    .v-navigation-drawer__content {
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .v-application
+    .v-navigation-drawer.signature-book-inspector
     .v-navigation-drawer__content {
     overflow: hidden;
     padding: 0;
@@ -994,7 +995,7 @@
   .reel-editor-rail .reel-rail-expand--open.v-btn {
     border-color: #d9d9df !important;
     background: #f2f2f5 !important;
-    color: var(--primary) !important;
+    color: #5b50e8 !important;
   }
 
   .reel-editor-rail .reel-rail-commit.v-btn {
@@ -1014,108 +1015,81 @@
 
   .reel-editor-rail .reel-rail-commit--idle.v-btn {
     background: #fff !important;
-    color: var(--primary) !important;
+    color: #5b50e8 !important;
     border: 1px solid #d9d9df !important;
   }
 
   .reel-editor-rail .reel-rail-commit--structure.v-btn {
     background: #fff !important;
-    color: var(--primary) !important;
+    color: #5b50e8 !important;
     border: 1px solid #d9d9df !important;
   }
 
   .reel-editor-rail .reel-rail-commit--run.v-btn {
-    background: var(--primary) !important;
+    background: #5b50e8 !important;
     color: #fff !important;
-    box-shadow: 0 2px 8px rgb(23 23 30 / 0.22) !important;
+    box-shadow: 0 2px 8px rgb(23 23 30 / 22) !important;
   }
 
   .reel-editor-rail .reel-rail-commit--busy.v-btn {
     background: #f2f2f5 !important;
     color: #9a9aa6 !important;
   }
+
+  .v-application .app-chat-drawer .chat-composer-field.v-input {
+    flex: none;
+  }
+
+  .v-application .app-chat-drawer .chat-composer-field .v-field {
+    --v-field-padding-start: 0px;
+    --v-field-padding-end: 0px;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+  }
+
+  .v-application .app-chat-drawer .chat-composer-field .v-field__outline,
+  .v-application .app-chat-drawer .chat-composer-field .v-field__overlay {
+    display: none;
+  }
+
+  .v-application
+    .app-chat-drawer
+    .chat-composer-field.v-textarea
+    textarea.v-field__input {
+    min-height: 1.75rem !important;
+    padding: 0 !important;
+    line-height: 1.5 !important;
+    color: var(--foreground) !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: var(--foreground);
+  }
+
+  .v-application
+    .app-chat-drawer
+    .chat-composer-field.v-textarea
+    textarea.v-field__input::placeholder {
+    color: var(--muted-foreground) !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: var(--muted-foreground);
+  }
 }
 
 /* Unlayered so this beats Vuetify theme `background` (vuetify/styles loads last). */
 .v-application.app-layout {
-  background-color: var(--elevation-canvas, #fcfcfd);
-}
-
-.v-application .v-app-bar.app-desktop-header,
-.v-application .v-app-bar.app-desktop-header .v-toolbar__content {
-  background-color: var(--elevation-raised) !important;
-}
-
-/**
- * Header search must match the adjacent 32px v-btn. Unlayered + literal
- * px so this beats `@layer vuetify-components` (vuetify/styles loads last)
- * and does not depend on @theme inline tokens.
- */
-.app-header-filter-field.v-input,
-.app-header-filter-field .v-input__control,
-.app-header-filter-field .v-field,
-.app-header-filter-field .v-field__field,
-.app-header-filter-field .v-field__input,
-.app-header-filter-field input.v-field__input {
-  box-sizing: border-box;
-  height: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
-}
-
-.app-header-filter-field .v-field__input,
-.app-header-filter-field input.v-field__input {
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  line-height: 32px !important;
-}
-
-.v-application .app-chat-drawer .chat-composer-field.v-input {
-  flex: none;
-}
-
-.v-application .app-chat-drawer .chat-composer-field .v-field {
-  --v-field-padding-start: 0px;
-  --v-field-padding-end: 0px;
-  overflow: visible;
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
-  min-height: 0 !important;
-}
-
-.v-application .app-chat-drawer .chat-composer-field .v-field__outline,
-.v-application .app-chat-drawer .chat-composer-field .v-field__overlay {
-  display: none;
-}
-
-.v-application .app-chat-drawer .chat-composer-field.v-textarea textarea.v-field__input {
-  min-height: 1.75rem !important;
-  padding: 0 !important;
-  line-height: 1.5 !important;
-  color: var(--foreground) !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: var(--foreground);
-}
-
-.v-application .app-chat-drawer .chat-composer-field.v-textarea textarea.v-field__input::placeholder {
-  color: var(--muted-foreground) !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: var(--muted-foreground);
+  background-color: var(--elevation-canvas, #ffffff);
 }
 
 .v-application.app-layout .v-main,
 .v-application.app-layout .app-main-canvas {
   background-color: transparent;
+  background-image: none;
 }
 
-:root {
-  --v-font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --v-font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
-}
-
-html,
-body,
-.v-application {
-  font-family: var(--v-font-body);
+.v-application.editor-layout .surface-dot-grid {
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 0);
+  background-size: var(--canvas-grid) var(--canvas-grid);
+  background-color: transparent;
 }
