@@ -1,0 +1,160 @@
+/* Headless Tippy shell — content styled by app-floating-menu / app-tooltip */
+.tippy-box[data-theme~="app-headless"],
+.tippy-box[data-theme~="app-tooltip"] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.tippy-box[data-theme~="app-headless"] .tippy-content,
+.tippy-box[data-theme~="app-tooltip"] .tippy-content {
+  padding: 0;
+}
+
+.tippy-box[data-theme~="app-headless"] .tippy-arrow,
+.tippy-box[data-theme~="app-tooltip"] .tippy-arrow {
+  display: none;
+}
+
+/* Menu shell inside Tippy content */
+.app-floating-menu {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--popover);
+  box-shadow: var(--shadow-overlay);
+  padding: 6px;
+}
+
+.app-floating-menu--rich {
+  /* reserved for icon/checkmark density tweaks */
+}
+
+.app-floating-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.app-floating-menu--rich .app-floating-menu-item {
+  padding-inline: 10px;
+}
+
+.app-floating-menu-item[data-active="true"],
+.app-floating-menu-item:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.app-floating-menu-item[data-active="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--muted));
+}
+
+.app-floating-menu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Tooltip body */
+.app-tooltip__body {
+  width: max-content;
+  min-width: 0;
+  max-width: 220px;
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--shell-ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.45;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  color: var(--paper);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 8px 24px rgb(0 0 0 / 0.25);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+
+/* Motion — Arcade-style: animate inner panel, keep .tippy-box static.
+   Tippy toggles data-state on .tippy-box when animation="fade" (see AppFloatingSurface). */
+.app-floating-surface-panel {
+  --app-floating-surface-ease-in: cubic-bezier(0.22, 1.45, 0.36, 1);
+  --app-floating-surface-ease-out: cubic-bezier(0.4, 0, 1, 1);
+  --app-floating-surface-opacity-duration: 180ms;
+  --app-floating-surface-transform-duration: 280ms;
+
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  /* Exit: same duration as enter, ease-in (no spring overshoot on shrink). */
+  transition:
+    opacity var(--app-floating-surface-opacity-duration) ease,
+    transform var(--app-floating-surface-transform-duration) var(--app-floating-surface-ease-out);
+}
+
+.tippy-box[data-theme~="app-headless"][data-state="visible"] .app-floating-surface-panel,
+.tippy-box[data-theme~="app-tooltip"][data-state="visible"] .app-floating-surface-panel {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity var(--app-floating-surface-opacity-duration) ease,
+    transform var(--app-floating-surface-transform-duration) var(--app-floating-surface-ease-in);
+}
+
+.tippy-box[data-placement^="top"] .app-floating-surface-panel {
+  transform: translateY(-8px) scale(0.96);
+  transform-origin: bottom center;
+}
+
+.tippy-box[data-placement^="bottom"] .app-floating-surface-panel {
+  transform-origin: top center;
+}
+
+.tippy-box[data-placement^="left"] .app-floating-surface-panel {
+  transform: translateX(8px) scale(0.96);
+  transform-origin: center right;
+}
+
+.tippy-box[data-placement^="right"] .app-floating-surface-panel {
+  transform: translateX(-8px) scale(0.96);
+  transform-origin: center left;
+}
+
+.tippy-box[data-placement="bottom-start"] .app-floating-surface-panel,
+.tippy-box[data-placement="top-start"] .app-floating-surface-panel {
+  transform-origin: top left;
+}
+
+.tippy-box[data-placement="bottom-end"] .app-floating-surface-panel,
+.tippy-box[data-placement="top-end"] .app-floating-surface-panel {
+  transform-origin: top right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-floating-surface-panel {
+    transform: none;
+    transition: opacity var(--app-floating-surface-opacity-duration) ease;
+  }
+
+  .tippy-box[data-theme~="app-headless"][data-state="visible"] .app-floating-surface-panel,
+  .tippy-box[data-theme~="app-tooltip"][data-state="visible"] .app-floating-surface-panel {
+    transform: none;
+  }
+}

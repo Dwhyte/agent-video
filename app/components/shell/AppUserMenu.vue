@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import IconifyIcon from "~/components/IconifyIcon.vue";
+import AppFloatingSurface from "~/components/ui/AppFloatingSurface.vue";
 import { useLogout } from "~/features/auth/mutations";
 import { useMe } from "~/features/auth/queries";
 
@@ -51,14 +53,12 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <v-menu
+  <AppFloatingSurface
     v-model="userMenuOpen"
-    :close-on-content-click="true"
     location="bottom start"
-    offset="6"
-    attach="#app"
+    :offset="6"
   >
-    <template #activator="{ props: activatorProps }">
+    <template #trigger="{ props: activatorProps }">
       <v-list
         density="comfortable"
         nav
@@ -73,7 +73,6 @@ async function handleLogout(): Promise<void> {
           :active="false"
           class="side-nav-item side-nav-item--inactive rounded-lg [--v-activated-opacity:0]"
           :aria-label="`Open user menu for ${displayName}`"
-          :aria-expanded="userMenuOpen"
           aria-haspopup="menu"
           data-user-menu-trigger
         >
@@ -105,59 +104,49 @@ async function handleLogout(): Promise<void> {
       </v-list>
     </template>
 
-    <v-card flat rounded="lg" min-width="220" class="overflow-hidden">
-      <v-list
-        class="max-h-[320px] overflow-y-auto bg-transparent p-0!"
-        density="compact"
-        color="primary"
-        nav
-        :lines="false"
-      >
-        <div class="flex flex-col gap-1">
-          <div class="flex items-center justify-between gap-2 px-2 py-1.5">
-            <div class="flex flex-col">
-              <span class="text-[13px] font-medium text-on-surface">{{
-                user?.name
-              }}</span>
-              <span class="text-xs font-medium tracking-wide text-on-surface">{{
-                user?.email
-              }}</span>
-            </div>
-          </div>
+    <template #content>
+      <div class="app-floating-menu min-w-[220px] overflow-hidden p-0">
+        <div class="flex flex-col gap-1 px-2 py-1.5">
+          <span class="text-[13px] font-medium text-on-surface">{{
+            user?.name
+          }}</span>
+          <span class="text-xs font-medium tracking-wide text-on-surface">{{
+            user?.email
+          }}</span>
         </div>
-        <v-divider />
-        <v-list-item
+
+        <div class="h-px bg-border" role="separator" />
+
+        <button
           v-for="item in upcomingItems"
           :key="item.title"
-          rounded="lg"
+          type="button"
           disabled
+          class="app-floating-menu-item mx-1 justify-between gap-2 opacity-50"
         >
-          <v-list-item-title class="flex items-center gap-2">
-            <v-icon v-if="item.icon">{{ item.icon }}</v-icon>
+          <span class="flex items-center gap-2">
+            <IconifyIcon :name="item.icon" class="size-4" />
             {{ item.title }}
-          </v-list-item-title>
-          <template #append>
-            <span
-              class="text-xs font-medium tracking-wide text-on-surface/55"
-              >{{ item.badge ?? "SOON" }}</span
-            >
-          </template>
-        </v-list-item>
-        <v-divider />
-        <v-list-item
-          rounded="lg"
-          class="mx-1 my-1.5"
+          </span>
+          <span class="text-xs font-medium tracking-wide text-on-surface/55">
+            {{ item.badge ?? "SOON" }}
+          </span>
+        </button>
+
+        <div class="h-px bg-border" role="separator" />
+
+        <button
+          type="button"
+          class="app-floating-menu-item mx-1 my-1.5 gap-2"
           :disabled="isLoggingOut"
           @click="handleLogout"
         >
-          <v-list-item-title class="flex min-w-0 items-center gap-2">
-            <v-icon icon="streamline-flex:logout-1" class="shrink-0" />
-            Log out
-          </v-list-item-title>
-        </v-list-item>
-      </v-list>
-    </v-card>
-  </v-menu>
+          <IconifyIcon name="streamline-flex:logout-1" class="size-4 shrink-0" />
+          Log out
+        </button>
+      </div>
+    </template>
+  </AppFloatingSurface>
 </template>
 
 <style scoped>

@@ -1,42 +1,52 @@
 <script setup lang="ts">
+import IconifyIcon from "~/components/IconifyIcon.vue";
+import AppFloatingSurface from "~/components/ui/AppFloatingSurface.vue";
+import type { AppFloatingLocation } from "~/composables/useTippyFloating";
+
 withDefaults(
   defineProps<{
-    ariaLabel?: string
-    icon?: string
-    maxWidth?: number | string
-    location?: 'top' | 'bottom' | 'start' | 'end' | 'top start' | 'top end' | 'bottom start' | 'bottom end'
+    ariaLabel?: string;
+    icon?: string;
+    maxWidth?: number | string;
+    location?: AppFloatingLocation;
   }>(),
   {
-    ariaLabel: 'Help',
-    icon: 'material-symbols:help-outline-rounded',
+    ariaLabel: "Help",
+    icon: "material-symbols:help-outline-rounded",
     maxWidth: 320,
-    location: 'bottom end',
+    location: "bottom end",
   },
-)
+);
+
+const open = ref(false);
 </script>
 
 <template>
-  <v-menu
+  <AppFloatingSurface
+    v-model="open"
     :location="location"
-    :close-on-content-click="false"
-    :max-width="maxWidth"
+    :offset="6"
   >
-    <template #activator="{ props: menuProps }">
-      <v-btn
+    <template #trigger="{ props: menuProps }">
+      <button
+        type="button"
         v-bind="menuProps"
-        :icon="icon"
-        variant="text"
-        rounded="lg"
-        density="comfortable"
-        class="shrink-0 text-(--auth-muted)"
+        class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-(--auth-muted) hover:bg-muted"
         :aria-label="ariaLabel"
-      />
+      >
+        <IconifyIcon :name="icon" class="size-5" />
+      </button>
     </template>
 
-    <v-card class="rounded-2xl" variant="outlined">
-      <v-card-text class="py-4">
-        <slot />
-      </v-card-text>
-    </v-card>
-  </v-menu>
+    <template #content>
+      <div
+        class="overflow-hidden rounded-2xl border border-border bg-popover py-4 shadow-overlay"
+        :style="{ maxWidth: typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth }"
+      >
+        <div class="px-4">
+          <slot />
+        </div>
+      </div>
+    </template>
+  </AppFloatingSurface>
 </template>

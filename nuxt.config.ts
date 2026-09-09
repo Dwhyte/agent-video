@@ -112,9 +112,24 @@ export default defineNuxtConfig({
     name: "agentvideo",
   },
 
+  components: {
+    dirs: [
+      {
+        path: "~/components",
+        ignore: [
+          "**/ui/button/**",
+          "**/ui/input/**",
+          "**/ui/label/**",
+          "**/ui/textarea/**",
+        ],
+      },
+    ],
+  },
+
   css: [
     "~/assets/css/tailwind.css",
     "~/assets/css/main.css",
+    "~/assets/css/floating-surfaces.css",
     "~/assets/css/vuetify-overrides.css",
     "vue-sonner/style.css",
   ],

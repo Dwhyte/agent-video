@@ -1,42 +1,38 @@
 <script setup lang="ts">
+import AppFloatingSurface from "~/components/ui/AppFloatingSurface.vue";
+import type { AppFloatingLocation } from "~/composables/useTippyFloating";
+
 withDefaults(
   defineProps<{
-    location?:
-      | 'top'
-      | 'bottom'
-      | 'start'
-      | 'end'
-      | 'top start'
-      | 'top end'
-      | 'bottom start'
-      | 'bottom end'
-    closeOnContentClick?: boolean
-    disabled?: boolean
+    location?: AppFloatingLocation;
+    closeOnContentClick?: boolean;
+    disabled?: boolean;
   }>(),
   {
-    location: 'top start',
+    location: "top start",
     closeOnContentClick: true,
     disabled: false,
   },
-)
+);
 
-const open = defineModel<boolean>({ default: false })
+const open = defineModel<boolean>({ default: false });
 </script>
 
 <template>
-  <v-menu
+  <AppFloatingSurface
     v-model="open"
     :location="location"
-    :close-on-content-click="closeOnContentClick"
+    :hide-on-click="closeOnContentClick"
     :disabled="disabled"
-    content-class="stage-menu"
   >
-    <template #activator="{ props: menuProps }">
+    <template #trigger="{ props: menuProps }">
       <slot name="activator" :props="menuProps" />
     </template>
 
-    <div class="stage-menu__panel">
-      <slot />
-    </div>
-  </v-menu>
+    <template #content>
+      <div class="stage-menu__panel">
+        <slot />
+      </div>
+    </template>
+  </AppFloatingSurface>
 </template>

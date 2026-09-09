@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import IconifyIcon from "~/components/IconifyIcon.vue";
+import { Button } from "~/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const props = withDefaults(
   defineProps<{
@@ -18,6 +20,7 @@ const props = withDefaults(
     ariaLabel?: string;
     block?: boolean;
     muted?: boolean;
+    ripple?: boolean;
   }>(),
   {
     variant: "flat",
@@ -27,34 +30,92 @@ const props = withDefaults(
     iconClass: "size-4",
     muted: false,
     block: false,
+    ripple: true,
   },
 );
 
 const iconName = computed(() => (typeof props.icon === "string" ? props.icon : null));
 const isIconButton = computed(() => Boolean(props.icon));
+
+const shadcnVariant = computed(() => {
+  if (props.color === "primary" && props.variant === "flat") {
+    return "default" as const;
+  }
+
+  switch (props.variant) {
+    case "outlined":
+      return "outline" as const;
+    case "text":
+    case "plain":
+      return "ghost" as const;
+    case "tonal":
+      return "secondary" as const;
+    case "elevated":
+      return "default" as const;
+    case "flat":
+    default:
+      return "ghost" as const;
+  }
+});
+
+const shadcnSize = computed(() => {
+  if (isIconButton.value) {
+    if (props.size === "x-small" || props.density === "compact") {
+      return "icon-xs" as const;
+    }
+
+    if (props.density === "comfortable") {
+      return "icon-sm" as const;
+    }
+
+    return "icon" as const;
+  }
+
+  if (props.size === "x-small" || props.density === "compact") {
+    return "xs" as const;
+  }
+
+  if (props.density === "comfortable") {
+    return "sm" as const;
+  }
+
+  if (props.size === "large" || props.size === "lg") {
+    return "lg" as const;
+  }
+
+  return "default" as const;
+});
+
+const buttonClass = computed(() =>
+  cn(
+    "app-button rounded-lg",
+    props.block && "w-full",
+    props.variant === "flat" && !props.color && "bg-muted text-foreground hover:bg-muted/80",
+    props.muted && "app-button--muted",
+    typeof props.rounded === "string" && props.rounded === "xl" && "rounded-xl",
+  ),
+);
 </script>
 
 <template>
-  <v-btn
-    :icon="isIconButton || undefined"
-    :prepend-icon="prependIcon"
-    :append-icon="appendIcon"
-    :variant="variant"
-    :density="density"
-    :size="size"
-    :rounded="rounded"
-    :color="color"
-    :disabled="disabled"
-    :loading="loading"
+  <Button
     :type="type"
-    :block="block"
+    :variant="shadcnVariant"
+    :size="shadcnSize"
+    :disabled="disabled || loading"
     :aria-label="ariaLabel"
-    class="app-button"
-    :class="{ 'app-button--muted': muted }"
+    :class="buttonClass"
   >
-    <IconifyIcon v-if="iconName" :name="iconName" :class="iconClass" />
-    <slot v-else />
-  </v-btn>
+    <IconifyIcon
+      v-if="loading"
+      name="lucide:loader-circle"
+      :class="cn(iconClass, 'animate-spin')"
+    />
+    <IconifyIcon v-else-if="prependIcon" :name="prependIcon" :class="iconClass" />
+    <IconifyIcon v-if="iconName && !loading" :name="iconName" :class="iconClass" />
+    <slot v-if="!isIconButton" />
+    <IconifyIcon v-if="appendIcon && !loading" :name="appendIcon" :class="iconClass" />
+  </Button>
 </template>
 
 <style scoped>
@@ -68,13 +129,7 @@ const isIconButton = computed(() => Boolean(props.icon));
   color: var(--foreground);
 }
 
-.app-button--muted :deep(.v-icon),
 .app-button--muted :deep(svg) {
   color: inherit;
-}
-
-.app-button--muted :deep(.v-btn__overlay),
-.app-button--muted :deep(.v-btn__underlay) {
-  opacity: 0;
 }
 </style>

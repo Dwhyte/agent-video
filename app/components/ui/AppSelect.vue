@@ -1,5 +1,8 @@
 <script setup lang="ts" generic="TValue">
+import IconifyIcon from "~/components/IconifyIcon.vue";
+import AppFloatingSurface from "~/components/ui/AppFloatingSurface.vue";
 import AppSelectItem from "~/components/ui/AppSelectItem.vue";
+import { Input } from "~/components/ui/input";
 
 export type AppSelectTone =
   | "neutral"
@@ -48,6 +51,8 @@ const props = withDefaults(
 
 const menuOpen = ref(false);
 const search = ref("");
+const pendingSelection = ref<TValue | null | undefined>(undefined);
+const hasPendingSelection = computed(() => pendingSelection.value !== undefined);
 
 const selectedOption = computed(
   () => props.options.find((option) => Object.is(option.value, model.value)) ?? null,
@@ -59,16 +64,20 @@ const showCheckmark = computed(() => props.checkmark ?? hasIcons.value);
 
 const menuContentClass = computed(() =>
   hasIcons.value || showCheckmark.value
-    ? "app-select-menu app-select-menu--rich"
-    : "app-select-menu",
+    ? "app-floating-menu app-floating-menu--rich"
+    : "app-floating-menu",
 );
 
 const displayLabel = computed(() => {
-  if (model.value === null || model.value === undefined) {
+  const value = hasPendingSelection.value ? pendingSelection.value : model.value;
+
+  if (value === null || value === undefined) {
     return props.placeholder;
   }
 
-  return selectedOption.value?.label ?? props.placeholder;
+  const option = props.options.find((candidate) => Object.is(candidate.value, value));
+
+  return option?.label ?? props.placeholder;
 });
 
 const filteredOptions = computed(() => {
@@ -87,11 +96,30 @@ const filteredOptions = computed(() => {
   );
 });
 
+const menuStyle = computed(() => ({
+  minWidth: typeof props.minWidth === "number" ? `${props.minWidth}px` : props.minWidth,
+}));
+
 watch(menuOpen, (open) => {
   if (!open) {
     search.value = "";
+  } else {
+    pendingSelection.value = undefined;
   }
 });
+
+function commitPendingSelection(): void {
+  if (!hasPendingSelection.value) {
+    return;
+  }
+
+  model.value = pendingSelection.value as TValue;
+  pendingSelection.value = undefined;
+}
+
+function handleMenuHidden(): void {
+  commitPendingSelection();
+}
 
 function optionKey(option: AppSelectOption<TValue>): string {
   if (option.value === null) {
@@ -112,101 +140,92 @@ function selectOption(value: TValue): void {
     return;
   }
 
-  model.value = value;
-
   if (props.closeOnSelect) {
+    pendingSelection.value = value;
     menuOpen.value = false;
+    return;
   }
+
+  model.value = value;
 }
 </script>
 
 <template>
-  <v-menu
+  <AppFloatingSurface
     v-model="menuOpen"
-    :close-on-content-click="false"
     :location="location"
-    offset="6"
-    attach="#app"
-    :content-class="menuContentClass"
+    :disabled="disabled || loading"
+    trigger="click"
+    @hidden="handleMenuHidden"
   >
-    <template #activator="{ props: activatorProps }">
-      <v-btn
+    <template #trigger="{ props: activatorProps }">
+      <button
+        type="button"
         v-bind="activatorProps"
-        class="app-select-trigger h-9 shrink-0 bg-muted px-3 text-none"
+        class="app-select-trigger inline-flex h-9 shrink-0 items-center bg-muted px-3 text-sm font-normal text-foreground"
         :class="{ 'app-select-trigger--open': menuOpen }"
         :disabled="disabled || loading"
         :aria-label="ariaLabel"
-        :aria-expanded="menuOpen"
         aria-haspopup="listbox"
       >
-        <span class="min-w-0 truncate text-sm leading-5 font-normal text-foreground">{{
-          displayLabel
-        }}</span>
-        <template #append>
-          <v-progress-circular
+        <span class="min-w-0 flex-1 truncate text-left leading-5">{{ displayLabel }}</span>
+        <span class="ms-2 inline-flex shrink-0 items-center">
+          <IconifyIcon
             v-if="loading"
-            indeterminate
-            size="14"
-            width="2"
-            color="primary"
+            name="lucide:loader-circle"
+            class="size-3.5 animate-spin text-primary"
           />
-          <v-icon v-else icon="lucide:chevron-down" size="16" class="text-foreground" />
-        </template>
-      </v-btn>
+          <IconifyIcon
+            v-else
+            name="lucide:chevron-down"
+            class="size-4 text-foreground"
+          />
+        </span>
+      </button>
     </template>
 
-    <v-card flat rounded="xl" :min-width="minWidth" class="bg-popover overflow-hidden">
-      <div v-if="searchable" class="px-2 pt-2" @click.stop>
-        <v-text-field
-          v-model="search"
-          :placeholder="searchPlaceholder"
-          variant="underlined"
-          flat
-          density="compact"
-          hide-details
-          single-line
-          persistent-placeholder
-          rounded="lg"
-          center-affix
-          aria-label="Search options"
-        >
-          <template #prepend-inner>
-            <v-icon icon="lucide:search" size="16" />
-          </template>
-        </v-text-field>
+    <template #content>
+      <div :class="menuContentClass" :style="menuStyle">
+        <div v-if="searchable" class="px-2 pt-2" @click.stop>
+          <div class="relative">
+            <IconifyIcon
+              name="lucide:search"
+              class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              v-model="search"
+              :placeholder="searchPlaceholder"
+              class="h-8 border-transparent bg-muted pl-8 shadow-none focus-visible:border-border focus-visible:bg-popover"
+              aria-label="Search options"
+            />
+          </div>
+        </div>
+
+        <div role="listbox" :aria-label="ariaLabel" class="flex flex-col">
+          <p v-if="options.length === 0" class="text-muted-foreground px-3 py-2 text-sm">
+            No options.
+          </p>
+          <p
+            v-else-if="filteredOptions.length === 0"
+            class="text-muted-foreground px-3 py-2 text-sm"
+          >
+            No matching options.
+          </p>
+
+          <AppSelectItem
+            v-for="option in filteredOptions"
+            :key="optionKey(option)"
+            :option="option"
+            :active="Object.is(hasPendingSelection ? pendingSelection : model, option.value)"
+            :checkmark="showCheckmark"
+            @select="selectOption"
+          />
+
+          <slot name="footer" />
+        </div>
       </div>
-
-      <v-list
-        class="bg-transparent"
-        density="compact"
-        nav
-        :lines="false"
-        role="listbox"
-        :aria-label="ariaLabel"
-      >
-        <p v-if="options.length === 0" class="text-muted-foreground px-3 py-2 text-sm">
-          No options.
-        </p>
-        <p
-          v-else-if="filteredOptions.length === 0"
-          class="text-muted-foreground px-3 py-2 text-sm"
-        >
-          No matching options.
-        </p>
-
-        <AppSelectItem
-          v-for="option in filteredOptions"
-          :key="optionKey(option)"
-          :option="option"
-          :active="Object.is(model, option.value)"
-          :checkmark="showCheckmark"
-          @select="selectOption"
-        />
-
-        <slot name="footer" />
-      </v-list>
-    </v-card>
-  </v-menu>
+    </template>
+  </AppFloatingSurface>
 </template>
 
 <style scoped>
@@ -214,70 +233,19 @@ function selectOption(value: TValue): void {
   height: 36px;
   min-height: 36px;
   padding-inline: 12px;
-}
-
-.app-select-trigger :deep(.v-btn__overlay) {
-  opacity: 0;
-}
-
-.app-select-trigger :deep(.v-btn__content) {
-  width: 100%;
-}
-
-.app-select-trigger :deep(.v-btn__append) {
-  margin-inline-start: 8px;
+  border: 0;
+  border-radius: var(--radius-lg, 8px);
+  cursor: pointer;
+  transition: background-color 150ms ease;
 }
 
 .app-select-trigger:hover:not(:disabled),
 .app-select-trigger--open {
   background: color-mix(in srgb, var(--foreground) 8%, var(--muted));
 }
-</style>
 
-<style>
-.app-select-menu {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--popover);
-  box-shadow: var(--shadow-overlay);
-}
-
-.app-select-menu .v-list {
-  padding: 6px;
-}
-
-.app-select-menu .v-list-item {
-  min-height: 36px;
-  padding-inline: 12px;
-  padding-block: 8px;
-  border-radius: 8px;
-}
-
-.app-select-menu .v-list-item__overlay {
-  opacity: 0;
-}
-
-.app-select-menu .v-list-item-title {
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 20px;
-  color: var(--foreground);
-}
-
-.app-select-menu .v-list-item--active,
-.app-select-menu .v-list-item:hover:not(.v-list-item--disabled) {
-  background: var(--muted);
-}
-
-.app-select-menu .v-list-item--active:hover:not(.v-list-item--disabled) {
-  background: color-mix(in srgb, var(--foreground) 8%, var(--muted));
-}
-
-.app-select-menu--rich .v-list-item {
-  min-height: 36px;
-  padding-inline: 10px;
-  padding-block: 4px;
+.app-select-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>

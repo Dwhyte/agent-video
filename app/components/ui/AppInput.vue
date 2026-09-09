@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import AppTooltip from "~/components/ui/AppTooltip.vue";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import { Textarea } from "~/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 const model = defineModel<string>({ default: "" });
 
@@ -32,15 +36,37 @@ const fieldId = useId();
 const inputAriaLabel = computed(
   () => props.ariaLabel ?? props.label ?? props.placeholder,
 );
+
+const fieldClass = cn(
+  "app-input-field min-h-8 border border-transparent bg-muted shadow-none",
+  "hover:bg-[color-mix(in_srgb,var(--foreground)_8%,var(--muted))]",
+  "focus-visible:border-border focus-visible:bg-popover focus-visible:ring-0",
+);
+
+const normalizedErrors = computed(() => {
+  if (!props.errorMessages) {
+    return [] as string[];
+  }
+
+  return Array.isArray(props.errorMessages)
+    ? props.errorMessages
+    : [props.errorMessages];
+});
+
+const showErrors = computed(
+  () =>
+    props.hideDetails !== true &&
+    normalizedErrors.value.length > 0,
+);
 </script>
 
 <template>
   <div class="flex w-full flex-col gap-1.5">
     <div v-if="label || $slots.label" class="flex items-center gap-1.5">
       <slot name="label">
-        <label :for="fieldId" class="text-sm font-medium text-foreground">{{
+        <Label :for="fieldId" class="text-sm font-medium text-foreground">{{
           label
-        }}</label>
+        }}</Label>
       </slot>
 
       <AppTooltip
@@ -53,86 +79,52 @@ const inputAriaLabel = computed(
       </AppTooltip>
     </div>
 
-    <v-textarea
-      v-if="multiline"
-      :id="fieldId"
-      v-model="model"
-      class="app-input-field"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :rows="rows"
-      :max-rows="maxRows"
-      :auto-grow="autoGrow"
-      no-resize
-      :error-messages="errorMessages"
-      :hide-details="hideDetails"
-      :aria-label="inputAriaLabel"
-      persistent-placeholder
-    >
-      <template v-if="$slots.append" #append-inner>
-        <slot name="append" />
-      </template>
-    </v-textarea>
+    <div class="relative">
+      <Textarea
+        v-if="multiline"
+        :id="fieldId"
+        v-model="model"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        :rows="rows"
+        :aria-label="inputAriaLabel"
+        :class="cn(fieldClass, 'min-h-[calc(var(--rows,3)*1.5rem+12px)] py-1.5')"
+        :style="{ '--rows': rows }"
+      />
+      <Input
+        v-else
+        :id="fieldId"
+        v-model="model"
+        :type="type"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        :maxlength="maxlength"
+        :aria-label="inputAriaLabel"
+        :class="fieldClass"
+      />
 
-    <v-text-field
-      v-else
-      :id="fieldId"
-      v-model="model"
-      class="app-input-field"
-      :type="type"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :maxlength="maxlength"
-      :error-messages="errorMessages"
-      :hide-details="hideDetails"
-      :aria-label="inputAriaLabel"
-      single-line
-      persistent-placeholder
-    >
-      <template v-if="$slots.append" #append-inner>
+      <div
+        v-if="$slots.append"
+        class="pointer-events-none absolute inset-y-0 right-2 flex items-center [&>*]:pointer-events-auto"
+      >
         <slot name="append" />
-      </template>
-    </v-text-field>
+      </div>
+    </div>
+
+    <p
+      v-for="(message, index) in normalizedErrors"
+      v-show="showErrors"
+      :key="index"
+      class="text-destructive text-xs"
+    >
+      {{ message }}
+    </p>
   </div>
 </template>
 
 <style scoped>
-.app-input-field {
-  --v-input-control-height: 32px;
-  --v-input-padding-top: 0px;
-  --v-field-padding-top: 0px;
-  --v-field-padding-bottom: 0px;
-  --v-field-input-padding-top: 0px;
-  --v-field-input-padding-bottom: 0px;
-}
-
-.app-input-field :deep(.v-field) {
-  min-height: 32px;
-  border: 1px solid transparent;
-  background-color: var(--muted);
-  box-shadow: none;
-}
-
-.app-input-field :deep(.v-field__outline),
-.app-input-field :deep(.v-field__overlay) {
-  display: none;
-}
-
-.app-input-field:hover :deep(.v-field) {
-  background-color: color-mix(in srgb, var(--foreground) 8%, var(--muted));
-}
-
-.app-input-field :deep(.v-field--focused) {
-  border-color: var(--border);
-  background-color: var(--popover);
-}
-
-.app-input-field:hover :deep(.v-field--focused) {
-  background-color: var(--popover);
-}
-
-.app-input-field :deep(input.v-field__input),
-.app-input-field :deep(textarea.v-field__input) {
+.app-input-field :deep(input),
+.app-input-field :deep(textarea) {
   min-height: 32px;
   padding-block: 6px;
   font-size: 14px;
@@ -141,7 +133,8 @@ const inputAriaLabel = computed(
   color: var(--foreground);
 }
 
-.app-input-field :deep(.v-field__input::placeholder) {
+.app-input-field :deep(input::placeholder),
+.app-input-field :deep(textarea::placeholder) {
   color: var(--muted-foreground);
   opacity: 1;
 }

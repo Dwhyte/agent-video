@@ -1,66 +1,68 @@
 ---
 name: vuetify-development
 description: >-
-  Invoke when working with Vuetify components (v-btn, v-card, v-chip, v-text-field,
-  v-alert, v-navigation-drawer, dialogs, forms), Vuetify props/variants, theme
-  integration, or vuetify-overrides.css. Skip for pure Tailwind layout-only work,
-  tRPC routers, Prisma schema, and server-side code.
+  Invoke for Vuetify **shell** work: v-app, drawers, dialogs, chips, nav list rails,
+  progress, vuetify-overrides.css, and theme integration. Do **not** use for
+  app/components/ui facades (AppButton, AppInput, AppSelect, AppTooltip) — those
+  are shadcn-vue + Tippy. Skip for pure Tailwind layout-only work, tRPC, Prisma,
+  and server-side code.
 ---
 
-# Vuetify Development (my-nuxt-stack)
+# Vuetify Development (AgentVideo — shell scope)
 
-Vuetify 4 with Tailwind v4 and semantic design tokens. UI split rules live in `.cursor/rules/frontend-ui.mdc`.
+Vuetify 4 for **app shell and data chrome only**. Interactive UI in `app/components/ui/` uses **shadcn-vue**; floating layers use **Tippy.js** via `AppFloatingSurface`. Split rules: `.cursor/rules/frontend-ui.mdc`.
 
-## When to use Vuetify vs Tailwind
+## When to use what
 
-| Use Vuetify | Use Tailwind |
+| Use Vuetify | Use shadcn + Tippy (`app/components/ui/`) |
 | --- | --- |
-| Forms, buttons, cards, alerts, nav drawers | Page layout, flex/grid, spacing |
-| `v-chip` for labels, tags, pills | Typography (`font-display`, `text-muted-foreground`) |
-| Dialogs, progress, data display | Static decorative elements (list dots, inline code) |
+| `v-app`, drawers, dialogs, scrims | `AppButton`, `AppInput` |
+| `v-chip` for labels, tags, pills | `AppSelect`, `AppTooltip` |
+| Nav `v-list` / sidebar rails | `AppFloatingSurface` for menus |
+| `v-progress-circular`, data tables | shadcn `Button`, `Input`, `Label`, `Textarea` |
 
-**Combo is normal:** Tailwind on wrappers and `class="..."` on Vuetify components.
+**Combo is normal:** Tailwind on wrappers; Vuetify for shell; shadcn/Tippy for owned UI.
 
 ## Project paths
 
 | Path | Role |
 | --- | --- |
 | `app/assets/css/vuetify/settings.scss` | Compiled Vuetify shape/type (`$field-*`, `$button-*`) |
-| `app/assets/css/vuetify-overrides.css` | Named leftovers and app-shell skins |
+| `app/assets/css/vuetify-overrides.css` | Shell skins, drawer/dialog overrides |
+| `app/assets/css/floating-surfaces.css` | Tippy themes, menu/tooltip motion |
 | `app/plugins/vuetify.ts` | Theme colors, defaults, Iconify |
+| `app/components/ui/` | shadcn facades + Tippy floating — **not Vuetify** |
 | `app/components/AppActionButton.vue` | Primary CTA — see `action-buttons.mdc` |
-| `app/components/ui/AppButton.vue` | Default chrome button (36px, not the auth CTA) |
 
 ## Component conventions
 
-1. Reach for Vuetify primitives before raw `<button>` / `<input>`.
-2. **`v-chip`** for contextual labels and tag UI — `:ripple="false"` when non-interactive.
-3. Primary CTAs → **`AppActionButton`**, not `v-btn color="primary"`.
-4. Secondary actions → `v-btn variant="outlined"` or `variant="text"`.
-5. Avoid scoped `<style>` for repeated Vuetify tweaks — use `@layer vuetify-overrides`.
+1. Do **not** add new `v-menu` — use `AppFloatingSurface`.
+2. Do **not** use `v-btn` / `v-text-field` in new `app/components/ui/` code.
+3. **`v-chip`** for contextual labels — `:ripple="false"` when non-interactive.
+4. Primary CTAs → **`AppActionButton`**, not `v-btn color="primary"`.
+5. Shell-only Vuetify tweaks → `vuetify-overrides.css`, not scattered scoped blocks.
 
 ## Examples
 
 ```vue
-<!-- Static eyebrow -->
-<v-chip variant="flat" size="small" label :ripple="false" class="bg-muted font-medium text-foreground">
-  my-nuxt-stack
+<!-- Shell: status chip -->
+<v-chip variant="tonal" color="success" size="small" label :ripple="false">
+  Ready
 </v-chip>
 
-<!-- Status pill -->
-<v-chip variant="tonal" color="success" size="small" label :ripple="false" class="font-medium">
-  Server data loaded
-</v-chip>
+<!-- UI layer: use AppButton, not v-btn -->
+<AppButton variant="flat" class="bg-muted">Filter</AppButton>
 
-<!-- Card with Tailwind layout inside -->
-<v-card variant="outlined" class="rounded-2xl">
-  <v-card-text class="flex flex-col gap-3">...</v-card-text>
-</v-card>
+<!-- Floating menu: AppFloatingSurface, not v-menu -->
+<AppFloatingSurface v-model="open" location="bottom end">
+  <template #trigger="{ props }">...</template>
+  <template #content>...</template>
+</AppFloatingSurface>
 ```
 
 ## MCP
 
-Use the **Vuetify MCP** (`user-vuetify-mcp`) for version-specific component API, upgrade guides, and breaking changes when unsure about props or v4 behavior.
+Use the **Vuetify MCP** (`user-vuetify-mcp`) for version-specific shell component API when unsure about v4 props.
 
 ## Mobile overlays
 
@@ -68,6 +70,6 @@ Use `MobileBottomSheet` with `AdaptiveOverlay` for mobile-first sheets — not r
 
 ## Common pitfalls
 
-- `v-chip` or raw div for primary CTAs — use `AppActionButton`.
-- Purple `color="primary"` flat buttons for main actions — use auth CTA styling.
-- Duplicating override CSS across SFCs instead of centralizing in `vuetify-overrides.css`.
+- Adding `v-menu` for new menus — use Tippy via `AppFloatingSurface`.
+- Wrapping shadcn buttons with Vuetify in `app/components/ui/`.
+- Duplicating menu CSS in SFCs instead of `floating-surfaces.css`.

@@ -38,32 +38,30 @@ function handleSelect(): void {
 </script>
 
 <template>
-  <v-list-item
-    rounded="lg"
-    :active="active"
+  <button
+    type="button"
+    role="option"
+    :aria-selected="active"
+    :data-active="active ? 'true' : 'false'"
     :disabled="option.disabled"
-    :ripple="false"
-    density="compact"
-    :lines="false"
+    class="app-floating-menu-item"
     @click="handleSelect"
   >
-    <v-list-item-title class="flex w-full items-center gap-2">
-      <span
-        v-if="option.icon"
-        class="flex size-5 shrink-0 items-center justify-center rounded-md border"
-        :class="toneClass[iconTone]"
-      >
-        <IconifyIcon :name="option.icon" class="size-3" />
-      </span>
+    <span
+      v-if="option.icon"
+      class="flex size-5 shrink-0 items-center justify-center rounded-md border"
+      :class="toneClass[iconTone]"
+    >
+      <IconifyIcon :name="option.icon" class="size-3" />
+    </span>
 
-      <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+    <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
 
-      <IconifyIcon
-        v-if="checkmark"
-        name="lucide:check"
-        class="size-3.5 shrink-0 text-primary"
-        :class="active ? 'opacity-100' : 'opacity-0'"
-      />
-    </v-list-item-title>
-  </v-list-item>
+    <IconifyIcon
+      v-if="checkmark"
+      name="lucide:check"
+      class="size-3.5 shrink-0 text-primary"
+      :class="active ? 'opacity-100' : 'opacity-0'"
+    />
+  </button>
 </template>
