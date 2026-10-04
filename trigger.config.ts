@@ -1,3 +1,4 @@
+import { ffmpeg } from '@trigger.dev/build/extensions/core'
 import { defineConfig } from '@trigger.dev/sdk'
 
 export default defineConfig({
@@ -15,6 +16,7 @@ export default defineConfig({
     },
   },
   build: {
-    external: ['@prisma/client', '.prisma/client', 'ffmpeg-static'],
+    external: ['@prisma/client', '.prisma/client', 'ffmpeg-static', 'ffprobe-static'],
+    extensions: [ffmpeg()],
   },
 })

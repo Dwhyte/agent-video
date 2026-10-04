@@ -11,7 +11,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { randomUUID } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -342,7 +342,12 @@ export async function storeUploadBuffer(
   await storeDirectUpload(storageKey, buffer)
 }
 
-export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
+const DEFAULT_READ_URL_EXPIRY_SECONDS = 3600
+
+export async function signObjectGetUrl(
+  storageKey: string,
+  expiresIn = DEFAULT_READ_URL_EXPIRY_SECONDS,
+): Promise<string> {
   if (storageKey.startsWith('http://') || storageKey.startsWith('https://')) {
     return storageKey
   }
@@ -360,10 +365,38 @@ export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
       Key: storageKey,
     })
 
-    return getSignedUrl(client, command, { expiresIn: 3600 })
+    return getSignedUrl(client, command, { expiresIn })
   }
 
   return `/api/media/${storageKey}`
+}
+
+export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
+  return signObjectGetUrl(storageKey, DEFAULT_READ_URL_EXPIRY_SECONDS)
+}
+
+export async function uploadObjectFromPath(
+  storageKey: string,
+  filePath: string,
+  contentType: string,
+): Promise<void> {
+  if (isR2Configured()) {
+    const client = getS3Client()
+    const bucket = getR2Config().bucket
+
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: storageKey,
+        Body: createReadStream(filePath),
+        ContentType: contentType,
+      }),
+    )
+
+    return
+  }
+
+  await storeDirectUploadStream(storageKey, createReadStream(filePath))
 }
 
 export function localUploadPath(storageKey: string): string {
