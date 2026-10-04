@@ -1,67 +1,12 @@
-import tailwindcss from "@tailwindcss/vite";
 import { existsSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { transformWithEsbuild, type Plugin } from "vite";
-import vuetify, { transformAssetUrls } from "vite-plugin-vuetify";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
-const vuetifySettingsScss = resolve(
-  packageRoot,
-  "app/assets/css/vuetify/settings.scss",
-);
-const vuetifyLib = resolve(packageRoot, "node_modules/vuetify/lib");
-const VUETIFY_VIRTUAL_PREFIX = "virtual:plugin-vuetify:";
-
-function normalizeVirtualVuetifyId(source: string): string | null {
-  const withoutVitePrefix = source
-    .replace(/^\/@id\//, "")
-    .replace(/^\0/, "")
-    .replace(/^\//, "");
-  const [withoutQuery] = withoutVitePrefix.split("?");
-
-  if (!withoutQuery?.startsWith(VUETIFY_VIRTUAL_PREFIX)) {
-    return null;
-  }
-
-  return withoutQuery;
-}
-
-function vuetifyVirtualStylesFallback(): Plugin {
-  const posixConfig = vuetifySettingsScss.split(sep).join("/");
-
-  return {
-    name: "vuetify-virtual-styles-fallback",
-    enforce: "pre",
-    resolveId(source) {
-      return normalizeVirtualVuetifyId(source);
-    },
-    load(id) {
-      const virtualId = normalizeVirtualVuetifyId(id);
-
-      if (!virtualId) {
-        return null;
-      }
-
-      const relativeFile = virtualId.slice(VUETIFY_VIRTUAL_PREFIX.length);
-      const target = join(vuetifyLib, relativeFile);
-
-      if (!existsSync(target)) {
-        return null;
-      }
-
-      const posixTarget = target.split(sep).join("/");
-      const suffix = target.endsWith(".scss") ? ";\n" : "\n";
-
-      return `@use "${posixConfig}"${suffix}@use "${posixTarget}"${suffix}`;
-    },
-  };
-}
 const certPath = resolve(packageRoot, "certs/cert.pem");
 const keyPath = resolve(packageRoot, "certs/key.pem");
 
 const watchIgnored = [
-  "**/app/remotion/tsconfig.json",
   "**/.nuxt/**",
   "**/.output/**",
   "**/.trigger/**",
@@ -106,18 +51,19 @@ export default defineNuxtConfig({
     enabled: true,
   },
 
-  modules: ["@pinia/nuxt", "@pinia/colada-nuxt", "@nuxtjs/supabase", "@nuxtjs/mcp-toolkit"],
+  modules: [
+    "@nuxt/ui",
+    "@pinia/nuxt",
+    "@pinia/colada-nuxt",
+    "@nuxtjs/supabase",
+    "@nuxtjs/mcp-toolkit",
+  ],
 
   mcp: {
     name: "agentvideo",
   },
 
-  css: [
-    "~/assets/css/tailwind.css",
-    "~/assets/css/main.css",
-    "~/assets/css/vuetify-overrides.css",
-    "vue-sonner/style.css",
-  ],
+  css: ["~/assets/css/main.css", "vue-sonner/style.css"],
 
   runtimeConfig: {
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
@@ -144,10 +90,6 @@ export default defineNuxtConfig({
     redirect: false,
     url: process.env.SUPABASE_URL,
     key: process.env.SUPABASE_KEY ?? "",
-  },
-
-  build: {
-    transpile: ["vuetify"],
   },
 
   routeRules: {
@@ -178,42 +120,13 @@ export default defineNuxtConfig({
     "#shared": resolve(packageRoot, "shared"),
   },
 
-  ignore: ["app/remotion/tsconfig.json"],
-
   watchers: {
     chokidar: {
       ignored: watchIgnored,
     },
   },
 
-  typescript: {
-    tsConfig: {
-      exclude: ["app/remotion/**/*.tsx", "app/remotion/**/*.ts"],
-    },
-  },
-
-  hooks: {
-    "vite:extendConfig"(config) {
-      const viteConfig = config as typeof config & {
-        vueJsx?: { exclude?: Array<string | RegExp> }
-      }
-
-      viteConfig.vueJsx = {
-        ...viteConfig.vueJsx,
-        exclude: [...(viteConfig.vueJsx?.exclude ?? []), /\/app\/remotion\//],
-      }
-    },
-  },
-
   vite: {
-    optimizeDeps: {
-      exclude: ["vuetify"],
-    },
-    vue: {
-      template: {
-        transformAssetUrls,
-      },
-    },
     server: {
       https: localHttps ?? undefined,
       hmr: localHttps ? { protocol: "wss" } : undefined,
@@ -221,74 +134,5 @@ export default defineNuxtConfig({
         ignored: watchIgnored,
       },
     },
-    css: {
-      preprocessorOptions: {
-        scss: {
-          api: "modern-compiler",
-        },
-        sass: {
-          api: "modern-compiler",
-        },
-      },
-    },
-    plugins: [
-      tailwindcss(),
-      vuetify({
-        autoImport: true,
-        styles: {
-          configFile: vuetifySettingsScss,
-        },
-      }),
-      vuetifyVirtualStylesFallback(),
-      {
-        name: "remotion-react-jsx",
-        enforce: "pre",
-        async transform(code, id) {
-          const filepath = id.split("?")[0] ?? "";
-
-          if (
-            !filepath.includes("/app/remotion/") ||
-            !filepath.endsWith(".tsx")
-          ) {
-            return;
-          }
-
-          const result = await transformWithEsbuild(code, filepath, {
-            loader: "tsx",
-            jsx: "automatic",
-            jsxImportSource: "react",
-            tsconfigRaw: {
-              compilerOptions: {
-                jsx: "react-jsx",
-                jsxImportSource: "react",
-              },
-            },
-          });
-
-          return {
-            code: result.code,
-            map: result.map as unknown as string,
-          };
-        },
-        configResolved(config) {
-          const viteConfig = config as typeof config & {
-            oxc?: {
-              jsx?: {
-                refresh?: boolean
-                runtime?: string
-                importSource?: string
-              }
-            }
-          }
-          const jsx = viteConfig.oxc?.jsx
-
-          if (jsx && typeof jsx === "object") {
-            jsx.refresh = false
-            jsx.runtime = "automatic"
-            jsx.importSource = "react"
-          }
-        },
-      },
-    ],
   },
 });

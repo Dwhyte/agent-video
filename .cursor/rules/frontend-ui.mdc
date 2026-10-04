@@ -1,76 +1,20 @@
 ---
-description: Nuxt frontend UI — Vuetify for interactive components, Tailwind for layout; v-chip for contextual labels
-globs: app/**/*.{vue,ts}
-alwaysApply: false
+description: Frontend UI with Nuxt UI and Tailwind
+alwaysApply: true
 ---
 
-# Frontend UI (Nuxt + Vuetify + Tailwind)
+# Frontend UI (Nuxt UI + Tailwind)
 
-Tokens: `app/assets/css/main.css`, `app/assets/css/tailwind.css`, `app/assets/css/vuetify-overrides.css`.
-
-## Component vs layout split
-
-| Layer | Tool | Examples |
-| --- | --- | --- |
-| Interactive UI | **Vuetify** | `v-btn`, `v-text-field`, `v-alert`, `v-card`, `v-progress-circular` |
-| Contextual labels & tags | **Vuetify** | `v-chip` for eyebrows, status pills, tag lists, filter chips |
-| Page structure | **Tailwind** | flex/grid, `min-h-dvh`, gaps, padding, responsive breakpoints |
-| Typography | **Tailwind** | `font-sans` (Inter) for UI/body, `font-display` (Manrope) for headings |
+Theme: [app/app.config.ts](app/app.config.ts), [app/assets/css/main.css](app/assets/css/main.css).
 
 ## Rules
 
-1. Reach for **Vuetify primitives first** for interactive controls — do not use raw `<button>` / `<input>` when a Vuetify equivalent exists.
-2. Use **`v-chip`** for contextual labels, eyebrows, status pills, and tag-like UI ([chip usage](https://vuetifyjs.com/en/components/chips/#usage)). Set `:ripple="false"` on non-interactive labels.
-3. Use **Tailwind utility classes** on wrappers and on Vuetify via `class="..."` for layout and token alignment (`bg-muted`, `text-foreground`).
-4. Primary CTAs: **`AppActionButton`** — see [action-buttons](action-buttons.mdc).
-5. Avoid scoped `<style>` blocks in Vue SFCs. Repeated Vuetify overrides go in **`vuetify-overrides.css`** with `@layer vuetify-overrides`.
-6. Match sibling patterns before inventing new styling.
+1. Use **Nuxt UI** components directly in pages and layouts (`UButton`, `UInput`, `UCard`, etc.). Do not add `AppButton`-style wrappers unless a screen truly needs a shared primitive.
+2. Use **Tailwind** for layout: flex/grid, spacing, responsive breakpoints.
+3. Vue SFC order: `<script setup>` → `<template>` → `<style>` (avoid scoped styles when utilities suffice).
+4. Install and follow the official [Nuxt UI skill](https://ui.nuxt.com/docs/getting-started/ai/skills) for component APIs and theming.
 
-## Tailwind vs scoped CSS
+## Shell
 
-Use **Tailwind utilities** for layout chrome you control directly — borders, spacing, height, flex, conditional variants on wrappers or `class="..."` on Vuetify roots:
-
-```vue
-<!-- Good: conditional chrome on a v-app-bar -->
-<v-app-bar
-  class="surface-chrome-header"
-  :class="showBottomBorder ? 'border-b border-border app-desktop-header--bordered' : undefined"
->
-  <div class="flex h-[3.25rem] w-full items-center gap-2 px-6">...</div>
-</v-app-bar>
-```
-
-Reserve **scoped CSS** or **`vuetify-overrides.css`** for styles that must pierce Vuetify internals (`.v-field__input`, drawer rails, dialog scrims, etc.) or beat global surface classes where `!` utilities would be scattered. Do not add a scoped block for one-off height/border/shadow that has a Tailwind equivalent.
-
-| Situation | Use |
-| --- | --- |
-| Wrapper layout, borders, spacing, typography | Tailwind on the element |
-| Token-aligned color (`border-border`, `bg-muted`) | Tailwind |
-| Override Vuetify sub-component DOM | `vuetify-overrides.css` |
-| Repeated Vuetify variant tweak across the app | `vuetify-overrides.css` |
-| One-off arbitrary size (`h-[3.25rem]`) | Tailwind arbitrary value |
-
-## Examples
-
-```vue
-<!-- Good: static eyebrow — v-chip + tokens -->
-<v-chip variant="flat" size="small" label :ripple="false" class="bg-muted font-medium text-foreground">
-  my-nuxt-stack
-</v-chip>
-
-<!-- Good: semantic status pill -->
-<v-chip variant="tonal" color="success" size="small" label :ripple="false" class="font-medium">
-  Server data loaded
-</v-chip>
-
-<!-- Good: Tailwind structure + Vuetify card -->
-<div class="mx-auto max-w-2xl px-4 py-8">
-  <v-card variant="outlined" class="rounded-2xl">...</v-card>
-</div>
-
-<!-- Avoid: raw div mimicking a chip when v-chip fits -->
-<div class="inline-flex rounded-lg bg-muted px-4 py-1.5 text-sm">my-nuxt-stack</div>
-
-<!-- Avoid: raw input when v-text-field fits -->
-<input class="rounded-lg border px-3 py-2" />
-```
+- App layout: [app/layouts/app.vue](app/layouts/app.vue) — blank canvas + [AppBottomNav](app/components/shell/AppBottomNav.vue).
+- Auth layout: [app/layouts/auth.vue](app/layouts/auth.vue) — centered sign-in.

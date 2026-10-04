@@ -276,7 +276,7 @@ Her correction is a row she wrote, which Cursor reads with the other open notes.
 | Layer          | Choice                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | App            | Nuxt 4, Vue 3, TypeScript                                                                 |
-| UI             | Vuetify 4 + Tailwind v4. Do not switch to Nuxt UI.                                        |
+| UI             | Nuxt UI 4 + Tailwind v4. Use Nuxt UI components in pages; no wrapper component layer yet. |
 | API            | tRPC. Business logic in `server/services/`.                                               |
 | Data           | Prisma + Supabase Postgres                                                                |
 | Auth           | Supabase Auth (magic link + Google). Do not add Better Auth.                              |

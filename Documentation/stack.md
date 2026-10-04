@@ -8,7 +8,7 @@ The edit loop (composition JSON, Remotion, in-app bake) is retired. Code for it 
 
 ## This repo
 
-- Nuxt 4 + Vue 3 + Vuetify 4 + Tailwind v4
+- Nuxt 4 + Vue 3 + Nuxt UI 4 + Tailwind v4
 - tRPC + Pinia Colada. Business logic in `server/services/`
 - Supabase Auth (magic link + Google OAuth) + Supabase Postgres via Prisma
 - Supabase Realtime Broadcast — private topics, publish from `server/lib/broadcast.ts`
@@ -50,7 +50,7 @@ Reuse these. Retarget keys to `reels/<slug>/raw/` and `reels/<slug>/proxy/`.
 
 ## Do not add
 
-- Better Auth, Nuxt UI, Neon, or a second database
+- Better Auth, Neon, or a second database
 - Laravel, a separate Express API, Redis, or a second queue
 - Remotion, VidIQ, Creatomate, or CE.SDK as the compositor
 - FFmpeg inside a Nuxt request, on Railway, or as an in-app editor

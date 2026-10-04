@@ -4,7 +4,7 @@ Nuxt 4 app for agentic reel editing.
 
 ## Stack
 
-- Nuxt 4, Vue 3, Vuetify 4, Tailwind v4
+- Nuxt 4, Vue 3, Nuxt UI 4, Tailwind v4
 - tRPC, Pinia Colada, Supabase Auth, Prisma (hosted Postgres), Trigger.dev
 - Supabase Realtime Broadcast (private topics) for app-wide live updates
 - VidIQ MCP (deterministic `callTool`, not an LLM agent)
@@ -26,7 +26,7 @@ Nuxt 4 app for agentic reel editing.
 | Realtime (Supabase) | `.cursor/rules/realtime-supabase.mdc` + `.cursor/skills/supabase-realtime/` |
 | Trigger.dev tasks | `.cursor/skills/trigger-authoring-tasks/` |
 | Trigger run UI only | `.cursor/skills/trigger-realtime-and-frontend/` (not reel/version events) |
-| UI | `.cursor/skills/vuetify-development/`, `tailwindcss-development/` |
+| UI | Official Nuxt UI skill (`npx skills add nuxt/ui`), `tailwindcss-development/` |
 
 ## Commands
 

@@ -1,57 +1,58 @@
 <script setup lang="ts">
-import AppActionButton from '~/components/AppActionButton.vue'
-import { useLogout } from '~/features/auth/mutations'
-import { useMe } from '~/features/auth/queries'
+import { useLogout } from "~/features/auth/mutations";
+import { useMe } from "~/features/auth/queries";
 
 definePageMeta({
-  layout: 'app',
-  middleware: ['auth'],
-})
+  layout: "app",
+  middleware: ["auth"],
+});
 
-const { data: user } = useMe()
-const { mutateAsync: logout, isPending: isLoggingOut } = useLogout()
+const { data: user } = useMe();
+const { mutateAsync: logout, isPending: isLoggingOut } = useLogout();
 
 async function handleLogout(): Promise<void> {
-  await logout()
+  await logout();
 }
 </script>
 
 <template>
-  <div class="app-page-shell max-w-lg">
-    <h1 class="app-page-title">
+  <div class="mx-auto w-full max-w-lg px-6 py-10">
+    <h1 class="text-2xl font-semibold text-[var(--ui-text-highlighted)]">
       Settings
     </h1>
-    <p class="app-page-lead">
+    <p class="mt-2 text-[var(--ui-text-muted)]">
       Your account details
     </p>
 
-    <v-card class="mt-6 rounded-2xl" variant="outlined">
-      <v-card-text class="space-y-4 pt-6">
+    <UCard class="mt-6">
+      <div class="space-y-4">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[var(--ui-text-muted)]">
             Name
           </p>
-          <p class="mt-1 text-[15px] font-medium text-foreground">
-            {{ user?.name ?? '—' }}
+          <p class="mt-1 text-[15px] font-medium text-[var(--ui-text-highlighted)]">
+            {{ user?.name ?? "—" }}
           </p>
         </div>
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[var(--ui-text-muted)]">
             Email
           </p>
-          <p class="mt-1 text-[15px] font-medium text-foreground">
-            {{ user?.email ?? '—' }}
+          <p class="mt-1 text-[15px] font-medium text-[var(--ui-text-highlighted)]">
+            {{ user?.email ?? "—" }}
           </p>
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+    </UCard>
 
-    <AppActionButton
+    <UButton
       class="mt-6"
+      color="error"
+      variant="soft"
       :loading="isLoggingOut"
       @click="handleLogout"
     >
       Sign out
-    </AppActionButton>
+    </UButton>
   </div>
 </template>

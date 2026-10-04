@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process'
-import { createRequire } from 'node:module'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
@@ -114,49 +113,6 @@ export function frameBytesToJpeg(bytes: Uint8Array): Buffer {
   throw new Error('Unsupported poster frame format.')
 }
 
-async function extractPosterWithRemotion(
-  inputPath: string,
-  seekSeconds: number,
-): Promise<Buffer> {
-  const require = createRequire(import.meta.url)
-  const rendererRoot = dirname(require.resolve('@remotion/renderer/package.json'))
-  const { startLongRunningCompositor } = require(
-    join(rendererRoot, 'dist/compositor/compositor.js'),
-  ) as {
-    startLongRunningCompositor: (options: {
-      maximumFrameCacheItemsInBytes: number | null
-      logLevel: 'error' | 'info' | 'warn'
-      indent: boolean
-      binariesDirectory: string | null
-      extraThreads: number
-    }) => {
-      executeCommand: (type: string, payload: Record<string, unknown>) => Promise<Uint8Array>
-      shutDownOrKill: () => Promise<void>
-    }
-  }
-
-  const compositor = startLongRunningCompositor({
-    maximumFrameCacheItemsInBytes: null,
-    logLevel: 'error',
-    indent: false,
-    binariesDirectory: null,
-    extraThreads: 0,
-  })
-
-  try {
-    const bytes = await compositor.executeCommand('ExtractFrame', {
-      src: inputPath,
-      original_src: inputPath,
-      time: seekSeconds,
-      transparent: false,
-      tone_mapped: true,
-    })
-    return frameBytesToJpeg(bytes)
-  } finally {
-    await compositor.shutDownOrKill()
-  }
-}
-
 export async function extractPosterJpegFromVideo(
   inputPath: string,
   durationSeconds?: number | null,
@@ -189,8 +145,10 @@ export async function extractPosterJpegFromVideo(
     )
 
     return await readFile(outputPath)
-  } catch {
-    return extractPosterWithRemotion(inputPath, seek)
+  } catch (error) {
+    throw error instanceof Error
+      ? error
+      : new Error('ffmpeg failed to extract a poster frame.')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

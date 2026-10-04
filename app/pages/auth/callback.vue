@@ -1,67 +1,64 @@
 <script setup lang="ts">
-import { completeAuthAndRedirect } from '~/composables/usePostAuthNavigation'
+import { completeAuthAndRedirect } from "~/composables/usePostAuthNavigation";
 
 definePageMeta({
-  layout: 'default',
-})
+  layout: "default",
+});
 
-const supabase = useSupabaseClient()
-const user = useSupabaseUser()
-const callbackError = ref<string | null>(null)
-const isPending = ref(true)
+const supabase = useSupabaseClient();
+const user = useSupabaseUser();
+const callbackError = ref<string | null>(null);
+const isPending = ref(true);
 
 onMounted(async () => {
-  const { error } = await supabase.auth.getSession()
+  const { error } = await supabase.auth.getSession();
   if (error) {
-    callbackError.value = error.message
-    isPending.value = false
+    callbackError.value = error.message;
+    isPending.value = false;
   }
-})
+});
 
 watch(
   user,
   async (currentUser) => {
     if (!currentUser) {
-      return
+      return;
     }
 
     try {
-      await completeAuthAndRedirect()
+      await completeAuthAndRedirect();
     } catch (error) {
-      callbackError.value = error instanceof Error
-        ? error.message
-        : 'Unable to complete sign-in.'
+      callbackError.value =
+        error instanceof Error ? error.message : "Unable to complete sign-in.";
     } finally {
-      isPending.value = false
+      isPending.value = false;
     }
   },
   { immediate: true },
-)
+);
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-    <v-progress-circular
+  <div class="flex min-h-svh flex-col items-center justify-center px-6 text-center">
+    <UIcon
       v-if="isPending"
-      indeterminate
-      color="primary"
-      size="40"
+      name="i-tabler-loader-2"
+      class="size-10 animate-spin text-[var(--ui-text-muted)]"
     />
     <template v-else-if="callbackError">
-      <h1 class="font-display text-2xl font-extrabold text-foreground">
+      <h1 class="text-2xl font-semibold text-[var(--ui-text-highlighted)]">
         Sign-in failed
       </h1>
-      <p class="mt-3 max-w-md text-sm text-muted-foreground">
+      <p class="mt-3 max-w-md text-sm text-[var(--ui-text-muted)]">
         {{ callbackError }}
       </p>
-      <v-btn
+      <UButton
         class="mt-6"
-        color="primary"
-        rounded="lg"
+        color="neutral"
         to="/login"
       >
         Back to sign in
-      </v-btn>
+      </UButton>
     </template>
   </div>
 </template>

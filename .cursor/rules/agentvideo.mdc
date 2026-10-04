@@ -5,17 +5,17 @@ alwaysApply: true
 
 # AgentVideo
 
-Nuxt 4 app for Agentic Reel Editing — Vuetify 4 + Tailwind v4, tRPC, Supabase Auth, Prisma, Trigger.dev, Remotion Player island.
+Nuxt 4 app for Bernadette's reel review and file handoff — Nuxt UI + Tailwind v4, tRPC, Supabase Auth, Prisma, Trigger.dev, MCP.
 
 ## Stack
 
-- Nuxt 4 + Vue 3 + Vuetify 4 + Tailwind v4
+- Nuxt 4 + Vue 3 + Nuxt UI 4 + Tailwind v4
 - tRPC + Pinia Colada
 - Supabase Auth (magic link + Google OAuth) + hosted Postgres
-- Trigger.dev — `generate-first-pass`, `revise-from-pins`, `render-reel-version`
+- Trigger.dev — stage 1 target is `create-shadow`; edit-loop tasks are retired
 - Supabase Realtime Broadcast — private topics for live reel status
-- Cloudflare R2 / local uploads for footage and baked MP4s
-- Remotion — React island under `app/remotion/` for Player; in-process bake in Trigger
+- Cloudflare R2 / local uploads for footage
+- MCP in `server/mcp/` for agents
 
 ## Conventions
 
@@ -23,22 +23,13 @@ Nuxt 4 app for Agentic Reel Editing — Vuetify 4 + Tailwind v4, tRPC, Supabase 
 - Business logic in `server/services/`
 - Background tasks in `server/trigger/`
 - Realtime: Supabase private Broadcast; subscribe via `useReelChannel` / `useAppRealtime`
-- Nav: `app/constants/appNav.ts`
+- Product direction: [Documentation/product-focus.md](Documentation/product-focus.md)
 
-## Domain
+## Domain (stage 1 focus)
 
-- **Reel** — multi-source session → processing → ready → approved
-- **Version** — `composition` JSON (schema 1) + `mediaKey` (last bake) + `renderStale`
-- **Pin** — timestamp + required action tag + optional note
-- **Asset** — image bank with exclude toggle
-- **TasteLogEntry** — pin → `resultingCompositionPatch` audit trail
-
-## Composition
-
-- Schema 1 tracks: `picture`, `caption`, `overlay`, `audio` — see `server/services/reels/composition/`
-- Mutations: `applyPatches` / `execute` + `mapPin`
-- VidIQ is **not** in the pipeline
+- **Reel** — content row + file uploads (`slug`, takes, shadow encode)
+- Legacy composition / Remotion / in-app editor code may remain in the tree until backend cleanup; do not extend it.
 
 ## Skills
 
-See `.cursor/skills/` for Tailwind, Vuetify, Trigger.dev, and Supabase Realtime guidance.
+See `.cursor/skills/` for Tailwind, Supabase Realtime, and Trigger.dev guidance. Use the official Nuxt UI skill for UI work.

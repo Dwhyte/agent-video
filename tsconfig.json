@@ -1,4 +1,3 @@
 {
-  "extends": "./.nuxt/tsconfig.json",
-  "exclude": ["app/remotion/**/*.tsx", "app/remotion/**/*.ts"]
+  "extends": "./.nuxt/tsconfig.json"
 }

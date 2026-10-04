@@ -5,6 +5,12 @@
       "source": "mcp-toolkit.nuxt.dev",
       "sourceType": "well-known",
       "computedHash": "827ea7d7e144b091850231e2c866b110c46f2b654c5c030a35ca4d3e4be98202"
+    },
+    "nuxt-ui": {
+      "source": "nuxt/ui",
+      "sourceType": "github",
+      "skillPath": "skills/nuxt-ui/SKILL.md",
+      "computedHash": "8464b84fce4b31f45156168aaa3da2831db3ca234ad2295734b8599707534199"
     }
   }
 }

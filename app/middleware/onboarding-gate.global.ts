@@ -1,65 +1,37 @@
-import { fetchCurrentUser } from '~/features/auth/fetchCurrentUser'
-import {
-  isAllowedOnboardingRoute,
-  resolveLandingRoute,
-  toLandingRouteUserFromAuth,
-} from '~/features/onboarding/resolveLandingRoute'
-import { isAuthenticatedSession } from '~/lib/auth-session'
+import { fetchCurrentUser } from "~/features/auth/fetchCurrentUser";
+import { isAuthenticatedSession } from "~/lib/auth-session";
 
 function shouldSkipGate(path: string): boolean {
-  if (path === '/login') {
-    return true
+  if (path === "/login") {
+    return true;
   }
 
-  if (path.startsWith('/auth/')) {
-    return true
+  if (path.startsWith("/auth/")) {
+    return true;
   }
 
-  return false
-}
-
-function isOnboardingRoute(path: string): boolean {
-  return path.startsWith('/onboarding')
+  return false;
 }
 
 export default defineNuxtRouteMiddleware(async (to) => {
   if (import.meta.server) {
-    return
+    return;
   }
 
   if (shouldSkipGate(to.path)) {
-    return
+    return;
+  }
+
+  if (to.path.startsWith("/onboarding")) {
+    return navigateTo("/");
   }
 
   if (!(await isAuthenticatedSession())) {
-    if (isOnboardingRoute(to.path)) {
-      return navigateTo('/login')
-    }
-
-    return
+    return;
   }
 
-  const currentUser = await fetchCurrentUser()
+  const currentUser = await fetchCurrentUser();
   if (!currentUser) {
-    return
+    return;
   }
-
-  const landingUser = toLandingRouteUserFromAuth(currentUser)
-  const correctRoute = resolveLandingRoute(landingUser)
-
-  if (isOnboardingRoute(to.path)) {
-    if (currentUser.onboardingCompleted) {
-      return navigateTo('/')
-    }
-
-    if (!isAllowedOnboardingRoute(to.path)) {
-      return navigateTo(correctRoute)
-    }
-
-    return
-  }
-
-  if (!currentUser.onboardingCompleted) {
-    return navigateTo(correctRoute)
-  }
-})
+});
