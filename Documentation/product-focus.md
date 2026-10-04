@@ -85,6 +85,10 @@ Drive is the stand-in until this works. Stage 1 does not add a Drive sync.
 
 A failed encode keeps the original and can be retried. The task must not delete the raw key.
 
+Copy link and `get_media_url` for a ready shadow should be a stable URL she can paste into a chat and keep using: `https://media.example.com/projects/<project>/reels/<reel>/proxy/<take-id>.mp4` once `R2_PUBLIC_URL` is a custom domain. Today those calls return a one-hour presigned GET on the raw R2 host. That signature is enough for an agent that fetches immediately. It is not enough for a chat she leaves and comes back to. A presigned URL cannot last forever; seven days is the ceiling, and that is only a stopgap. The query string also exposes the access key id, the bucket host, and the object key. Do not paste that into a chat as the product link.
+
+The one-hour signed GET stays for the encode worker reading the original, and for `get_original_url`. Chat agents never get a durable original URL.
+
 ### Shadow
 
 |         | Original                    | Shadow                                        |
