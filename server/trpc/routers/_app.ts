@@ -5,6 +5,7 @@ import { demoRouter } from "./demo";
 import { publicRouter } from "./public";
 import { pinsRouter, reelsRouter } from "./reels";
 import { signatureBooksRouter } from "./signatureBooks";
+import { studioRouter } from "./studio";
 import { uploadsRouter } from "./uploads";
 import { userRouter } from "./user";
 import { router } from "../trpc";
@@ -16,6 +17,7 @@ export const appRouter = router({
   demo: demoRouter,
   public: publicRouter,
   uploads: uploadsRouter,
+  studio: studioRouter,
   reels: reelsRouter,
   pins: pinsRouter,
   signatureBooks: signatureBooksRouter,

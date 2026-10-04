@@ -45,7 +45,9 @@ type UploadCapabilities = Awaited<
   ReturnType<TrpcClient['uploads']['capabilities']['query']>
 >
 
-type SignRequest = ReturnType<typeof createSignRequest>
+export type UploadSignRequest = ReturnType<typeof createSignRequest>
+
+type SignRequest = UploadSignRequest
 
 let activeAbort: AbortController | null = null
 
@@ -201,11 +203,11 @@ export async function uploadFilesDirect(
   }
 }
 
-function entryContentType(file: File): string {
+export function entryContentType(file: File): string {
   return file.type || guessContentType(file.name)
 }
 
-function shouldUseMultipartUpload(
+export function shouldUseMultipartUpload(
   file: { size?: number | null },
   capabilities: UploadCapabilities,
 ): boolean {
@@ -217,7 +219,7 @@ function shouldUseMultipartUpload(
     || (file.size ?? 0) > MULTIPART_THRESHOLD_BYTES
 }
 
-function throwIfCancelled(
+export function throwIfCancelled(
   isCancelled: (() => boolean) | undefined,
   signal: AbortSignal,
 ): void {
@@ -250,7 +252,7 @@ function createSignRequest(
   }
 }
 
-async function uploadFileSimple(input: {
+export async function uploadFileSimple(input: {
   file: File
   storageKey: string
   contentType: string
@@ -281,7 +283,7 @@ async function uploadFileSimple(input: {
   })
 }
 
-function delay(ms: number, signal: AbortSignal): Promise<void> {
+export function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new UploadCancelledError())
@@ -300,7 +302,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-async function uploadFileMultipartParallel(input: {
+export async function uploadFileMultipartParallel(input: {
   file: File
   storageKey: string
   contentType: string
@@ -416,7 +418,7 @@ function buildCompleteMultipartXml(
   return `<CompleteMultipartUpload>${body}</CompleteMultipartUpload>`
 }
 
-async function runPool(
+export async function runPool(
   count: number,
   concurrency: number,
   worker: (index: number) => Promise<void>,

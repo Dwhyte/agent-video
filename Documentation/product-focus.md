@@ -115,12 +115,30 @@ LibraryAsset    b-roll and screen captures reusable across Reels
 
 A file can be both: filed on this Reel, and kept in the library. Stage 1 index is filename, type, duration, dimensions, file size, and which Reel it was filed under. Semantic search, transcripts, and auto-tags wait until upload and shadow are reliable. "Index" in stage 1 means the agent can list it and fetch it, not that the pixels are embedded.
 
+### Projects and slugs
+
+Three levels, like Fabric spaces:
+
+```text
+Project     inbox, october          the directory
+  Reel      i-built-my-app…         one post (title + stable slug)
+    Take    one uploaded file
+```
+
+- **name** — working title on the reel row.
+- **slug** — path for agents and R2, minted once from the title (or `reel-1` until you name it). Renaming the title does not move files.
+- **phase** — comment keyword: `brainer`, `build`, `plan`, `sales` (not the same as workflow status).
+- **step** — optional index in that phase (the old `BUILD-02` calendar code is `phase=build`, `step=2`).
+- **status** — workflow: `draft`, `ready`, `approved`, `filmed`, `posted`.
+
+First upload with no project uses **`inbox`** / "Inbox".
+
 ### Keys
 
 ```text
-reels/<slug>/raw/<take-id>.<ext>
-reels/<slug>/proxy/<take-id>.mp4
-library/<asset-id>.<ext>
+projects/<project-slug>/reels/<reel-slug>/raw/<take-id>.<ext>
+projects/<project-slug>/reels/<reel-slug>/proxy/<take-id>.mp4
+library/<asset-id>.<ext>   (later)
 ```
 
 Upload limits already in `shared/uploadLimits.ts`: 5 GB per file, multipart above 100 MB, 32 MiB parts, 4 parts in flight, up to 20 files, no zip archives. CORS on the bucket must allow the browser origin, `PUT`, and expose `ETag`.
@@ -130,36 +148,25 @@ Upload limits already in `shared/uploadLimits.ts`: 5 GB per file, multipart abov
 The Reel is a content row, not only a folder of files. Stage 1 does not show the database. The columns exist so the board and the brief land on the same id.
 
 ```text
-Reel
-  id, userId
-  slug                 BUILD-02, stable match key
-  keyword              BUILD | BRAINER | PLAN | SALES | null
-  scheduledFor         date in the sprint, null until set
+StudioProject
+  id, userId, slug, name
+
+StudioReel
+  projectId
+  slug, name
+  phase, step
   status               draft | ready | approved | filmed | posted
-  script               null until upsert_brief
-  lengthTargetSeconds
-  visuals              phrase anchors, not timecodes
-  manyChat             keyword, dm, link
+  scheduledFor
+  script, lengthTargetSeconds, visuals, manyChat   (brief; upsert_brief later)
 
 Take
-  reelId
-  filename, mediaType
-  originalR2Key
-  proxyR2Key           null until encode succeeds
-  proxyStatus          pending | processing | ready | failed | skipped
-  duration, width, height, fileSize
-  encodeError
+  studioReelId
+  filename, mediaType, sizeBytes
+  originalR2Key, proxyR2Key
+  proxyStatus          pending | uploading | processing | ready | failed | skipped
+  durationSeconds, width, height, encodeError
 
-LibraryAsset
-  userId
-  filename, mediaType
-  originalR2Key
-  duration, width, height, fileSize
-
-AgentCall
-  who, tool, reelId, takeId
-  reason               required once a call directs an edit
-  request, result, at
+LibraryAsset, AgentCall   (later slices)
 ```
 
 `duration` is filled by ffprobe during the shadow task. The later timeline needs a length.
@@ -168,25 +175,27 @@ AgentCall
 
 Order does not matter once both exist:
 
-- Maya calls `upsert_brief` first. Phone upload finds `BUILD-02` and attaches the take.
-- She uploads first. A later `upsert_brief` on the same slug fills the script and does not move the file.
+- The content agent calls `upsert_brief` first. Upload finds the reel by `project` + `slug` and attaches the take.
+- You upload first. A later `upsert_brief` on the same slug fills the brief and does not move the file.
 
 ### Stage 1 API
 
-tRPC, for her browser:
+tRPC (`studio.*`), for the browser:
 
-- `listReels`, `createReel`
+- `listProjects`, `createProject`, `listReels`, `createReel` (defaults to `inbox`)
 - `beginRawUpload`, `presignRawUploadPart`, `completeRawUpload`, `abortRawUpload`
-- `getMediaUrl` — shadow for a ready video, original for a skipped image, nothing while a video is `pending`, `processing`, or `failed`
+- `getMediaUrl` — shadow for a ready video, original for a skipped image, nothing while a video is `pending`, `uploading`, `processing`, or `failed`
 - `retryShadow`
 
-MCP, same services, agent credential is the `who` on `AgentCall`:
+MCP, same services. Until per-agent credentials exist, tools use `STUDIO_OWNER_USER_ID`:
 
-- `list_reels`, `list_takes`, `list_library`
+- `list_projects`
+- `list_reels` — `{ project, phase? }`
+- `list_takes` — `{ project, reel }`
 - `get_media_url` — shadow or image original
 - `get_original_url` — editing agent only
 
-Log every one of those calls. Stage 1 does not build a screen for the log.
+`AgentCall` logging comes in a later slice.
 
 `completeRawUpload` starts `create-shadow` for video and sets `skipped` for everything else.
 
@@ -195,7 +204,7 @@ Realtime: Supabase Broadcast on the Reel. The row updates `proxyStatus` without 
 ### Stage 1 is done when
 
 1. She signs in, creates a Reel, and uploads from the Reel page. A phone-sized layout can do the same upload.
-2. The original is in R2 under `reels/<slug>/raw/…`.
+2. The original is in R2 under `projects/<project>/reels/<reel-slug>/raw/…`.
 3. The take appears without reloading the app.
 4. A non-video file shows skipped. A video queues `create-shadow`.
 5. An agent can `list_takes` and `get_media_url` for a ready shadow. A chat agent cannot fetch the original.

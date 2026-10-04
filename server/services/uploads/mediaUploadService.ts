@@ -401,9 +401,14 @@ export async function readUploadBuffer(storageKey: string): Promise<Buffer> {
 }
 
 const UPLOAD_KEY_PATTERN = /^uploads\/[a-zA-Z0-9._-]+$/
+const STUDIO_UPLOAD_KEY_PATTERN =
+  /^projects\/[a-z0-9-]+\/reels\/[a-z0-9-]+\/(raw|proxy)\/[a-zA-Z0-9._-]+$/
 
 export function isSafeUploadStorageKey(storageKey: string): boolean {
-  return UPLOAD_KEY_PATTERN.test(storageKey)
+  return (
+    UPLOAD_KEY_PATTERN.test(storageKey)
+    || STUDIO_UPLOAD_KEY_PATTERN.test(storageKey)
+  )
 }
 
 export async function deleteUploadObject(storageKey: string): Promise<void> {

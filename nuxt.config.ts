@@ -59,6 +59,12 @@ export default defineNuxtConfig({
     "@nuxtjs/mcp-toolkit",
   ],
 
+  colorMode: {
+    preference: "light",
+    fallback: "light",
+    storageKey: "agentvideo-color-mode",
+  },
+
   mcp: {
     name: "agentvideo",
   },
@@ -77,6 +83,7 @@ export default defineNuxtConfig({
     r2Bucket: process.env.R2_BUCKET ?? "",
     r2Endpoint: process.env.R2_ENDPOINT ?? "",
     r2PublicUrl: process.env.R2_PUBLIC_URL ?? "",
+    studioOwnerUserId: process.env.STUDIO_OWNER_USER_ID ?? "",
     remotionFallbackVideoUrl: process.env.REMOTION_FALLBACK_VIDEO_URL ?? "",
     public: {
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",

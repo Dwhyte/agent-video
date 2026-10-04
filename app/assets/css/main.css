@@ -10,6 +10,20 @@
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background-color: #f9fafb;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: var(--ui-bg);
+  }
+
   body {
     line-height: 1.6;
   }
@@ -22,9 +36,9 @@
 
 :root,
 .light {
-  --ui-bg: var(--ui-color-neutral-50);
+  --ui-bg: #f9fafb;
   --ui-bg-muted: var(--ui-color-neutral-100);
-  --ui-text-inverted: var(--ui-color-neutral-50);
+  --ui-text-inverted: #f9fafb;
 }
 
 .dark {

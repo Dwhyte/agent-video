@@ -1,0 +1,86 @@
+enum StudioReelStatus {
+  draft
+  ready
+  approved
+  filmed
+  posted
+}
+
+enum StudioPhase {
+  brainer
+  build
+  plan
+  sales
+}
+
+enum TakeProxyStatus {
+  pending
+  uploading
+  processing
+  ready
+  failed
+  skipped
+}
+
+model StudioProject {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id") @db.Uuid
+  slug      String
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reels StudioReel[]
+
+  @@unique([userId, slug])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("studio_projects")
+}
+
+model StudioReel {
+  id                  String           @id @default(cuid())
+  projectId           String           @map("project_id")
+  slug                String
+  name                String?
+  phase               StudioPhase?
+  step                Int?
+  status              StudioReelStatus @default(draft)
+  scheduledFor        DateTime?        @map("scheduled_for") @db.Date
+  script              String?
+  lengthTargetSeconds Int?             @map("length_target_seconds")
+  visuals             Json?
+  manyChat            Json?            @map("many_chat")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+
+  project StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  takes   Take[]
+
+  @@unique([projectId, slug])
+  @@unique([projectId, phase, step])
+  @@index([projectId, scheduledFor])
+  @@map("studio_reels")
+}
+
+model Take {
+  id              String          @id @default(cuid())
+  studioReelId    String          @map("studio_reel_id")
+  filename        String
+  mediaType       String          @map("media_type")
+  sizeBytes       BigInt          @map("size_bytes")
+  originalR2Key   String          @map("original_r2_key")
+  proxyR2Key      String?         @map("proxy_r2_key")
+  proxyStatus     TakeProxyStatus @default(pending) @map("proxy_status")
+  durationSeconds Float?          @map("duration_seconds")
+  width           Int?
+  height          Int?
+  encodeError     String?         @map("encode_error")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  studioReel StudioReel @relation(fields: [studioReelId], references: [id], onDelete: Cascade)
+
+  @@index([studioReelId, createdAt])
+  @@map("takes")
+}

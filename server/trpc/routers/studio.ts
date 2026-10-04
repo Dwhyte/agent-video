@@ -1,0 +1,86 @@
+import {
+  abortRawUpload,
+  beginRawUpload,
+  completeRawUpload,
+  createProject,
+  createReel,
+  getMediaUrl,
+  listProjects,
+  listReels,
+  presignRawUploadPartForTake,
+  retryShadow,
+} from '../../services/studio/studioReelService'
+import type { PresignableUploadRequest } from '../../services/uploads/mediaUploadService'
+import {
+  beginRawUploadInputSchema,
+  createProjectInputSchema,
+  createReelInputSchema,
+  listReelsInputSchema,
+  presignRawUploadPartInputSchema,
+  takeIdInputSchema,
+} from '../../schemas/studio'
+import { withTrpcError } from '../mapServiceError'
+import { protectedProcedure, router } from '../trpc'
+
+export const studioRouter = router({
+  listProjects: protectedProcedure.query(({ ctx }) =>
+    withTrpcError(async () => listProjects(ctx.userId)),
+  ),
+
+  createProject: protectedProcedure
+    .input(createProjectInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => createProject(ctx.userId, input)),
+    ),
+
+  listReels: protectedProcedure.input(listReelsInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () =>
+      listReels(ctx.userId, input.projectSlug, input.phase),
+    ),
+  ),
+
+  createReel: protectedProcedure
+    .input(createReelInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => createReel(ctx.userId, input)),
+    ),
+
+  beginRawUpload: protectedProcedure
+    .input(beginRawUploadInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => beginRawUpload(ctx.userId, input)),
+    ),
+
+  presignRawUploadPart: protectedProcedure
+    .input(presignRawUploadPartInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () =>
+        presignRawUploadPartForTake(
+          ctx.userId,
+          input.takeId,
+          input.request as PresignableUploadRequest,
+          input.contentType,
+        ),
+      ),
+    ),
+
+  completeRawUpload: protectedProcedure
+    .input(takeIdInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => completeRawUpload(ctx.userId, input.takeId)),
+    ),
+
+  abortRawUpload: protectedProcedure
+    .input(takeIdInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => abortRawUpload(ctx.userId, input.takeId)),
+    ),
+
+  getMediaUrl: protectedProcedure.input(takeIdInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => getMediaUrl(ctx.userId, input.takeId)),
+  ),
+
+  retryShadow: protectedProcedure.input(takeIdInputSchema).mutation(({ ctx, input }) =>
+    withTrpcError(async () => retryShadow(ctx.userId, input.takeId)),
+  ),
+})
