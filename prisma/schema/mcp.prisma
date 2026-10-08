@@ -1,0 +1,64 @@
+enum McpConnectionKind {
+  grok_bot
+  grok
+  claude
+  chatgpt
+}
+
+model McpToken {
+  id         String            @id @default(cuid())
+  userId     String            @map("user_id") @db.Uuid
+  name       String
+  kind       McpConnectionKind
+  note       String?
+  secretHash String            @unique @map("secret_hash")
+  lastUsedAt DateTime?         @map("last_used_at")
+  revokedAt  DateTime?         @map("revoked_at")
+  createdAt  DateTime          @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("mcp_tokens")
+}
+
+model AgentCall {
+  id       String   @id @default(cuid())
+  who      String
+  tool     String
+  reelId   String?  @map("reel_id")
+  takeId   String?  @map("take_id")
+  request  Json
+  result   Json
+  calledAt DateTime @default(now()) @map("called_at")
+
+  @@index([tool, calledAt(sort: Desc)])
+  @@map("agent_calls")
+}
+
+model McpOauthPending {
+  id        String   @id
+  payload   Json
+  expiresAt DateTime @map("expires_at")
+
+  @@map("mcp_oauth_pendings")
+}
+
+model McpOauthCode {
+  id            String   @id
+  userId        String   @map("user_id") @db.Uuid
+  clientId      String   @map("client_id")
+  redirectUri   String   @map("redirect_uri")
+  codeChallenge String   @map("code_challenge")
+  expiresAt     DateTime @map("expires_at")
+
+  @@map("mcp_oauth_codes")
+}
+
+model McpOauthRefresh {
+  id        String   @id
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+
+  @@map("mcp_oauth_refreshes")
+}

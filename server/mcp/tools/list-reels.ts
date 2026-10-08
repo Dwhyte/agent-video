@@ -1,23 +1,25 @@
-import { z } from 'zod'
 import { defineMcpTool } from '@nuxtjs/mcp-toolkit/server'
-import { getStudioOwnerUserId } from '../../lib/studioOwner'
-import { listReelsBySlugs } from '../../services/studio/studioReelService'
+import { ServiceError } from '../../lib/ServiceError'
+import { listSprintReels } from '../../services/studio/studioReelService'
+import { mcpError, runMcpTool } from '../runTool'
 
 export default defineMcpTool({
   name: 'list_reels',
-  description:
-    'List reels in a project. Optional phase filter: brainer, build, plan, sales.',
-  inputSchema: {
-    project: z.string().min(1).describe('Project slug, e.g. inbox or october'),
-    phase: z
-      .enum(['brainer', 'build', 'plan', 'sales'])
-      .optional()
-      .describe('Comment keyword phase'),
-  },
-  handler: async ({ project, phase }) => {
-    const userId = getStudioOwnerUserId()
-    const reels = await listReelsBySlugs(userId, project, phase)
+  description: 'List this user\'s sprint reels. Call this when you need a reel_id and do not already have one. Does not return takes or file URLs — call list_takes next.',
+  inputSchema: {},
+  handler: async () => {
+    try {
+      return await runMcpTool('list_reels', {}, async (actor) => {
+        const reels = await listSprintReels(actor.userId)
 
-    return { project, reels }
+        return { result: { reels } }
+      })
+    } catch (error) {
+      if (error instanceof ServiceError) {
+        mcpError(error.message)
+      }
+
+      throw error
+    }
   },
 })

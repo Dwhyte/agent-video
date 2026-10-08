@@ -5,6 +5,8 @@ import {
   createProject,
   createReel,
   getMediaUrl,
+  getOriginalUrl,
+  getTakePage,
   listProjects,
   listReels,
   presignRawUploadPartForTake,
@@ -78,6 +80,14 @@ export const studioRouter = router({
 
   getMediaUrl: protectedProcedure.input(takeIdInputSchema).query(({ ctx, input }) =>
     withTrpcError(async () => getMediaUrl(ctx.userId, input.takeId)),
+  ),
+
+  getOriginalUrl: protectedProcedure.input(takeIdInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => getOriginalUrl(ctx.userId, input.takeId)),
+  ),
+
+  getTake: protectedProcedure.input(takeIdInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => getTakePage(ctx.userId, input.takeId)),
   ),
 
   retryShadow: protectedProcedure.input(takeIdInputSchema).mutation(({ ctx, input }) =>

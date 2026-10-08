@@ -84,6 +84,8 @@ export default defineNuxtConfig({
     r2Endpoint: process.env.R2_ENDPOINT ?? "",
     r2PublicUrl: process.env.R2_PUBLIC_URL ?? "",
     studioOwnerUserId: process.env.STUDIO_OWNER_USER_ID ?? "",
+    mcpAllowStudioOwner: process.env.MCP_ALLOW_STUDIO_OWNER === "1",
+    mcpOauthClientId: process.env.NUXT_MCP_OAUTH_CLIENT_ID ?? "evie",
     remotionFallbackVideoUrl: process.env.REMOTION_FALLBACK_VIDEO_URL ?? "",
     public: {
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",
@@ -119,6 +121,12 @@ export default defineNuxtConfig({
   devServer: {
     port: 3000,
     ...(localHttps ? { https: localHttps } : {}),
+  },
+
+  nitro: {
+    experimental: {
+      asyncContext: true,
+    },
   },
 
   compatibilityDate: "2026-06-30",

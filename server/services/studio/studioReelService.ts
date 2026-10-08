@@ -4,11 +4,26 @@ import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { slugifySegment, slugifyTitle } from '../../lib/slugify'
 import { sizeBytesToNumber } from '../../lib/sizeBytes'
+import { buildAgentvideoHandoff } from '../mcp/agentTakeHandoff'
 import {
+  assertPositiveSize,
+  assertRenderContentType,
+  assertRenderFilename,
+  planRenderUpload,
+  refuseMissingRenderObject,
+  RENDER_CONTENT_TYPE,
+  renderExpiresInMinutes,
+} from '../mcp/renderUploadPlan'
+import { READ_URL_TTL_MINUTES } from '../mcp/mcpIdentity'
+import {
+  completeMultipartUpload,
+  createMultipartUpload,
   deleteUploadObject,
+  isR2Configured,
   isSafeUploadStorageKey,
   resolveMediaReadUrl,
   signUploadRequest,
+  uploadObjectExists,
   type PresignableUploadRequest,
 } from '../uploads/mediaUploadService'
 
@@ -457,7 +472,11 @@ export async function getMediaUrl(userId: string, takeId: string) {
     }
   }
 
-  if (take.proxyStatus === 'skipped') {
+  if (
+    take.proxyStatus === 'skipped'
+    && take.mediaType.startsWith('image/')
+    && take.originalR2Key !== ''
+  ) {
     return {
       url: await resolveMediaReadUrl(take.originalR2Key),
       kind: 'original' as const,
@@ -480,8 +499,13 @@ export async function getOriginalUrl(userId: string, takeId: string) {
     )
   }
 
+  if (take.originalR2Key === '') {
+    throw new ServiceError('FAILED_PRECONDITION', 'Original file is missing.')
+  }
+
   return {
     url: await resolveMediaReadUrl(take.originalR2Key),
+    kind: 'original' as const,
     takeId: take.id,
   }
 }
@@ -557,4 +581,276 @@ export async function getOriginalUrlBySlugs(
   await getReelForUser(userId, projectSlug, reelSlug)
 
   return getOriginalUrl(userId, takeId)
+}
+
+function iso(value: Date): string {
+  return value.toISOString()
+}
+
+export function sprintReelFilter(userId: string) {
+  return {
+    slug: { not: '' as const },
+    project: { userId },
+  }
+}
+
+export async function listSprintReels(userId: string) {
+  const reels = await prisma.studioReel.findMany({
+    where: sprintReelFilter(userId),
+    include: {
+      takes: true,
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+
+  return reels.map((reel) => ({
+    id: reel.id,
+    slug: reel.slug,
+    keyword: reel.phase,
+    status: reel.status,
+    scheduledFor: reel.scheduledFor ? reel.scheduledFor.toISOString().slice(0, 10) : null,
+    takeCount: reel.takes.length,
+    pendingShadowCount: reel.takes.filter((take) =>
+      take.proxyStatus === 'pending' || take.proxyStatus === 'processing' || take.proxyStatus === 'uploading',
+    ).length,
+    createdAt: iso(reel.createdAt),
+    updatedAt: iso(reel.updatedAt),
+  }))
+}
+
+export async function listTakesForReel(userId: string, reelId: string) {
+  const reel = await prisma.studioReel.findFirst({
+    where: { id: reelId, project: { userId } },
+    include: { takes: { orderBy: { createdAt: 'asc' } } },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel was not found.')
+  }
+
+  return {
+    reel_id: reel.id,
+    takes: reel.takes.map((take) => ({
+      id: take.id,
+      reelId: reel.id,
+      filename: take.filename,
+      mediaType: take.mediaType,
+      proxyStatus: take.proxyStatus,
+      duration: take.durationSeconds,
+      width: take.width,
+      height: take.height,
+      fileSize: sizeBytesToNumber(take.sizeBytes),
+      encodeError: take.encodeError,
+      shadowAttempt: 0,
+      createdAt: iso(take.createdAt),
+    })),
+  }
+}
+
+async function getReelByIdForUser(userId: string, reelId: string) {
+  const reel = await prisma.studioReel.findFirst({
+    where: { id: reelId, project: { userId } },
+    include: { project: true },
+  })
+
+  if (!reel) {
+    throw new ServiceError('NOT_FOUND', 'Reel was not found.')
+  }
+
+  return reel
+}
+
+export function takeDeepLink(siteUrl: string, takeId: string): string {
+  return `${siteUrl.replace(/\/$/, '')}/takes/${takeId}`
+}
+
+async function signRenderPut(storageKey: string, uploadId?: string, partNumber?: number) {
+  if (!isR2Configured()) {
+    const params = new URLSearchParams({ storageKey })
+
+    if (uploadId) {
+      params.set('uploadId', uploadId)
+    }
+
+    if (partNumber) {
+      params.set('partNumber', String(partNumber))
+    }
+
+    return { url: `/api/uploads/direct?${params.toString()}` }
+  }
+
+  if (uploadId && partNumber) {
+    return signUploadRequest({ method: 'PUT', key: storageKey, uploadId, partNumber })
+  }
+
+  return signUploadRequest({ method: 'PUT', key: storageKey }, RENDER_CONTENT_TYPE)
+}
+
+export async function beginRenderUpload(
+  userId: string,
+  input: {
+    reelId: string
+    filename: string
+    contentType: string
+    sizeBytes: number
+  },
+) {
+  assertRenderFilename(input.filename)
+  assertRenderContentType(input.contentType)
+  assertPositiveSize(input.sizeBytes)
+
+  const reel = await getReelByIdForUser(userId, input.reelId)
+  const slot = await beginRawUpload(userId, {
+    projectSlug: reel.project.slug,
+    reelSlug: reel.slug,
+    filename: input.filename,
+    mediaType: RENDER_CONTENT_TYPE,
+    sizeBytes: input.sizeBytes,
+  })
+
+  await prisma.take.update({
+    where: { id: slot.takeId },
+    data: { role: 'render' },
+  })
+
+  const plan = planRenderUpload(input.sizeBytes)
+  const upload = plan.method === 'single'
+    ? {
+        method: 'single' as const,
+        url: (await signRenderPut(slot.storageKey)).url,
+        headers: { 'Content-Type': RENDER_CONTENT_TYPE },
+      }
+    : await (async () => {
+        const uploadId = await createMultipartUpload(slot.storageKey, RENDER_CONTENT_TYPE)
+        const parts = []
+
+        for (let partNumber = 1; partNumber <= plan.partCount; partNumber += 1) {
+          const signed = await signRenderPut(slot.storageKey, uploadId, partNumber)
+          parts.push({ part_number: partNumber, url: signed.url })
+        }
+
+        return {
+          method: 'multipart' as const,
+          upload_id: uploadId,
+          part_size_bytes: plan.partSizeBytes,
+          parts,
+        }
+      })()
+
+  return {
+    reel_id: reel.id,
+    take_id: slot.takeId,
+    storage_key: slot.storageKey,
+    filename: input.filename,
+    content_type: RENDER_CONTENT_TYPE,
+    size_bytes: input.sizeBytes,
+    expires_in_minutes: renderExpiresInMinutes(),
+    upload,
+  }
+}
+
+export async function completeRenderUpload(
+  userId: string,
+  siteUrl: string,
+  input: {
+    reelId: string
+    takeId: string
+    storageKey: string
+    filename: string
+    sizeBytes: number
+    uploadId?: string | null
+    parts?: Array<{ part_number: number; etag: string }>
+  },
+) {
+  assertRenderFilename(input.filename)
+  assertPositiveSize(input.sizeBytes)
+
+  const reel = await getReelByIdForUser(userId, input.reelId)
+  const expectedKey = studioRawKey(reel.project.slug, reel.slug, input.takeId, input.filename)
+
+  if (input.storageKey !== expectedKey) {
+    throw new ServiceError('BAD_USER_INPUT', 'Invalid storage key for this reel.')
+  }
+
+  if (input.uploadId) {
+    await completeMultipartUpload(
+      input.storageKey,
+      input.uploadId,
+      (input.parts ?? []).map((part) => ({
+        ETag: part.etag.replaceAll('"', ''),
+        PartNumber: part.part_number,
+      })),
+    )
+  }
+
+  refuseMissingRenderObject(await uploadObjectExists(input.storageKey))
+
+  const existing = await prisma.take.findFirst({
+    where: { id: input.takeId, studioReelId: reel.id },
+  })
+
+  const take = existing
+    ? await prisma.take.update({
+        where: { id: existing.id },
+        data: {
+          role: 'render',
+          filename: input.filename,
+          mediaType: RENDER_CONTENT_TYPE,
+          sizeBytes: BigInt(input.sizeBytes),
+          originalR2Key: input.storageKey,
+          proxyStatus: 'pending',
+          encodeError: null,
+        },
+      })
+    : await prisma.take.create({
+        data: {
+          id: input.takeId,
+          studioReelId: reel.id,
+          role: 'render',
+          filename: input.filename,
+          mediaType: RENDER_CONTENT_TYPE,
+          sizeBytes: BigInt(input.sizeBytes),
+          originalR2Key: input.storageKey,
+          proxyR2Key: studioProxyKey(reel.project.slug, reel.slug, input.takeId),
+          proxyStatus: 'pending',
+        },
+      })
+
+  await queueCreateShadow(take.id)
+
+  const deepLink = takeDeepLink(siteUrl, take.id)
+  const original = await getOriginalUrl(userId, take.id)
+  const handoff = buildAgentvideoHandoff({
+    takeId: take.id,
+    reelId: reel.id,
+    reelSlug: reel.slug,
+    projectName: reel.project.name,
+    filename: take.filename,
+    mediaType: take.mediaType,
+    proxyStatus: take.proxyStatus,
+    deepLink,
+  })
+
+  return {
+    take_id: take.id,
+    reel_id: reel.id,
+    role: 'render' as const,
+    filename: take.filename,
+    deep_link: handoff.deepLink,
+    url: original.url,
+    expires_in_minutes: READ_URL_TTL_MINUTES,
+  }
+}
+
+export async function getTakePage(userId: string, takeId: string) {
+  const take = await getTakeForUser(userId, takeId)
+
+  return {
+    id: take.id,
+    reelId: take.studioReelId,
+    filename: take.filename,
+    mediaType: take.mediaType,
+    proxyStatus: take.proxyStatus,
+    role: take.role,
+  }
 }

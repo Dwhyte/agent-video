@@ -4,6 +4,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListPartsCommand,
   PutObjectCommand,
   S3Client,
@@ -12,7 +13,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
@@ -373,6 +374,72 @@ export async function signObjectGetUrl(
 
 export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
   return signObjectGetUrl(storageKey, DEFAULT_READ_URL_EXPIRY_SECONDS)
+}
+
+export async function createMultipartUpload(storageKey: string, contentType: string): Promise<string> {
+  if (!isR2Configured()) {
+    return `local-${randomUUID()}`
+  }
+
+  const result = await getS3Client().send(
+    new CreateMultipartUploadCommand({
+      Bucket: getR2Config().bucket,
+      Key: storageKey,
+      ContentType: contentType,
+    }),
+  )
+
+  if (!result.UploadId) {
+    throw new Error('Multipart upload did not return an id.')
+  }
+
+  return result.UploadId
+}
+
+export async function completeMultipartUpload(
+  storageKey: string,
+  uploadId: string,
+  parts: Array<{ ETag: string; PartNumber: number }>,
+): Promise<void> {
+  if (!isR2Configured()) {
+    return
+  }
+
+  await getS3Client().send(
+    new CompleteMultipartUploadCommand({
+      Bucket: getR2Config().bucket,
+      Key: storageKey,
+      UploadId: uploadId,
+      MultipartUpload: {
+        Parts: parts,
+      },
+    }),
+  )
+}
+
+export async function uploadObjectExists(storageKey: string): Promise<boolean> {
+  if (isR2Configured()) {
+    try {
+      await getS3Client().send(
+        new HeadObjectCommand({
+          Bucket: getR2Config().bucket,
+          Key: storageKey,
+        }),
+      )
+
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  try {
+    await access(localUploadPath(storageKey))
+
+    return true
+  } catch {
+    return false
+  }
 }
 
 export async function uploadObjectFromPath(

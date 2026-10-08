@@ -22,6 +22,11 @@ enum TakeProxyStatus {
   skipped
 }
 
+enum TakeRole {
+  footage
+  render
+}
+
 model StudioProject {
   id        String   @id @default(cuid())
   userId    String   @map("user_id") @db.Uuid
@@ -66,6 +71,7 @@ model StudioReel {
 model Take {
   id              String          @id @default(cuid())
   studioReelId    String          @map("studio_reel_id")
+  role            TakeRole        @default(footage)
   filename        String
   mediaType       String          @map("media_type")
   sizeBytes       BigInt          @map("size_bytes")
