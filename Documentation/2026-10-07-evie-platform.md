@@ -1,9 +1,9 @@
 # Evie outside the app
 
-**Date:** October 7, 2026  
+**Date:** October 7, 2026, continued October 8  
 **Who:** Darren, with Bernadette (Bernie) as the person the product is for  
 **Repo this belongs to:** `/Users/manchild/code/NodeApps/AgentVideo`  
-**This file:** the conversation from that night, kept in order, then the plan that came out of it
+**This file:** the conversation, kept in order, then the plan that came out of it
 
 The October 3 lock still lives in [product-focus.md](./product-focus.md) and [stack.md](./stack.md). This file does not replace them. It records a later conversation that disagrees with parts of that lock. Those disagreements are listed first so they are not lost.
 
@@ -18,7 +18,7 @@ The Laravel app that currently has the further-along MCP connector is `/Users/ma
 
 ## Where this disagrees with the October 3 lock
 
-| October 3 | October 7 conversation |
+| October 3 | Later conversation |
 | --- | --- |
 | Notion stays the sprint hub. Planning the month stays there. | Notion is Bernie's personal shelf for style, planning, and reel status. The product grows a simpler register inside Evie so a creator does not have to leave for that. She can keep Notion as a pointer at reel ids. |
 | `stack.md` says do not add a desktop app or a native iOS uploader. | Desktop and phone are clients. A menu-bar presence and a phone inbox are how she starts and answers without opening a dashboard. The uploader can be a folder drop or a share, not only a page. |
@@ -26,6 +26,8 @@ The Laravel app that currently has the further-along MCP connector is `/Users/ma
 | Signature style stays a written spec the cutting agent follows, not an in-app theme engine. | Same. Style is a field on the register that agents fetch. Evie stores it and hands it over. Evie does not execute it. |
 | Do not add Laravel, Express, or GraphQL. Base is this Nuxt app. | Same, and now explicit against the other repos we compared. Port the Laravel MCP contract into this repo. Do not restart Evie on Laravel. |
 | A directory of clips was not designed. | Darren will specify what a directory means. A file is a take. A folder might be one reel, a shoot day, or library b-roll. Left open on purpose. |
+| She films on her phone, then uploads into the app. The phone is an upload page, not a camera. | Evie can record the take. The reel starts when she hits record, and the clip is a take on that reel when she stops. |
+| Library assets are reusable footage the agent can list. How she attaches them to the reel she just filmed was not a flow. | After the recording, she associates b-roll and GIFs with that reel. The library is the shelf for clips she will use again. One file can be on the reel, on the shelf, or both. |
 
 ---
 
@@ -184,6 +186,57 @@ Until those match, the Laravel app stays the reference. Do not keep growing its 
 
 ---
 
+## 5. Record the take, then the rest of the post
+
+### Darren
+
+October 8. Bernie brought up recording. What if Evie is end to end, and she records the video in Evie from the start?
+
+Then: she has b-roll and GIFs she wants to associate with the reel she just finished recording. We talked about a library for that. How does that flow, from the phone and from the desktop?
+
+### What we said
+
+**The recording is the first take.** Today a reel starts only after a file already exists somewhere else. If the reel lives in Evie, the recording is the first take on that reel. She opens a reel that already has a name, a status, and a brief. She hits record. The phone is a 9:16 camera aimed at that reel. When she stops, the clip has a take id, the shadow queues, and the agents who are connected can see it. There is no share sheet and no separate upload step. The process started because she recorded, the same way it starts when a file lands.
+
+The phone is the camera. A desktop window can record a screen or a webcam later. The review frame stays the other end of the same reel: she records into it, and she marks the cut that comes back. Those are two uses of the 9:16 frame.
+
+Evie does not try to replace the phone's camera. The recording surface is a vertical preview, a record button, and the reel she already picked. Each press is another take on that same reel. The brief, or the spoken lines, can sit on screen while she records. Filters, a timeline, and trimming stay out. The cutting agent still cuts.
+
+Footage she already has still uploads. The camera roll and a file drop are the path for clips that were not filmed in Evie. They are not how a new reel has to begin.
+
+**B-roll and GIFs are the rest of that post.** The recording is the talking-head. The clips she wants in the cut have to show up with it. If they only land in a general library, the cutting agent has to guess which GIF belongs to this reel. If they only live on the reel, a clip she will use again cannot be found next time.
+
+A file can sit in either place, or both:
+
+| Place | What it holds |
+| --- | --- |
+| On the reel | What the cutting agent should use for this post. The take she just recorded, plus the b-roll and GIFs she associates with it. |
+| In the library | Footage that outlives one reel. Screen captures, product shots, GIFs she reaches for more than once. |
+
+The bytes stay in one object. Associating a library clip with a reel is a link, not a second upload. Listing the reel returns the recording and every clip she associated with it. Listing the library returns the shelf, including which reels a clip has already been used on.
+
+The index stays plain: filename, type, duration, dimensions, file size, and which reel it was filed under. No tags, no transcript, no search over the pixels. The cutting agent still chooses what goes in the cut. Evie holds the files and hands back the URLs.
+
+A GIF or still is stored as itself and handed over at the original. There is no shadow. B-roll video is treated like the talking-head: a small proxy to watch, and the original to cut.
+
+**Phone and desktop do different jobs with the same reel.**
+
+Right after she stops recording, the phone is still on that reel. The next gesture is whether anything else belongs on this one. She picks from the camera roll. Each pick is filed on the reel she just filmed. She can also keep a clip, which puts it on the shelf. A one-off GIF stays on the reel only. She is not asked to organize a library while she is holding the phone.
+
+The desktop is where the shelf is a place she can see. She can drop files onto the open reel and they file onto that post. She can drop files onto the shelf when they are not for today. She can pull a clip she kept onto this reel without uploading it again. A folder still means "these files." The open reel decides whether they belong to the post or to the shelf. What a directory means on its own is still open.
+
+The agent does not browse the phone. It lists the reel and receives the talking-head plus whatever she associated. It can list the shelf when she asks for a clip she did not attach yet.
+
+### Phase
+
+Not assigned. Darren was not sure where this sits, so it is not a new number in the order below.
+
+It is not part of the connector port. That work landed separately, and this section does not change it. It is also not the directory decision, which is still his next call.
+
+It belongs with the phone client and with "files arrived," because recording is another way a take joins a reel id, and the clips she associates are the gather half of that. It changes the October 3 line that the phone is only an upload page. It does not have to wait for the menu-bar app. The recording surface and "anything else for this reel?" can exist on the phone as a client of the same reel. The desktop shelf can exist in the window before Tauri watches a folder.
+
+---
+
 ## Plan
 
 ### The service
@@ -233,6 +286,8 @@ Text, timestamp, still, `reel_id`, `take_id`, and the agent she picked. Playback
 - An in-app theme engine that "applies" signature style. Style is text on the reel
 - Notion sync. Notion may point at a reel id. Evie owns the row
 - Designing directory upload until Darren says what a folder means
+- A camera app inside Evie. Recording is a preview, a record button, and the reel she already opened. The cut still happens in the cutting agent
+- Numbering the record-and-attach flow until we decide its phase. Section 5 records it and leaves the order alone
 
 ### Order
 
@@ -245,6 +300,10 @@ Text, timestamp, still, `reel_id`, `take_id`, and the agent she picked. Playback
 7. Phone inbox after a person is actually answering cards from somewhere that is not the website.
 8. Directory semantics when Darren defines them.
 
+Recording the take in Evie, and associating b-roll and GIFs with that reel, is section 5. It is not step 9. The phase is still open.
+
 ### Left open on purpose
 
 Darren said he will talk more about uploading a file, files, or a directory. Do not invent that model in the meantime. A file is a take. The folder's meaning is his next call.
+
+The record-and-attach flow is written down in section 5 and is not given a phase. Do not build it as the next numbered step unless Darren says where it goes.
