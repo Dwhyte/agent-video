@@ -10,7 +10,7 @@ export const userRouter = router({
       if (!user) {
         throw new Error('User not found.')
       }
-      return toUserProfile(user)
+      return { ...toUserProfile(user), hasGoogleAccount: ctx.authUser?.app_metadata?.provider === 'google' }
     }),
   ),
 })

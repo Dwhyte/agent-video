@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineMcpTool } from '@nuxtjs/mcp-toolkit/server'
 import { ServiceError } from '../../lib/ServiceError'
 import { completeRenderUpload } from '../../services/studio/studioReelService'
-import { mcpError, runMcpTool } from '../runTool'
+import { mcpError, runMcpTool } from '../../services/mcp/runTool'
 
 export default defineMcpTool({
   name: 'complete_render_upload',

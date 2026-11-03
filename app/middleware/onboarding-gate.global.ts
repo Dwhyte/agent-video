@@ -1,37 +1,8 @@
-import { fetchCurrentUser } from "~/features/auth/fetchCurrentUser";
-import { isAuthenticatedSession } from "~/lib/auth-session";
-
-function shouldSkipGate(path: string): boolean {
-  if (path === "/login") {
-    return true;
-  }
-
-  if (path.startsWith("/auth/")) {
-    return true;
-  }
-
-  return false;
-}
-
+import { fetchCurrentUser } from '~/features/auth/queries'
+import { isAuthenticatedSession } from '~/lib/auth-session'
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (import.meta.server) {
-    return;
-  }
-
-  if (shouldSkipGate(to.path)) {
-    return;
-  }
-
-  if (to.path.startsWith("/onboarding")) {
-    return navigateTo("/");
-  }
-
-  if (!(await isAuthenticatedSession())) {
-    return;
-  }
-
-  const currentUser = await fetchCurrentUser();
-  if (!currentUser) {
-    return;
-  }
-});
+  if (import.meta.server || to.path === '/login' || to.path.startsWith('/auth/') || to.path.startsWith('/oauth/')) return
+  if (!(await isAuthenticatedSession())) return
+  const user = await fetchCurrentUser()
+  if (user && !user.onboardingCompleted && !to.path.startsWith('/onboarding')) return navigateTo('/onboarding')
+})

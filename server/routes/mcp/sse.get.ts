@@ -1,4 +1,4 @@
-import { attachMcpActor } from '../../mcp/actor'
+import { attachMcpActor } from '../../services/mcp/actor'
 import {
   closeSseSession,
   openSseSession,

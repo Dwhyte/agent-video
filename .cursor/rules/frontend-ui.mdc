@@ -18,3 +18,9 @@ Theme: [app/app.config.ts](app/app.config.ts), [app/assets/css/main.css](app/ass
 
 - App layout: [app/layouts/app.vue](app/layouts/app.vue) — blank canvas + [AppBottomNav](app/components/shell/AppBottomNav.vue).
 - Auth layout: [app/layouts/auth.vue](app/layouts/auth.vue) — centered sign-in.
+
+## Control shapes and borders
+
+- Standard rectangular fields, buttons, and selectable rows use `rounded-control` (14px), matching the onboarding name field. Keep that radius consistent across mobile and desktop; do not turn connection rows into pills.
+- Onboarding field and row boundaries use a subtle 1px inset border in `#333333`. Keep border width and corner shape stable through hover, press, focus, and loading.
+- Intentional circles (icon-only back controls, avatars, status markers) and small metadata badges keep their own shapes. Do not apply the rectangular control radius to them.

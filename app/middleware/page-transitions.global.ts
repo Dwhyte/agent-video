@@ -9,6 +9,8 @@ export default defineNuxtRouteMiddleware((to, from) => {
   to.meta.viewTransition = false
   from.meta.viewTransition = false
 
+  if (to.path.startsWith('/onboarding') && from.path.startsWith('/onboarding')) return
+
   const pageTransition = resolvePageTransition(to, from)
 
   to.meta.pageTransition = pageTransition

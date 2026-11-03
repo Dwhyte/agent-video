@@ -1,11 +1,11 @@
 import type { H3Event } from 'h3'
-import { ServiceError } from '../lib/ServiceError'
+import { ServiceError } from '../../lib/ServiceError'
 import {
   readBearerToken,
   studioOwnerFallbackActor,
   type McpActor,
-} from '../services/mcp/mcpIdentity'
-import { findActorBySecret } from '../services/mcp/mcpTokenService'
+} from './mcpIdentity'
+import { findActorBySecret } from './mcpTokenService'
 
 export async function attachMcpActor(event: H3Event): Promise<void> {
   const config = useRuntimeConfig()

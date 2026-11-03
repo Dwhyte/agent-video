@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineMcpTool } from '@nuxtjs/mcp-toolkit/server'
 import { parseAgentvideoHandoff } from '../../services/mcp/agentTakeHandoff'
-import { mcpError, runMcpTool } from '../runTool'
+import { mcpError, runMcpTool } from '../../services/mcp/runTool'
 
 export default defineMcpTool({
   name: 'parse_agentvideo_handoff',

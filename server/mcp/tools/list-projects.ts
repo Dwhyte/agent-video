@@ -1,6 +1,6 @@
 import { defineMcpTool } from '@nuxtjs/mcp-toolkit/server'
 import { listProjects } from '../../services/studio/studioReelService'
-import { mcpError, runMcpTool } from '../runTool'
+import { mcpError, runMcpTool } from '../../services/mcp/runTool'
 import { ServiceError } from '../../lib/ServiceError'
 
 export default defineMcpTool({

@@ -12,7 +12,7 @@ Reference products from the chat, looked at so we would not copy them:
 - [Space](https://spacefs.com/) — a cloud filesystem that shows up as a normal drive. People and agents share the same files.
 - [One](https://getone.one/) — a Mac app (and iPhone inbox) that sits beside coding agents. It is not itself a coding agent.
 
-The Laravel app that currently has the further-along MCP connector is `/Users/manchild/code/PHPApps/AgentVideo`. This Nuxt repo is the one the plan says to grow.
+The Laravel app that currently has the further-along MCP connector is `/Users/manchild/code/PHPApps/AgentVideo`. The plan at the bottom of this file said to grow this Nuxt repo as the server. The October 8 direction replaces that: Laravel is the API, Nuxt UI is the frontend. The working write-up is [2026-10-08-evie-direction.md](file:///Users/manchild/code/PHPApps/AgentVideo/Documentation/2026-10-08-evie-direction.md). Section 6 below is the conversation that made the change.
 
 ---
 
@@ -24,7 +24,7 @@ The Laravel app that currently has the further-along MCP connector is `/Users/ma
 | `stack.md` says do not add a desktop app or a native iOS uploader. | Desktop and phone are clients. A menu-bar presence and a phone inbox are how she starts and answers without opening a dashboard. The uploader can be a folder drop or a share, not only a page. |
 | She opens this app to review and to land files. | The full window (web, or a desktop app with the same screens) is optional. Files landing on a reel start the process. She interacts from the agent she already has open, or from a still and a reply. |
 | Signature style stays a written spec the cutting agent follows, not an in-app theme engine. | Same. Style is a field on the register that agents fetch. Evie stores it and hands it over. Evie does not execute it. |
-| Do not add Laravel, Express, or GraphQL. Base is this Nuxt app. | Same, and now explicit against the other repos we compared. Port the Laravel MCP contract into this repo. Do not restart Evie on Laravel. |
+| Do not add Laravel, Express, or GraphQL. Base is this Nuxt app. | October 7 night: port the MCP contract into this repo and do not restart on Laravel. October 8 afternoon reverses the server half. Laravel is the API. This repo's Nuxt UI is the frontend. See section 6. |
 | A directory of clips was not designed. | Darren will specify what a directory means. A file is a take. A folder might be one reel, a shoot day, or library b-roll. Left open on purpose. |
 | She films on her phone, then uploads into the app. The phone is an upload page, not a camera. | Evie can record the take. The reel starts when she hits record, and the clip is a take on that reel when she stops. |
 | Library assets are reusable footage the agent can list. How she attaches them to the reel she just filmed was not a flow. | After the recording, she associates b-roll and GIFs with that reel. The library is the shelf for clips she will use again. One file can be on the reel, on the shelf, or both. |
@@ -237,7 +237,35 @@ It belongs with the phone client and with "files arrived," because recording is 
 
 ---
 
+## 6. Laravel API, Nuxt UI, one repo Cloud can see
+
+### Darren
+
+October 8, afternoon. Bernie wants the phone to be the place a reel starts. Record, then add the GIFs and b-roll in the same app. Could the web app do it? Inertia feels slower. Maybe Laravel as the API and Nuxt as the frontend, and desktop and mobile later.
+
+Then Fabric (`fabric.so`). One design on the phone, the site, and the desktop window. A plus button for camera, upload, and link, saved into a space. Official apps: browser extension, desktop, mobile, CLI. The desktop is the same screens, "Log in using your Browser," and a folder in Finder. The network tab shows `GET https://api.fabric.so/v2/user/me` from the page on `fabric.so`, with a session cookie and `Device: web`.
+
+The stack from here: Laravel API, frontend Nuxt with Nuxt UI. Document it. The monorepo directory is Evie, with the Laravel API and the Nuxt frontend, so Laravel Cloud can pick them up. More apps can be added beside them later.
+
+### What we said
+
+Safari on the phone can record into the 9:16 frame. The tab has to stay in front, and a home-screen icon is the unreliable camera. Adding GIFs and b-roll from the camera roll is the solid half. The first page is that reel: pale canvas, the picture centered, one plus. The sheet is Record, Add clips, Upload. The reel is already chosen. Also keep puts a clip on the shelf. The bytes stay one object.
+
+Inertia is not what makes the app feel slow. The pages are the part that will not travel into a desktop window or a phone shell. Nuxt UI will, once it is a client of the API. Nuxt does not share components with Expo. A store app that should look like the site is Capacitor around the same Vue. Expo means building the screens again in React.
+
+Fabric's request is a separate API, not a Next server. The site is a client. Evie takes that split and already has the API. This Laravel app owns the reel, the upload, the shadow dispatch, and MCP. The Nuxt repo is the Nuxt UI to point at it. The Nitro MCP port stays a reference. Two owners of `Take` will drift.
+
+Laravel Cloud detects top-level directories and deploys Laravel and Nuxt as separate applications from one repository. The git root is Evie. `backend` is the Laravel API. `frontend` is Nuxt UI. Each is its own Cloud application, environment, and domain. `desktop` and `mobile` are later top-level directories, added when those clients exist. A Tauri, Electron, or Capacitor binary is not a Cloud site.
+
+The full write-up, including the order of work, is [2026-10-08-evie-direction.md](file:///Users/manchild/code/PHPApps/AgentVideo/Documentation/2026-10-08-evie-direction.md).
+
+---
+
 ## Plan
+
+Superseded by section 6 and by `Documentation/2026-10-08-evie-direction.md` in the Laravel repo. Kept below as the October 7 night plan. Do not follow it where it says this Nuxt app is the server, or where it says not to use Laravel as the API.
+
+### The October 7 service, superseded
 
 ### The service
 
@@ -282,7 +310,7 @@ Text, timestamp, still, `reel_id`, `take_id`, and the agent she picked. Playback
 - A second copy of the website as the desktop product
 - Evie as the model, the chat, or the editor. Bernie's Grok bot and the Cursor cutter stay where they are
 - Evie as a FUSE drive or a Premiere volume
-- Laravel, Express, or GraphQL as the Evie API
+- Laravel, Express, or GraphQL as the Evie API. Reversed in section 6: Laravel is the API. Express and GraphQL stay out.
 - An in-app theme engine that "applies" signature style. Style is text on the reel
 - Notion sync. Notion may point at a reel id. Evie owns the row
 - Designing directory upload until Darren says what a folder means

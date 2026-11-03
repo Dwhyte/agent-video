@@ -2,6 +2,20 @@ import { useMutation, useQueryCache } from '@pinia/colada'
 
 import { INBOX_PROJECT_SLUG, STUDIO_KEYS } from '~/features/studio/queries'
 
+export function useCreateStudioProject() {
+  const { $trpc } = useNuxtApp()
+  const queryCache = useQueryCache()
+
+  return useMutation({
+    mutation: (name: string) => $trpc.studio.createProject.mutate({ name }),
+    onSettled: () => {
+      void queryCache.invalidateQueries({
+        key: STUDIO_KEYS.projects(),
+      })
+    },
+  })
+}
+
 export function useRetryShadow(projectSlug = INBOX_PROJECT_SLUG) {
   const { $trpc } = useNuxtApp()
   const queryCache = useQueryCache()

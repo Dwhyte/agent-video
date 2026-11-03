@@ -60,8 +60,8 @@ export default defineNuxtConfig({
   ],
 
   colorMode: {
-    preference: "light",
-    fallback: "light",
+    preference: "dark",
+    fallback: "dark",
     storageKey: "agentvideo-color-mode",
   },
 
@@ -88,6 +88,7 @@ export default defineNuxtConfig({
     mcpOauthClientId: process.env.NUXT_MCP_OAUTH_CLIENT_ID ?? "evie",
     remotionFallbackVideoUrl: process.env.REMOTION_FALLBACK_VIDEO_URL ?? "",
     public: {
+      mcpUrl: process.env.NUXT_PUBLIC_MCP_URL ?? "",
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",
       siteUrl:
         process.env.NUXT_PUBLIC_SITE_URL ??

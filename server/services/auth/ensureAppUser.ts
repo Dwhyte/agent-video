@@ -9,12 +9,11 @@ const readString = (value: unknown): string | null => (
 
 function profileFromSupabaseAuthUser(user: SupabaseAuthUser) {
   const metadata = user.user_metadata ?? {}
-  const emailLocalPart = user.email?.split('@')[0] ?? 'User'
   const nameFromMeta =
     readString(metadata.full_name)
     ?? readString(metadata.name)
     ?? readString(metadata.given_name)
-    ?? emailLocalPart
+    ?? ''
   const image =
     readString(metadata.avatar_url)
     ?? readString(metadata.picture)
@@ -44,7 +43,6 @@ export async function ensureAppUserFromSupabaseUser(
     },
     update: {
       email: profile.email,
-      name: profile.name,
       image: profile.image ?? undefined,
       emailVerified: profile.emailVerified,
     },

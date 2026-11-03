@@ -19,10 +19,15 @@ export async function completeOnboardingName(userId: string, name: string) {
     where: { id: userId },
     data: {
       name: trimmed,
-      onboardingCompletedAt: new Date(),
     },
   }).then(async (user) => {
     await ensureUserWorkspace(userId)
     return user
   })
+}
+
+export async function completeOnboarding(userId: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } })
+  if (!user.name.trim()) throw new ServiceError('BAD_USER_INPUT', 'Choose your name first.')
+  return prisma.user.update({ where: { id: userId }, data: { onboardingCompletedAt: new Date() } })
 }

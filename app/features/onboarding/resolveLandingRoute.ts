@@ -12,9 +12,8 @@ export function toLandingRouteUserFromAuth(user: AuthUser): LandingRouteUser {
   };
 }
 
-/** Onboarding UI is retired; home is the landing route. */
-export function resolveLandingRoute(_user: LandingRouteUser): string {
-  return "/";
+export function resolveLandingRoute(user: LandingRouteUser): string {
+  return user.onboardingCompleted ? "/" : "/onboarding";
 }
 
 export function resolvePostAuthDestination(
@@ -22,6 +21,8 @@ export function resolvePostAuthDestination(
   storedRedirect?: string | null,
   queryRedirect?: string | null,
 ): string {
+  if (!user.onboardingCompleted) return "/onboarding";
+
   if (storedRedirect && isSafePostAuthRedirect(storedRedirect)) {
     return storedRedirect;
   }
@@ -46,5 +47,5 @@ export function isSafePostAuthRedirect(path: string): boolean {
 }
 
 export function isAllowedOnboardingRoute(_path: string): boolean {
-  return false;
+  return _path === "/onboarding" || _path.startsWith("/onboarding/");
 }

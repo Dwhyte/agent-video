@@ -1,6 +1,6 @@
-import type { McpActor } from '../services/mcp/mcpIdentity'
-import { recordAgentCall } from '../services/mcp/agentCallService'
+import { recordAgentCall } from './agentCallService'
 import { currentMcpActor } from './actor'
+import type { McpActor } from './mcpIdentity'
 
 export async function runMcpTool<T extends Record<string, unknown>>(
   tool: string,

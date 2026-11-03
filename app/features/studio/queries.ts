@@ -3,11 +3,13 @@ import type { inferRouterOutputs } from '@trpc/server'
 import type { AppRouter } from 'agentvideo/trpc'
 
 export type StudioReelsListData = inferRouterOutputs<AppRouter>['studio']['listReels']
+export type StudioProjectsListData = inferRouterOutputs<AppRouter>['studio']['listProjects']
 
 export const INBOX_PROJECT_SLUG = 'inbox'
 
 export const STUDIO_KEYS = {
   root: ['studio'] as const,
+  projects: () => [...STUDIO_KEYS.root, 'projects'] as const,
   reels: (projectSlug: string) =>
     [...STUDIO_KEYS.root, 'reels', projectSlug] as const,
 }
@@ -21,4 +23,13 @@ export const studioReelsQuery = (projectSlug: string) =>
 
 export function useStudioReels(projectSlug = INBOX_PROJECT_SLUG) {
   return useQuery(studioReelsQuery(projectSlug))
+}
+
+export const studioProjectsQuery = defineQueryOptions({
+  key: STUDIO_KEYS.projects(),
+  query: () => useNuxtApp().$trpc.studio.listProjects.query(),
+})
+
+export function useStudioProjects() {
+  return useQuery(studioProjectsQuery)
 }

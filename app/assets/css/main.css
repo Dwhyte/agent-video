@@ -10,20 +10,6 @@
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
-
-  html,
-  body {
-    background-color: #f9fafb;
-  }
-
-  html.dark,
-  html.dark body {
-    background-color: var(--ui-bg);
-  }
-
   body {
     line-height: 1.6;
   }
@@ -36,9 +22,9 @@
 
 :root,
 .light {
-  --ui-bg: #f9fafb;
+  --ui-bg: var(--ui-color-neutral-50);
   --ui-bg-muted: var(--ui-color-neutral-100);
-  --ui-text-inverted: #f9fafb;
+  --ui-text-inverted: var(--ui-color-neutral-50);
 }
 
 .dark {
@@ -49,4 +35,42 @@
   --ui-bg: var(--ui-color-neutral-900);
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-text-inverted: var(--ui-color-neutral-900);
+}
+
+.onboarding-view-enter-active .onboarding-content,
+.onboarding-view-leave-active .onboarding-content {
+    transition:
+        opacity 220ms ease-out,
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.onboarding-view-leave-active .onboarding-content {
+    transition-duration: 120ms;
+}
+
+.onboarding-view-enter-from .onboarding-content {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+.onboarding-view-leave-to .onboarding-content {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .onboarding-view-enter-active .onboarding-content,
+    .onboarding-view-leave-active .onboarding-content {
+        transition: none;
+    }
+    .onboarding-view-enter-from .onboarding-content,
+    .onboarding-view-leave-to .onboarding-content {
+        transform: none;
+    }
+}
+
+:root, .dark, .light { --ui-primary: #0011ff; }
+
+@theme {
+  --radius-control: 14px;
 }

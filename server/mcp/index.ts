@@ -1,6 +1,6 @@
 import { defineMcpHandler } from '@nuxtjs/mcp-toolkit/server'
 import { MCP_INSTRUCTIONS } from '../services/mcp/instructions'
-import { attachMcpActor } from './actor'
+import { attachMcpActor } from '../services/mcp/actor'
 
 export default defineMcpHandler({
   name: 'agentvideo',

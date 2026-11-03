@@ -3,7 +3,7 @@ import { defineMcpTool } from '@nuxtjs/mcp-toolkit/server'
 import { ServiceError } from '../../lib/ServiceError'
 import { getMediaUrl } from '../../services/studio/studioReelService'
 import { prisma } from '../../lib/prisma'
-import { mcpError, runMcpTool } from '../runTool'
+import { mcpError, runMcpTool } from '../../services/mcp/runTool'
 
 export default defineMcpTool({
   name: 'get_media_url',
