@@ -1,7 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 const database = vi.hoisted(() => ({ update: vi.fn(), findUniqueOrThrow: vi.fn() }))
 vi.mock('../../lib/prisma', () => ({ prisma: { user: database } }))
-vi.mock('../workspace/ensureUserWorkspace', () => ({ ensureUserWorkspace: vi.fn() }))
 import { completeOnboardingName, completeOnboarding } from './onboardingService'
 beforeEach(() => vi.clearAllMocks())
 it('saves a trimmed chosen name without completing agent onboarding', async () => {

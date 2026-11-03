@@ -17,4 +17,3 @@ declare module 'vue' {
 }
 
 export type AuthUser = RouterOutputs['user']['me']
-export type DemoHello = RouterOutputs['demo']['hello']

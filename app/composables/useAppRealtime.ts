@@ -4,9 +4,7 @@ import { STUDIO_KEYS } from '~/features/studio/queries'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
 import { useMe } from '~/features/auth/queries'
-import type { ReelRunBroadcastPayload } from '~/types/realtime'
 import { useRealtimeStore, type RealtimeConnectionStatus } from '~/stores/realtime'
-import { useWorkspaceRunsStore } from '~/stores/workspaceRuns'
 
 function mapSubscribeStatus(status: string): RealtimeConnectionStatus {
   if (status === 'SUBSCRIBED') {
@@ -28,7 +26,6 @@ export function useAppRealtime(): void {
     void queryCache.invalidateQueries({ key: STUDIO_KEYS.root })
   }
   const { data: user } = useMe()
-  const workspaceRuns = useWorkspaceRunsStore()
   const realtime = useRealtimeStore()
 
   let channel: RealtimeChannel | null = null
@@ -56,13 +53,6 @@ export function useAppRealtime(): void {
 
     channel = supabase
       .channel(nextChannel, { config: { private: true } })
-      .on(
-        'broadcast',
-        { event: 'ReelRunUpdated' },
-        (message) => {
-          workspaceRuns.applyBroadcast(message.payload as ReelRunBroadcastPayload)
-        },
-      )
       .on('broadcast', { event: 'ProjectReviewUpdated' }, refreshReview)
       .on('broadcast', { event: 'TakeUpdated' }, refreshReview)
       .subscribe((status) => {
@@ -73,7 +63,6 @@ export function useAppRealtime(): void {
   watch(
     () => user.value?.id ?? null,
     (userId) => {
-      workspaceRuns.reset()
 
       if (userId) {
         subscribe(userId)

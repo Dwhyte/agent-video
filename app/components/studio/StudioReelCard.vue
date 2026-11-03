@@ -7,13 +7,6 @@ defineProps<{
   reel: Reel
 }>()
 
-function phaseLabel(reel: Reel): string | null {
-  if (!reel.phase) {
-    return null
-  }
-
-  return reel.step != null ? `${reel.phase} · ${reel.step}` : reel.phase
-}
 </script>
 
 <template>
@@ -25,10 +18,10 @@ function phaseLabel(reel: Reel): string | null {
             {{ reel.name ?? reel.slug }}
           </h2>
           <p
-            v-if="phaseLabel(reel)"
+            v-if="reel.keyword"
             class="text-xs text-[var(--ui-text-muted)]"
           >
-            {{ phaseLabel(reel) }}
+            {{ reel.keyword }}
           </p>
         </div>
         <UBadge variant="subtle" size="sm">

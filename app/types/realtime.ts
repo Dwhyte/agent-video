@@ -1,34 +1,18 @@
-import type {
-  ReelRunBroadcastPayload,
-  ReelVersionBroadcastPayload,
-  RunEventRecordedPayload,
-  SourceClipUpdatedPayload,
-} from '~/types/reel'
+import type { TakeProxyStatus } from '@prisma/client'
 
-export type { ReelRunBroadcastPayload }
+export type ProjectReviewUpdatedPayload = {
+  projectId: string
+  updatedAt: string
+}
 
-export type ReelVersionUpdatedPayload = ReelVersionBroadcastPayload
-
-export type {
-  ReelVersionBroadcastPayload,
-  RunEventRecordedPayload,
-  SourceClipUpdatedPayload,
-} from '~/types/reel'
-
-export type ReelRealtimeEvent =
-  | {
-      type: 'ReelRunUpdated'
-      payload: ReelRunBroadcastPayload
-    }
-  | {
-      type: 'ReelVersionUpdated'
-      payload: ReelVersionUpdatedPayload
-    }
-  | {
-      type: 'SourceClipUpdated'
-      payload: SourceClipUpdatedPayload
-    }
-  | {
-      type: 'RunEventRecorded'
-      payload: RunEventRecordedPayload
-    }
+export type TakeUpdatedPayload = ProjectReviewUpdatedPayload & {
+  takeId: string
+  reelId: string
+  proxyStatus: TakeProxyStatus
+  shadowAttempt: number
+  encodeError: string | null
+  durationSeconds: number | null
+  width: number | null
+  height: number | null
+  posterR2Key: string | null
+}

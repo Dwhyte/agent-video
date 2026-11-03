@@ -4,6 +4,8 @@ import AppRail from "~/components/shell/AppRail.vue";
 import AppTopBar from "~/components/shell/AppTopBar.vue";
 import StudioUploadProvider from "~/components/studio/StudioUploadProvider.vue";
 
+useAppShell();
+
 const { topBar } = useAppChrome();
 
 const titleBar = computed(() =>

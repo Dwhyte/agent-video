@@ -1,6 +1,6 @@
 import { tasks, idempotencyKeys } from '@trigger.dev/sdk'
 import { publishTakeUpdated } from '../review/takeUpdates'
-import type { StudioPhase, ReviewReelStatus, TakeProxyStatus } from '@prisma/client'
+import type { ReelKeyword, ReelStatus, TakeProxyStatus } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { slugifySegment, slugifyTitle } from '../../lib/slugify'
@@ -219,9 +219,8 @@ export type SerializedStudioReel = {
   projectSlug: string
   slug: string
   name: string | null
-  phase: StudioPhase | null
-  step: number | null
-  status: ReviewReelStatus
+  keyword: ReelKeyword | null
+  status: ReelStatus
   scheduledFor: Date | null
   takes: SerializedTake[]
   createdAt: Date
@@ -232,9 +231,8 @@ export function serializeStudioReel(reel: {
   id: string
   slug: string
   name: string | null
-  phase: StudioPhase | null
-  step: number | null
-  status: ReviewReelStatus
+  keyword: ReelKeyword | null
+  status: ReelStatus
   scheduledFor: Date | null
   createdAt: Date
   updatedAt: Date
@@ -246,8 +244,7 @@ export function serializeStudioReel(reel: {
     projectSlug: reel.project.slug,
     slug: reel.slug,
     name: reel.name,
-    phase: reel.phase,
-    step: reel.step,
+    keyword: reel.keyword,
     status: reel.status,
     scheduledFor: reel.scheduledFor,
     takes: reel.takes.map(serializeTake),
@@ -283,7 +280,7 @@ export async function createProject(
 export async function listReels(
   userId: string,
   projectSlug: string,
-  phase?: StudioPhase,
+  keyword?: ReelKeyword,
 ) {
   const project =
     projectSlug === INBOX_PROJECT_SLUG
@@ -294,7 +291,7 @@ export async function listReels(
     where: {
       projectId: project.id,
       deletedAt: null,
-      ...(phase ? { phase } : {}),
+      ...(keyword ? { keyword } : {}),
     },
     include: {
       project: true,
@@ -547,52 +544,6 @@ export async function retryShadow(userId: string, takeId: string) {
   return serializeTake(updated)
 }
 
-/** MCP + slug lookups (same ownership rules). */
-export async function listReelsBySlugs(
-  userId: string,
-  projectSlug: string,
-  phase?: StudioPhase,
-) {
-  return listReels(userId, projectSlug, phase)
-}
-
-export async function listTakesBySlugs(
-  userId: string,
-  projectSlug: string,
-  reelSlug: string,
-) {
-  const reel = await getReelForUser(userId, projectSlug, reelSlug)
-
-  return reel.takes.map(serializeTake)
-}
-
-export async function getMediaUrlBySlugs(
-  userId: string,
-  projectSlug: string,
-  reelSlug: string,
-  takeId: string,
-) {
-  const reel = await getReelForUser(userId, projectSlug, reelSlug)
-  const take = reel.takes.find((entry) => entry.id === takeId)
-
-  if (!take) {
-    throw new ServiceError('NOT_FOUND', 'Take was not found on this reel.')
-  }
-
-  return getMediaUrl(userId, takeId)
-}
-
-export async function getOriginalUrlBySlugs(
-  userId: string,
-  projectSlug: string,
-  reelSlug: string,
-  takeId: string,
-) {
-  await getReelForUser(userId, projectSlug, reelSlug)
-
-  return getOriginalUrl(userId, takeId)
-}
-
 function iso(value: Date): string {
   return value.toISOString()
 }
@@ -617,7 +568,7 @@ export async function listSprintReels(userId: string) {
   return reels.map((reel) => ({
     id: reel.id,
     slug: reel.slug,
-    keyword: reel.phase,
+    keyword: reel.keyword,
     status: reel.status,
     scheduledFor: reel.scheduledFor ? reel.scheduledFor.toISOString().slice(0, 10) : null,
     takeCount: reel.takes.length,

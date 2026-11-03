@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { renderChatMarkdown } from '../../../app/lib/chat/renderMarkdown'
+import { renderChatMarkdown } from './renderMarkdown'
 
 describe('renderChatMarkdown', () => {
   it('escapes HTML and renders bold', () => {

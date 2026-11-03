@@ -37,7 +37,7 @@ export const studioRouter = router({
 
   listReels: protectedProcedure.input(listReelsInputSchema).query(({ ctx, input }) =>
     withTrpcError(async () =>
-      listReels(ctx.userId, input.projectSlug, input.phase),
+      listReels(ctx.userId, input.projectSlug, input.keyword),
     ),
   ),
 

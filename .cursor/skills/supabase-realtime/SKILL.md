@@ -10,7 +10,7 @@ description: >
 
 # Supabase Realtime Broadcast (AgentVideo)
 
-Trigger.dev runs jobs; **Supabase Realtime pushes app events** to the browser. Do not use Trigger realtime for reel status, pin resolution, or queue list updates.
+Trigger.dev runs jobs; **Supabase Realtime pushes app events** to the browser. Do not use Trigger realtime for take status or review-round updates.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ Trigger tasks + reelService → POST /realtime/v1/api/broadcast (service role)
 RLS on realtime.messages → can_subscribe_realtime_topic(topic)
 ```
 
-Hosted Supabase only. Disable **Allow public access** in Realtime settings.
+Local or hosted Supabase. Disable **Allow public access** in Realtime settings.
 
 ## Key files
 
@@ -39,9 +39,10 @@ Hosted Supabase only. Disable **Allow public access** in Realtime settings.
 
 Subscribe with `{ config: { private: true } }`. Events:
 
-- `ReelRunUpdated` — `{ reelId, status, headline, reelStatus, versionNumber, mediaUrl, … }`
+- `TakeUpdated` — committed take/proxy status and metadata.
+- `ProjectReviewUpdated` — project ID and update timestamp; invalidate review queries.
 
-Publish **after** Prisma writes. Swallow broadcast errors in tasks — down Realtime must not fail VidIQ work.
+Publish **after** Prisma writes. Swallow broadcast errors in tasks — down Realtime must not fail encoding or review writes.
 
 ## Env
 
@@ -62,5 +63,5 @@ Client: `@nuxtjs/supabase` reads `SUPABASE_URL` and `SUPABASE_KEY`.
 
 1. Add payload type in `app/types/realtime.ts` if the client needs it.
 2. Add `broadcast(...)` call in the service or Trigger task after DB commit.
-3. Bind the event in `useReelChannel` or `useAppRealtime`.
+3. Bind the event in `useAppRealtime`.
 4. Extend `can_subscribe_realtime_topic()` only if a new private topic pattern is needed.

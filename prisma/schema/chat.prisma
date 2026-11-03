@@ -1,31 +1,27 @@
-model Conversation {
-  id               String   @id @default(cuid())
-  userId           String   @map("user_id") @db.Uuid
-  reelId           String?  @map("reel_id")
-  triggerSessionId String?  @unique @map("trigger_session_id")
-  lastEventId      String?  @map("last_event_id")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
-
-  user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages ConversationMessage[]
+model AgentConversation {
+  id        String                     @id @default(uuid())
+  userId    String                     @map("user_id") @db.Uuid
+  reelId    String?                    @map("reel_id")
+  title     String                     @default("Reel assistant")
+  createdAt DateTime                   @default(now()) @map("created_at")
+  updatedAt DateTime                   @updatedAt @map("updated_at")
+  user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reel      Reel?                      @relation(fields: [reelId], references: [id], onDelete: SetNull)
+  messages  AgentConversationMessage[]
 
   @@unique([userId, reelId])
   @@index([userId, updatedAt(sort: Desc)])
-  @@map("conversations")
+  @@map("agent_conversations")
 }
 
-model ConversationMessage {
-  id             String   @id @default(cuid())
-  conversationId String   @map("conversation_id")
+model AgentConversationMessage {
+  id             String            @id @default(uuid())
+  conversationId String            @map("conversation_id")
   role           String
   content        String
-  reasoning      String?
-  parts          Json?
-  createdAt      DateTime @default(now()) @map("created_at")
-
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  conversation   AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
-  @@map("conversation_messages")
+  @@map("agent_conversation_messages")
 }

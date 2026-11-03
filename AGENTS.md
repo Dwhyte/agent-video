@@ -1,22 +1,21 @@
 # Agent Video
 
-Nuxt 4 app for agentic reel editing.
+Nuxt 4 app for reel review and agent file handoff.
 
 ## Stack
 
 - Nuxt 4, Vue 3, Nuxt UI 4, Tailwind v4
 - tRPC, Pinia Colada, Supabase Auth, Prisma (local or hosted Postgres), Trigger.dev
 - Supabase Realtime Broadcast (private topics) for app-wide live updates
-- VidIQ MCP (deterministic `callTool`, not an LLM agent)
 
 ## Conventions
 
 - Business logic: `server/services/`
 - Background jobs: `server/trigger/`
 - Realtime publish: `server/lib/broadcast.ts` (service-role REST)
-- Realtime subscribe: `app/composables/useReelChannel.ts`, `useAppRealtime.ts`
+- Realtime subscribe: `app/composables/useAppRealtime.ts`
 - Pages: `app/pages/(app)/`
-- Nav: `app/constants/appNav.ts`
+- App chrome: `app/composables/useAppChrome.ts` and `app/components/shell/`
 
 ## Rules and skills
 
@@ -27,6 +26,14 @@ Nuxt 4 app for agentic reel editing.
 | Trigger.dev tasks | `.cursor/skills/trigger-authoring-tasks/` |
 | Trigger run UI only | `.cursor/skills/trigger-realtime-and-frontend/` (not reel/version events) |
 | UI | Official Nuxt UI skill (`npx skills add nuxt/ui`), `tailwindcss-development/` |
+
+## Domain
+
+- Current models: User, Project, Reel, Take, Check, ReviewBatch, LibraryAsset, FootageUsage, AgentConversation, AgentConversationMessage, and MCP identity/audit records.
+- Trigger tasks: `create-shadow` only. Assistant chat uses the direct conversational service; it does not run an editing agent.
+- Do not restore composition versions, source clips, pins, signature books, generation runs, or the retired edit loop.
+- Realtime events: `TakeUpdated` and `ProjectReviewUpdated`, published after writes on private user/reel topics.
+- Prisma owns schema migrations. Keep migration history intact; obsolete tables are removed through explicit cleanup migrations, never by resetting users or uploads.
 
 ## Commands
 

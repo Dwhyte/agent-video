@@ -1,10 +1,6 @@
 import { accountRouter } from "./account";
-import { assetsRouter } from "./assets";
 import { chatRouter } from "./chat";
-import { demoRouter } from "./demo";
 import { publicRouter } from "./public";
-import { pinsRouter, reelsRouter } from "./reels";
-import { signatureBooksRouter } from "./signatureBooks";
 import { mcpRouter } from "./mcp";
 import { studioRouter } from "./studio";
 import { uploadsRouter } from "./uploads";
@@ -18,15 +14,10 @@ export const appRouter = router({
   user: userRouter,
   account: accountRouter,
   chat: chatRouter,
-  demo: demoRouter,
   public: publicRouter,
   uploads: uploadsRouter,
   studio: studioRouter,
   mcp: mcpRouter,
-  reels: reelsRouter,
-  pins: pinsRouter,
-  signatureBooks: signatureBooksRouter,
-  assets: assetsRouter,
 });
 
 export type AppRouter = typeof appRouter;

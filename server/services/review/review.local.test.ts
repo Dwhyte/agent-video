@@ -3,6 +3,7 @@ import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import { prisma } from '../../lib/prisma'
 import { createNote, queueReviewBatch, getReviewBatch, updateReviewBatch, recordCheckReply, disputeReply } from './reviewService'
+import { loadReelChatHistory, sendChatMessage } from '../ai/chatAgent'
 import { exchangeOauthToken } from '../mcp/oauthExchange'
 import { hashSecret } from '../mcp/mcpIdentity'
 import { pkceChallenge } from '../mcp/oauthPolicy'
@@ -53,6 +54,15 @@ describe.skipIf(!enabled)('local review lifecycle', () => {
     await expect(setProjectAgent(users[1]!, otherProjectId, tokenId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(createNote(users[1]!, { takeId, timeSeconds: 1, text: 'Not mine' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(createNote(users[0]!, { takeId, timeSeconds: -1, text: 'Invalid' })).rejects.toMatchObject({ code: 'BAD_USER_INPUT' })
+  })
+  it('keeps assistant conversations on current reels and isolates their messages', async () => {
+    const history = await loadReelChatHistory(users[0]!, reelId)
+    expect(history.messages).toEqual([])
+    await prisma.agentConversationMessage.create({ data: { conversationId: history.conversationId, role: 'user', content: 'Review fixture message' } })
+    const loaded = await loadReelChatHistory(users[0]!, reelId)
+    expect(loaded.messages.map(message => message.content)).toEqual(['Review fixture message'])
+    await expect(loadReelChatHistory(users[1]!, reelId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(sendChatMessage(users[1]!, { conversationId: history.conversationId, message: 'Not mine' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
   it('sends concurrent requests as one batch without duplicating notes', async () => {
     notes = (await Promise.all([1,2].map(timeSeconds => createNote(users[0]!, { takeId, timeSeconds, text: `Note ${timeSeconds}` })))).map(note => note.id)

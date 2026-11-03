@@ -49,7 +49,11 @@ describe.skipIf(!enabled)('local database access boundaries', () => {
   })
 
   it('enables RLS on every public application table, including migration metadata', () => {
-    expect(tables.length).toBeGreaterThanOrEqual(22)
+    expect(tables.map(table => table.tablename).sort()).toEqual([
+      '_prisma_migrations', 'agent_calls', 'agent_conversation_messages', 'agent_conversations',
+      'checks', 'footage_usages', 'library_assets', 'mcp_oauth_codes', 'mcp_oauth_pendings',
+      'mcp_oauth_refreshes', 'mcp_tokens', 'projects', 'reels', 'review_batches', 'takes', 'users',
+    ].sort())
     expect(tables.filter(table => !table.rowsecurity)).toEqual([])
   })
 
@@ -68,7 +72,7 @@ describe.skipIf(!enabled)('local database access boundaries', () => {
   it('blocks real Data API reads with both an anon key and a signed-in JWT', async () => {
     const verified = await admin.auth.getUser(token)
     expect(verified.data.user?.id).toBe(userId)
-    for (const table of ['users', 'mcp_tokens', 'mcp_oauth_codes', '_prisma_migrations']) {
+    for (const table of ['users', 'mcp_tokens', 'mcp_oauth_codes', 'agent_conversations', 'checks', 'review_batches', '_prisma_migrations']) {
       for (const authorization of [process.env.SUPABASE_KEY!, token]) {
         const response = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${table}?select=*&limit=1`, {
           headers: { apikey: process.env.SUPABASE_KEY!, Authorization: `Bearer ${authorization}` },

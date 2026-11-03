@@ -1,15 +1,8 @@
-import { useAppRealtime } from "~/composables/useAppRealtime";
-import { useUploadActivitySync } from "~/composables/useUploadActivitySync";
-import { useMe } from "~/features/auth/queries";
-import { useReelsList } from "~/features/reels/queries";
+import { useAppRealtime } from '~/composables/useAppRealtime'
+import { useMe } from '~/features/auth/queries'
 
 export function useAppShell(): void {
-  useMe();
-  useAppRealtime();
-  useReelsList();
-  useUploadActivitySync();
-
-  onMounted(() => {
-    void preloadRouteComponents("/");
-  });
+  useMe()
+  useAppRealtime()
+  onMounted(() => { void preloadRouteComponents('/') })
 }

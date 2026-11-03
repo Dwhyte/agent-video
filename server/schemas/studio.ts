@@ -18,11 +18,11 @@ const projectSlugSchema = z
 
 const reelSlugSchema = projectSlugSchema
 
-export const studioPhaseSchema = z.enum(['brainer', 'build', 'plan', 'sales'])
+export const reelKeywordSchema = z.enum(['BRAINER', 'BUILD', 'PLAN', 'SALES'])
 
 export const listReelsInputSchema = z.object({
   projectSlug: projectSlugSchema,
-  phase: studioPhaseSchema.optional(),
+  keyword: reelKeywordSchema.optional(),
 })
 
 export const createProjectInputSchema = z.object({
@@ -55,13 +55,4 @@ export const presignRawUploadPartInputSchema = takeIdInputSchema.extend({
     partNumber: z.number().int().min(1).max(10_000).optional(),
   }),
   contentType: z.string().min(1).max(255).optional(),
-})
-
-export const projectReelSlugsInputSchema = z.object({
-  projectSlug: projectSlugSchema,
-  reelSlug: reelSlugSchema,
-})
-
-export const getMediaUrlBySlugsInputSchema = projectReelSlugsInputSchema.extend({
-  takeId: z.string().min(1),
 })

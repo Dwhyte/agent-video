@@ -1,8 +1,3 @@
-export type SourceClipMedia = {
-  storageKey: string
-  mimeType: string
-}
-
 export function isImageMimeType(mimeType: string | null | undefined): boolean {
   return Boolean(mimeType?.toLowerCase().startsWith('image/'))
 }
@@ -30,31 +25,4 @@ export function mimeTypeFromStorageKey(storageKey: string): string {
     default:
       return 'application/octet-stream'
   }
-}
-
-export function resolveMediaMimeType(
-  mediaKey: string | null | undefined,
-  sourceClips: SourceClipMedia[] = [],
-): string | null {
-  if (mediaKey) {
-    const match = sourceClips.find((clip) => clip.storageKey === mediaKey)
-
-    if (match?.mimeType) {
-      return match.mimeType
-    }
-
-    const inferred = mimeTypeFromStorageKey(mediaKey)
-
-    if (inferred !== 'application/octet-stream') {
-      return inferred
-    }
-  }
-
-  const first = sourceClips[0]
-
-  if (first?.mimeType) {
-    return first.mimeType
-  }
-
-  return mediaKey ? 'video/mp4' : null
 }

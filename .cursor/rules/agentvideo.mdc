@@ -12,7 +12,7 @@ Nuxt 4 app for Bernadette's reel review and file handoff — Nuxt UI + Tailwind 
 - Nuxt 4 + Vue 3 + Nuxt UI 4 + Tailwind v4
 - tRPC + Pinia Colada
 - Supabase Auth (magic link + Google OAuth) + hosted Postgres
-- Trigger.dev — stage 1 target is `create-shadow`; edit-loop tasks are retired
+- Trigger.dev — `create-shadow` is the only task; edit-loop tasks have been removed
 - Supabase Realtime Broadcast — private topics for live reel status
 - Cloudflare R2 / local uploads for footage
 - MCP in `server/mcp/` for agents
@@ -23,12 +23,12 @@ Nuxt 4 app for Bernadette's reel review and file handoff — Nuxt UI + Tailwind 
 - Business logic in `server/services/`
 - Background tasks in `server/trigger/`
 - Realtime: Supabase private Broadcast; subscribe via `useReelChannel` / `useAppRealtime`
-- Product direction: [Documentation/product-focus.md](Documentation/product-focus.md)
+- Current domain: projects, reels, takes, timestamped notes/checks, review batches, agent connections, and conversational chat.
 
 ## Domain (stage 1 focus)
 
 - **Reel** — content row + file uploads (`slug`, takes, shadow encode)
-- Legacy composition / Remotion / in-app editor code may remain in the tree until backend cleanup; do not extend it.
+- Composition versions, source clips, edit pins, signature books, generation runs, and editor workers are retired and removed. Do not recreate them.
 
 ## Skills
 

@@ -1,276 +1,112 @@
 enum ReelStatus {
+  draft
+  ready
+  approved
+  filmed
+  posted
   uploading
   uploaded
   processing
-  ready
-  approved
   failed
 }
 
-enum RunKind {
-  initial_generate
-  revision
-  add_sources
-}
-
-enum RunStatus {
+enum TakeProxyStatus {
   pending
-  queued
-  running
-  succeeded
-  failed
-}
-
-enum RunPhase {
-  ingest
-  reading
-  resolve_signature
-  generate_clips
-  compose
-  attach_version
-}
-
-enum SourceClipIngestState {
-  queued
   uploading
-  stored
-  reading
-  read
+  processing
+  ready
   failed
+  skipped
 }
 
-enum RunEventKind {
-  clips_received
-  clip_read
-  all_read
-  version_cut
-  user_ask
-  agent_reply
+enum TakeRole {
+  footage
+  render
 }
 
-enum RunEventAuthor {
-  agent
-  user
+model Project {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id") @db.Uuid
+  slug      String
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tags              String[]      @default([])
+  agentConnectionId String?       @map("agent_connection_id")
+  coverTakeId       String?       @map("cover_take_id")
+  reelTakeId        String?       @map("reel_take_id")
+  agentConnection   McpToken?     @relation(fields: [agentConnectionId], references: [id], onDelete: SetNull)
+  coverTake         Take?         @relation("ProjectCover", fields: [coverTakeId], references: [id], onDelete: SetNull)
+  reelTake          Take?         @relation("ProjectOriginal", fields: [reelTakeId], references: [id], onDelete: SetNull)
+  reviewBatches     ReviewBatch[]
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reels             Reel[]
+
+  @@unique([userId, slug])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("projects")
 }
 
-enum VersionSource {
-  upload
-  initial_generate
-  revision
-}
+model Reel {
+  id                  String     @id @default(uuid())
+  projectId           String     @map("project_id")
+  slug                String
+  name                String?
+  status              ReelStatus @default(draft)
+  scheduledFor        DateTime?  @map("scheduled_for") @db.Date
+  script              String?
+  lengthTargetSeconds Int?       @map("length_target_seconds")
+  visuals             Json?
+  manyChat            Json?      @map("many_chat")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
 
-enum PinActionTag {
-  trim
-  retime_speed
-  caption_edit
-  transition_swap
-  add_broll
-  remove_broll
-}
-
-enum PinStatus {
-  open
-  in_progress
-  resolved
-  unmapped
-}
-
-enum SourceClipKind {
-  talking_head
-  broll
-}
-
-model LegacyReel {
-  id            String     @id @default(cuid())
-  userId        String     @map("user_id") @db.Uuid
-  rawFootageKey String     @map("raw_footage_key")
-  name          String?
-  tags          String[]   @default([])
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  conversations AgentConversation[]
+  takes         Take[]
+  keyword       ReelKeyword?
+  tags          String[]            @default([])
   prompt        String?
-  status        ReelStatus @default(uploading)
-  deletedAt     DateTime?  @map("deleted_at")
-  createdAt     DateTime   @default(now()) @map("created_at")
-  updatedAt     DateTime   @updatedAt @map("updated_at")
+  rawFootageKey String?             @map("raw_footage_key")
+  deletedAt     DateTime?           @map("deleted_at")
+  checks        Check[]
 
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  versions    Version[]
-  assets      Asset[]
-  runs        Run[]
-  sourceClips SourceClip[]
-  runEvents   RunEvent[]
-
-  @@index([userId, createdAt(sort: Desc)])
-  @@index([userId, deletedAt(sort: Desc)])
-  @@map("legacy_reels")
+  @@unique([projectId, slug])
+  @@index([projectId, scheduledFor])
+  @@map("reels")
 }
 
-model SourceClip {
-  id               String                @id @default(cuid())
-  reelId           String                @map("reel_id")
-  storageKey       String                @map("storage_key")
-  originalFilename String                @map("original_filename")
-  mimeType         String                @map("mime_type")
-  sizeBytes        BigInt                @map("size_bytes")
-  kind             SourceClipKind
-  durationSeconds  Float?                @map("duration_seconds")
-  sort             Int
-  inCut            Boolean               @default(false) @map("in_cut")
-  rejectReason     String?               @map("reject_reason")
-  transcript       String?
-  ingestState      SourceClipIngestState @default(queued) @map("ingest_state")
-  ingestError      String?               @map("ingest_error")
-  posterKey        String?               @map("poster_key")
-  bytesReceived    BigInt                @default(0) @map("bytes_received")
-  readAt           DateTime?             @map("read_at")
-  createdAt        DateTime              @default(now()) @map("created_at")
-  updatedAt        DateTime              @updatedAt @map("updated_at")
+model Take {
+  id              String          @id @default(uuid())
+  reelId          String          @map("reel_id")
+  role            TakeRole        @default(footage)
+  filename        String
+  mediaType       String          @map("media_type")
+  sizeBytes       BigInt          @map("size_bytes")
+  originalR2Key   String          @map("original_r2_key")
+  proxyR2Key      String?         @map("proxy_r2_key")
+  proxyStatus     TakeProxyStatus @default(pending) @map("proxy_status")
+  durationSeconds Float?          @map("duration_seconds")
+  width           Int?
+  height          Int?
+  encodeError     String?         @map("encode_error")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
 
-  reel             LegacyReel        @relation(fields: [reelId], references: [id], onDelete: Cascade)
-  runEvents        RunEvent[]
-  versionClipNotes VersionClipNote[]
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
 
-  @@index([reelId, sort])
-  @@index([reelId, ingestState])
-  @@map("source_clips")
-}
+  posterR2Key         String?        @map("poster_r2_key")
+  shadowAttempt       Int            @default(0) @map("shadow_attempt")
+  deletedAt           DateTime?      @map("deleted_at")
+  checks              Check[]
+  coverForProjects    Project[]      @relation("ProjectCover")
+  originalForProjects Project[]      @relation("ProjectOriginal")
+  sourceBatches       ReviewBatch[]  @relation("ReviewSource")
+  resultBatches       ReviewBatch[]  @relation("ReviewResult")
+  footageUsages       FootageUsage[] @relation("UsageFootage")
+  renderUsages        FootageUsage[] @relation("UsageRender")
 
-model Run {
-  id                  String    @id @default(cuid())
-  reelId              String    @map("reel_id")
-  kind                RunKind
-  status              RunStatus
-  phase               RunPhase?
-  headline            String?
-  resolvedSignatureId String?   @map("resolved_signature_id")
-  versionBeforeId     String?   @map("version_before_id")
-  versionAfterId      String?   @map("version_after_id")
-  startedAt           DateTime? @map("started_at")
-  finishedAt          DateTime? @map("finished_at")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @updatedAt @map("updated_at")
-
-  reel              LegacyReel     @relation(fields: [reelId], references: [id], onDelete: Cascade)
-  resolvedSignature SignatureBook? @relation(fields: [resolvedSignatureId], references: [id], onDelete: SetNull)
-  versionBefore     Version?       @relation("RunVersionBefore", fields: [versionBeforeId], references: [id], onDelete: SetNull)
-  versionAfter      Version?       @relation("RunVersionAfter", fields: [versionAfterId], references: [id], onDelete: SetNull)
-  runEvents         RunEvent[]
-
-  @@index([reelId, createdAt(sort: Desc)])
-  @@map("runs")
-}
-
-model RunEvent {
-  id           String         @id @default(cuid())
-  runId        String         @map("run_id")
-  reelId       String         @map("reel_id")
-  sourceClipId String?        @map("source_clip_id")
-  versionId    String?        @map("version_id")
-  kind         RunEventKind
-  body         String
-  why          String?
-  author       RunEventAuthor
-  pending      Boolean        @default(false)
-  occurredAt   DateTime       @default(now()) @map("occurred_at")
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
-
-  run        Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
-  reel       LegacyReel  @relation(fields: [reelId], references: [id], onDelete: Cascade)
-  sourceClip SourceClip? @relation(fields: [sourceClipId], references: [id], onDelete: SetNull)
-  version    Version?    @relation(fields: [versionId], references: [id], onDelete: SetNull)
-
-  @@index([reelId, occurredAt])
-  @@map("run_events")
-}
-
-model VersionClipNote {
-  versionId    String @map("version_id")
-  sourceClipId String @map("source_clip_id")
-  reason       String
-
-  version    Version    @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  sourceClip SourceClip @relation(fields: [sourceClipId], references: [id], onDelete: Cascade)
-
-  @@id([versionId, sourceClipId])
-  @@map("version_clip_notes")
-}
-
-model Version {
-  id                String        @id @default(cuid())
-  reelId            String        @map("reel_id")
-  versionNumber     Int           @map("version_number")
-  source            VersionSource
-  mediaKey          String        @map("media_key")
-  posterKey         String?       @map("poster_key")
-  composition       Json?
-  renderStale       Boolean       @default(true) @map("render_stale")
-  vidiqRefs         Json          @default("{}") @map("vidiq_refs")
-  createdFromPinIds String[]      @default([]) @map("created_from_pin_ids")
-  createdAt         DateTime      @default(now()) @map("created_at")
-
-  reel            LegacyReel        @relation(fields: [reelId], references: [id], onDelete: Cascade)
-  pins            Pin[]
-  tasteLogsAfter  TasteLogEntry[]   @relation("VersionAfter")
-  tasteLogsBefore TasteLogEntry[]   @relation("VersionBefore")
-  runsBefore      Run[]             @relation("RunVersionBefore")
-  runsAfter       Run[]             @relation("RunVersionAfter")
-  runEvents       RunEvent[]
-  clipNotes       VersionClipNote[]
-
-  @@unique([reelId, versionNumber])
-  @@index([reelId])
-  @@map("versions")
-}
-
-model Pin {
-  id             String       @id @default(cuid())
-  versionId      String       @map("version_id")
-  timestampStart Float        @map("timestamp_start")
-  timestampEnd   Float?       @map("timestamp_end")
-  actionTag      PinActionTag @map("action_tag")
-  note           String?
-  status         PinStatus    @default(open)
-  createdAt      DateTime     @default(now()) @map("created_at")
-
-  version   Version         @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  tasteLogs TasteLogEntry[]
-
-  @@index([versionId, status])
-  @@map("pins")
-}
-
-model Asset {
-  id               String   @id @default(cuid())
-  userId           String   @map("user_id") @db.Uuid
-  sourceReelId     String?  @map("source_reel_id")
-  storageKey       String   @map("storage_key")
-  tags             String[] @default([])
-  caption          String?
-  excludedFromBank Boolean  @default(false) @map("excluded_from_bank")
-  createdAt        DateTime @default(now()) @map("created_at")
-
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sourceReel LegacyReel? @relation(fields: [sourceReelId], references: [id], onDelete: SetNull)
-
-  @@index([userId, excludedFromBank])
-  @@map("assets")
-}
-
-model TasteLogEntry {
-  id                        String       @id @default(cuid())
-  pinId                     String       @map("pin_id")
-  actionTag                 PinActionTag @map("action_tag")
-  vidiqCall                 Json?        @map("vidiq_call")
-  resultingCompositionPatch Json?        @map("resulting_composition_patch")
-  versionBeforeId           String       @map("version_before_id")
-  versionAfterId            String?      @map("version_after_id")
-  success                   Boolean
-  createdAt                 DateTime     @default(now()) @map("created_at")
-
-  pin           Pin      @relation(fields: [pinId], references: [id], onDelete: Cascade)
-  versionBefore Version  @relation("VersionBefore", fields: [versionBeforeId], references: [id], onDelete: Cascade)
-  versionAfter  Version? @relation("VersionAfter", fields: [versionAfterId], references: [id], onDelete: SetNull)
-
-  @@index([pinId])
-  @@map("taste_log_entries")
+  @@index([reelId, createdAt])
+  @@map("takes")
 }

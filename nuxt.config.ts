@@ -75,8 +75,6 @@ export default defineNuxtConfig({
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
     triggerSecretKey: process.env.TRIGGER_SECRET_KEY ?? "",
     triggerProjectRef: process.env.TRIGGER_PROJECT_REF ?? "",
-    vidiqMcpUrl: process.env.VIDIQ_MCP_URL ?? "https://mcp.vidiq.com/mcp",
-    vidiqApiKey: process.env.VIDIQ_API_KEY ?? "",
     r2AccountId: process.env.R2_ACCOUNT_ID ?? "",
     r2AccessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
     r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
@@ -86,7 +84,6 @@ export default defineNuxtConfig({
     studioOwnerUserId: process.env.STUDIO_OWNER_USER_ID ?? "",
     mcpAllowStudioOwner: process.env.MCP_ALLOW_STUDIO_OWNER === "1",
     mcpOauthClientId: process.env.NUXT_MCP_OAUTH_CLIENT_ID ?? "evie",
-    remotionFallbackVideoUrl: process.env.REMOTION_FALLBACK_VIDEO_URL ?? "",
     public: {
       mcpUrl: process.env.NUXT_PUBLIC_MCP_URL ?? "",
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",
