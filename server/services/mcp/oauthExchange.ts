@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
+import { oauthClientKind, oauthClientRedirectIsAllowed } from './oauthClientRegistry'
 import { hashSecret, issueSecret, MCP_SCOPE } from './mcpIdentity'
 import {
   oauthRedirect,
@@ -48,14 +49,11 @@ export async function stashOauthPending(
   const parsed = parseOauthAuthorization(query, configuredClientId)
 
   if (!parsed.ok) {
-    const redirectUri = query.redirect_uri
+    return { error: parsed.error, redirectTo: null }
+  }
 
-    return {
-      error: parsed.error,
-      redirectTo: parsed.redirect && redirectUri
-        ? oauthRedirect(redirectUri, { error: parsed.error, state: query.state })
-        : null,
-    }
+  if (!await oauthClientRedirectIsAllowed(parsed.pending.clientId, parsed.pending.redirectUri, configuredClientId)) {
+    return { error: 'invalid_request', redirectTo: null }
   }
 
   const requestId = randomUUID()
@@ -81,7 +79,8 @@ async function pullPending(requestId: string): Promise<PendingOauth | null> {
     return null
   }
 
-  await prisma.mcpOauthPending.delete({ where: { id: requestId } })
+  const consumed = await prisma.mcpOauthPending.deleteMany({ where: { id: requestId } })
+  if (consumed.count !== 1) return null
 
   if (row.expiresAt.getTime() < Date.now()) {
     return null
@@ -130,14 +129,17 @@ type TokenResponse =
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; status: number; error: string }
 
-async function issueOauthTokens(userId: string): Promise<TokenResponse> {
+async function issueOauthTokens(userId: string, clientId: string, configuredClientId: string): Promise<TokenResponse> {
+  const kind = oauthClientKind(clientId, configuredClientId)
+  if (!kind) return { ok: false, status: 401, error: 'invalid_client' }
   const secret = issueSecret()
 
   await prisma.mcpToken.create({
     data: {
       userId,
-      name: 'Grok',
-      kind: 'grok',
+      name: kind === 'claude' ? 'Claude' : 'Grok',
+      kind,
+      expiresAt: new Date(Date.now() + ACCESS_TTL_SECONDS * 1000),
       secretHash: hashSecret(secret),
     },
   })
@@ -148,6 +150,7 @@ async function issueOauthTokens(userId: string): Promise<TokenResponse> {
     data: {
       id: hashSecret(refresh),
       userId,
+      clientId,
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
     },
   })
@@ -194,7 +197,7 @@ async function authorizationCode(
     return { ok: false, status: 400, error: 'invalid_request' }
   }
 
-  if (clientId !== configuredClientId && clientId !== 'https://grok.com/oauth/mcp-client.json') {
+  if (!oauthClientKind(clientId, configuredClientId)) {
     return { ok: false, status: 401, error: 'invalid_client' }
   }
 
@@ -204,7 +207,8 @@ async function authorizationCode(
     return { ok: false, status: 400, error: 'invalid_grant' }
   }
 
-  await prisma.mcpOauthCode.delete({ where: { id: row.id } })
+  const consumed = await prisma.mcpOauthCode.deleteMany({ where: { id: row.id } })
+  if (consumed.count !== 1) return { ok: false, status: 400, error: 'invalid_grant' }
 
   if (
     row.expiresAt.getTime() < Date.now()
@@ -215,7 +219,7 @@ async function authorizationCode(
     return { ok: false, status: 400, error: 'invalid_grant' }
   }
 
-  return issueOauthTokens(row.userId)
+  return issueOauthTokens(row.userId, clientId, configuredClientId)
 }
 
 async function refreshToken(
@@ -229,21 +233,22 @@ async function refreshToken(
     return { ok: false, status: 400, error: 'invalid_request' }
   }
 
-  if (clientId !== configuredClientId && clientId !== 'https://grok.com/oauth/mcp-client.json') {
+  if (!oauthClientKind(clientId, configuredClientId)) {
     return { ok: false, status: 401, error: 'invalid_client' }
   }
 
   const row = await prisma.mcpOauthRefresh.findUnique({ where: { id: hashSecret(refresh) } })
 
-  if (!row || row.expiresAt.getTime() < Date.now()) {
+  if (!row || row.clientId !== clientId || row.expiresAt.getTime() < Date.now()) {
     if (row) {
-      await prisma.mcpOauthRefresh.delete({ where: { id: row.id } })
+      if (row.expiresAt.getTime() < Date.now()) await prisma.mcpOauthRefresh.deleteMany({ where: { id: row.id } })
     }
 
     return { ok: false, status: 400, error: 'invalid_grant' }
   }
 
-  await prisma.mcpOauthRefresh.delete({ where: { id: row.id } })
+  const consumed = await prisma.mcpOauthRefresh.deleteMany({ where: { id: row.id } })
+  if (consumed.count !== 1) return { ok: false, status: 400, error: 'invalid_grant' }
 
-  return issueOauthTokens(row.userId)
+  return issueOauthTokens(row.userId, clientId, configuredClientId)
 }

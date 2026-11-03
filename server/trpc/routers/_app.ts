@@ -11,7 +11,10 @@ import { uploadsRouter } from "./uploads";
 import { userRouter } from "./user";
 import { router } from "../trpc";
 
+import { reviewRouter } from "./review";
+
 export const appRouter = router({
+  review: reviewRouter,
   user: userRouter,
   account: accountRouter,
   chat: chatRouter,

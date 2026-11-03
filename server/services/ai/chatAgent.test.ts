@@ -18,7 +18,7 @@ const prismaMock = vi.hoisted(() => ({
     create: vi.fn(),
     findMany: vi.fn(),
   },
-  reel: {
+  legacyReel: {
     findFirst: vi.fn(),
   },
 }))
@@ -139,7 +139,7 @@ describe('sendChatMessage', () => {
       { role: 'user', content: 'any information about this reel?' },
     ])
     prismaMock.conversation.update.mockResolvedValue({})
-    prismaMock.reel.findFirst.mockResolvedValue({
+    prismaMock.legacyReel.findFirst.mockResolvedValue({
       id: 'reel-1',
       userId: 'user-1',
       name: 'Beach edit',
@@ -170,7 +170,7 @@ describe('sendChatMessage', () => {
       reelId: 'reel-1',
     })
 
-    expect(prismaMock.reel.findFirst).toHaveBeenCalledWith(
+    expect(prismaMock.legacyReel.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'reel-1', userId: 'user-1', deletedAt: null },
       }),
@@ -183,7 +183,7 @@ describe('sendChatMessage', () => {
   })
 
   it('includes open pin lines in reel context', async () => {
-    prismaMock.reel.findFirst.mockResolvedValue({
+    prismaMock.legacyReel.findFirst.mockResolvedValue({
       id: 'reel-1',
       userId: 'user-1',
       name: 'Beach edit',

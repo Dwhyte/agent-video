@@ -22,7 +22,7 @@ vi.mock('./transcribeProgress', () => ({
 }))
 
 const prismaMock = vi.hoisted(() => ({
-  reel: {
+  legacyReel: {
     findFirst: vi.fn(),
   },
 }))
@@ -39,7 +39,7 @@ describe('startTranscribe', () => {
   })
 
   it('triggers transcribe-reel for owned reels with talking-head clips', async () => {
-    prismaMock.reel.findFirst.mockResolvedValue({
+    prismaMock.legacyReel.findFirst.mockResolvedValue({
       id: 'reel-1',
       status: 'ready',
       sourceClips: [{ id: 'clip-1' }],

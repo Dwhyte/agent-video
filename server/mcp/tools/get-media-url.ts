@@ -22,12 +22,12 @@ export default defineMcpTool({
 
         const take = await prisma.take.findUnique({
           where: { id: take_id },
-          select: { studioReelId: true },
+          select: { reelId: true },
         })
 
         return {
           result: { url: result.url, kind: result.kind },
-          reelId: take?.studioReelId,
+          reelId: take?.reelId,
           takeId: take_id,
         }
       })

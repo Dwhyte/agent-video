@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 const prismaMock = vi.hoisted(() => ({
-  reel: {
+  legacyReel: {
     findFirst: vi.fn(),
   },
   version: {
@@ -21,7 +21,7 @@ describe('applyMappedPinRevision', () => {
   })
 
   it('does not write a version when the pin is unmappable', async () => {
-    prismaMock.reel.findFirst.mockResolvedValue({
+    prismaMock.legacyReel.findFirst.mockResolvedValue({
       id: 'reel-1',
       sourceClips: [],
       versions: [

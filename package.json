@@ -31,7 +31,7 @@
     "supabase:stop": "supabase stop",
     "supabase:env": "node scripts/supabase-env.mjs",
     "start": "pnpm supabase:start && pnpm supabase:env && pnpm db:generate && pnpm db:local:deploy && pnpm dev:local",
-    "test:db:local": "RUN_LOCAL_DB_SECURITY_TESTS=1 node scripts/with-local-env.mjs pnpm exec vitest run server/security/local-database.test.ts"
+    "test:db:local": "RUN_LOCAL_DB_SECURITY_TESTS=1 node scripts/with-local-env.mjs pnpm exec vitest run server/security/local-database.test.ts server/services/review/review.local.test.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.49",

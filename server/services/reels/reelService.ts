@@ -100,7 +100,7 @@ const listReelInclude = {
 }
 
 export async function listReelsForUser(userId: string) {
-  return prisma.reel.findMany({
+  return prisma.legacyReel.findMany({
     where: { userId, deletedAt: null },
     orderBy: { createdAt: 'desc' },
     include: listReelInclude,
@@ -108,7 +108,7 @@ export async function listReelsForUser(userId: string) {
 }
 
 export async function listDeletedReelsForUser(userId: string) {
-  return prisma.reel.findMany({
+  return prisma.legacyReel.findMany({
     where: { userId, deletedAt: { not: null } },
     orderBy: { deletedAt: 'desc' },
     include: listReelInclude,
@@ -116,7 +116,7 @@ export async function listDeletedReelsForUser(userId: string) {
 }
 
 export async function getReelForUser(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     include: reelInclude,
   })
@@ -177,7 +177,7 @@ export async function createReelFromUpload(
   const runHeadline = shouldTrigger ? 'Queued…' : 'Ready to run'
 
   const reel = await prisma.$transaction(async (tx) => {
-    const created = await tx.reel.create({
+    const created = await tx.legacyReel.create({
       data: {
         userId,
         rawFootageKey,
@@ -268,7 +268,7 @@ export async function createReelFromUpload(
 }
 
 export async function startFirstPass(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     include: {
       runs: {
@@ -322,7 +322,7 @@ export async function startFirstPass(userId: string, reelId: string) {
     runId = created.id
   }
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { status: 'processing' },
   })
@@ -360,7 +360,7 @@ export async function completeSourceUpload(
   reelId: string,
   options?: { startRun?: boolean },
 ) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
   })
 
@@ -372,7 +372,7 @@ export async function completeSourceUpload(
     throw new ServiceError('FAILED_PRECONDITION', 'This reel is not uploading.')
   }
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { status: 'uploaded' },
   })
@@ -420,7 +420,7 @@ export async function completeSourceUpload(
 }
 
 export async function failSourceUpload(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
   })
 
@@ -432,7 +432,7 @@ export async function failSourceUpload(userId: string, reelId: string) {
     return { id: reel.id, status: reel.status }
   }
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { status: 'failed' },
   })
@@ -441,7 +441,7 @@ export async function failSourceUpload(userId: string, reelId: string) {
 }
 
 export async function approveReel(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     include: {
       versions: {
@@ -465,7 +465,7 @@ export async function approveReel(userId: string, reelId: string) {
     throw new ServiceError('FAILED_PRECONDITION', 'Reel has no version yet.')
   }
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { status: 'processing' },
   })
@@ -498,7 +498,7 @@ export async function submitRevisionBatch(userId: string, reelId: string) {
     data: { status: 'in_progress' },
   })
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { status: 'processing' },
   })
@@ -547,7 +547,7 @@ export async function createPin(
 }
 
 export async function softDeleteReel(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
   })
 
@@ -555,7 +555,7 @@ export async function softDeleteReel(userId: string, reelId: string) {
     throw new ServiceError('NOT_FOUND', 'Reel not found.')
   }
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { deletedAt: new Date() },
   })
@@ -564,7 +564,7 @@ export async function softDeleteReel(userId: string, reelId: string) {
 }
 
 export async function restoreReel(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: { not: null } },
   })
 
@@ -572,7 +572,7 @@ export async function restoreReel(userId: string, reelId: string) {
     throw new ServiceError('NOT_FOUND', 'Reel not found.')
   }
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: reelId },
     data: { deletedAt: null },
   })
@@ -581,7 +581,7 @@ export async function restoreReel(userId: string, reelId: string) {
 }
 
 export async function forceDeleteReel(userId: string, reelId: string) {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: { not: null } },
   })
 
@@ -589,7 +589,7 @@ export async function forceDeleteReel(userId: string, reelId: string) {
     throw new ServiceError('NOT_FOUND', 'Reel not found.')
   }
 
-  await prisma.reel.delete({
+  await prisma.legacyReel.delete({
     where: { id: reelId },
   })
 

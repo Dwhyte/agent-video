@@ -6,7 +6,7 @@ vi.mock('../../lib/broadcast', () => ({
 }))
 
 const prismaMock = vi.hoisted(() => ({
-  reel: {
+  legacyReel: {
     findFirst: vi.fn(),
   },
   conversation: {
@@ -45,7 +45,7 @@ describe('addCaptionRevision', () => {
       locked: [],
     })
 
-    prismaMock.reel.findFirst.mockResolvedValue({
+    prismaMock.legacyReel.findFirst.mockResolvedValue({
       id: 'reel-1',
       userId: 'user-1',
       status: 'uploaded',

@@ -1,0 +1,129 @@
+enum NoteSendMode {
+  batch
+  immediate
+}
+
+enum ReelKeyword {
+  BRAINER
+  BUILD
+  PLAN
+  SALES
+}
+
+enum CheckStatus {
+  open
+  sent
+  replied
+}
+
+enum ReviewBatchStatus {
+  queued
+  sending
+  failed
+  working
+  delivered
+}
+
+enum ReviewStep {
+  pending
+  checking
+  done
+  missed
+}
+
+enum ReviewDeliveryMode {
+  mcp
+  webhook
+}
+
+model Check {
+  id              String         @id @default(uuid())
+  userId          String         @map("user_id") @db.Uuid
+  reelId          String         @map("reel_id")
+  takeId          String         @map("take_id")
+  timeSeconds     Float          @map("time_seconds")
+  body            String
+  status          CheckStatus    @default(open)
+  reply           String?
+  repliedAt       DateTime?      @map("replied_at")
+  disputedAt      DateTime?      @map("disputed_at")
+  recheckedAt     DateTime?      @map("rechecked_at")
+  reviewBatchId   String?        @map("review_batch_id")
+  parentCheckId   String?        @map("parent_check_id")
+  reviewStep      ReviewStep?    @map("review_step")
+  reviewWasMissed Boolean        @default(false) @map("review_was_missed")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reel            Reel           @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  take            Take           @relation(fields: [takeId], references: [id], onDelete: Cascade)
+  reviewBatch     ReviewBatch?   @relation(fields: [reviewBatchId], references: [id], onDelete: SetNull)
+  parent          Check?         @relation("CheckFollowups", fields: [parentCheckId], references: [id], onDelete: SetNull)
+  followups       Check[]        @relation("CheckFollowups")
+  footageUsages   FootageUsage[]
+
+  @@index([takeId, timeSeconds])
+  @@index([reviewBatchId, status])
+  @@map("checks")
+}
+
+model ReviewBatch {
+  id                String             @id @default(uuid())
+  userId            String             @map("user_id") @db.Uuid
+  projectId         String             @map("project_id")
+  sourceTakeId      String             @map("source_take_id")
+  resultTakeId      String?            @map("result_take_id")
+  agentName         String             @map("agent_name")
+  status            ReviewBatchStatus  @default(queued)
+  agentConnectionId String?            @map("agent_connection_id")
+  agentKind         McpConnectionKind? @map("agent_kind")
+  deliveryMode      ReviewDeliveryMode @map("delivery_mode")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceTake        Take               @relation("ReviewSource", fields: [sourceTakeId], references: [id], onDelete: Cascade)
+  resultTake        Take?              @relation("ReviewResult", fields: [resultTakeId], references: [id], onDelete: SetNull)
+  agentConnection   McpToken?          @relation(fields: [agentConnectionId], references: [id], onDelete: SetNull)
+  checks            Check[]
+
+  @@index([userId, projectId, status])
+  @@map("review_batches")
+}
+
+model LibraryAsset {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id") @db.Uuid
+  filename        String
+  mediaType       String   @map("media_type")
+  originalR2Key   String   @map("original_r2_key")
+  durationSeconds Float?   @map("duration")
+  width           Int?
+  height          Int?
+  sizeBytes       BigInt   @map("file_size")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("library_assets")
+}
+
+model FootageUsage {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id") @db.Uuid
+  footageTakeId String   @map("footage_take_id")
+  renderTakeId  String   @map("render_take_id")
+  checkId       String?  @map("check_id")
+  timeSeconds   Float    @map("time_seconds")
+  context       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  footageTake   Take     @relation("UsageFootage", fields: [footageTakeId], references: [id], onDelete: Cascade)
+  renderTake    Take     @relation("UsageRender", fields: [renderTakeId], references: [id], onDelete: Cascade)
+  check         Check?   @relation(fields: [checkId], references: [id], onDelete: SetNull)
+
+  @@index([renderTakeId, footageTakeId, createdAt])
+  @@map("footage_usages")
+}

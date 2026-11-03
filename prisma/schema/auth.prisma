@@ -9,11 +9,18 @@ model User {
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  reels           Reel[]
-  assets          Asset[]
-  conversations   Conversation[]
-  studioProjects  StudioProject[]
-  mcpTokens       McpToken[]
+  legacyReels    LegacyReel[]
+  assets         Asset[]
+  conversations  Conversation[]
+  projects       Project[]
+  mcpTokens      McpToken[]
+  checks         Check[]
+  reviewBatches  ReviewBatch[]
+  libraryAssets  LibraryAsset[]
+  footageUsages  FootageUsage[]
+  noteSendMode   NoteSendMode   @default(batch) @map("note_send_mode")
+  grokWebhookUrl String?        @map("grok_webhook_url")
+  grokWebhookKey String?        @map("grok_webhook_key")
 
   @@map("users")
 }

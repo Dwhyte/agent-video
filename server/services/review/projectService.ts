@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto'
+import type { Prisma } from '@prisma/client'
+import { prisma } from '../../lib/prisma'
+import { ServiceError } from '../../lib/ServiceError'
+import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
+import { reviewTransaction, notifyReview } from './reviewService'
+
+async function projectForUser(tx: Prisma.TransactionClient, userId: string, projectId: string) {
+  const project = await tx.project.findFirst({ where: { id: projectId, userId } })
+  if (!project) throw new ServiceError('NOT_FOUND', 'Project was not found.')
+  return project
+}
+
+export async function createReviewProject(userId: string, name: string, agentConnectionId?: string | null) {
+  if (!name.trim() || name.trim().length > 255) throw new ServiceError('BAD_USER_INPUT', 'Enter a project name of up to 255 characters.')
+  return reviewTransaction(userId, async tx => {
+    if (agentConnectionId && !await tx.mcpToken.findFirst({ where: { id: agentConnectionId, userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } })) throw new ServiceError('NOT_FOUND', 'Active connection was not found.')
+    return tx.project.create({ data: { userId, name: name.trim(), slug: randomUUID(), agentConnectionId } })
+  })
+}
+
+export async function setProjectAgent(userId: string, projectId: string, connectionId: string) {
+  const result = await reviewTransaction(userId, async tx => {
+    await projectForUser(tx, userId, projectId)
+    const connection = await tx.mcpToken.findFirst({ where: { id: connectionId, userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } })
+    if (!connection) throw new ServiceError('NOT_FOUND', 'Active connection was not found.')
+    return tx.project.update({ where: { id: projectId }, data: { agentConnectionId: connection.id } })
+  })
+  await notifyReview(userId, projectId)
+  return result
+}
+
+export async function projectReview(userId: string, projectId: string) {
+  const project = await prisma.project.findFirst({ where: { id: projectId, userId } })
+  if (!project) throw new ServiceError('NOT_FOUND', 'Project was not found.')
+  const [takes, checks, batches, connections, user] = await Promise.all([
+    prisma.take.findMany({ where: { deletedAt: null, proxyStatus: { not: 'uploading' }, reel: { projectId, deletedAt: null } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    prisma.check.findMany({ where: { userId, take: { deletedAt: null, reel: { projectId, deletedAt: null } } }, orderBy: [{ timeSeconds: 'asc' }, { createdAt: 'asc' }] }),
+    prisma.reviewBatch.findMany({ where: { userId, projectId }, orderBy: { createdAt: 'desc' } }),
+    prisma.mcpToken.findMany({ where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { id: true, name: true, kind: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { noteSendMode: true } }),
+  ])
+  const footage = takes.filter(take => take.role === 'footage' && take.mediaType.startsWith('video/'))
+  const original = footage.find(take => take.id === project.reelTakeId) ?? footage[0]
+  const renders = takes.filter(take => take.role === 'render')
+  const latest = renders.at(-1) ?? original
+  const serialize = async (take: typeof takes[number]) => ({
+    ...take, sizeBytes: Number(take.sizeBytes),
+    coverUrl: take.posterR2Key ? await resolveMediaReadUrl(take.posterR2Key) : take.mediaType.startsWith('image/') ? await resolveMediaReadUrl(take.originalR2Key) : null,
+  })
+  const versions = await Promise.all([...renders.map((take, index) => ({ take, label: `V${index + 1}` })).reverse(), ...(original ? [{ take: original, label: 'Original' }] : [])].map(async ({ take, label }) => ({ ...await serialize(take), label, isLatest: take.id === latest?.id })))
+  const usages = latest?.role === 'render' ? await prisma.footageUsage.findMany({ where: { userId, renderTakeId: latest.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }) : []
+  return {
+    project, versions, latestTakeId: latest?.id ?? null, checks, connections, noteSendMode: user.noteSendMode,
+    assets: await Promise.all(takes.filter(take => take.role === 'footage').map(async take => ({ ...await serialize(take), usage: usages.find(usage => usage.footageTakeId === take.id) ?? null }))),
+    rounds: batches.map(batch => ({ ...batch,
+      notes: checks.filter(check => check.reviewBatchId === batch.id),
+      handoffPrompt: batch.deliveryMode === 'mcp' && ['queued','working'].includes(batch.status)
+        ? `Use the Evie MCP connection to call get_review_batch with review_batch_id ${batch.id}. Process every note, report progress and replies, then upload and link the finished render.` : null,
+    })),
+  }
+}
+
+export async function changeProjectReel(userId: string, projectId: string, takeId: string, kind: 'cover' | 'original') {
+  const project = await reviewTransaction(userId, async tx => {
+    await projectForUser(tx, userId, projectId)
+    const take = await tx.take.findFirst({ where: { id: takeId, deletedAt: null, reel: { projectId, deletedAt: null } } })
+    if (!take || (kind === 'original' && (take.role !== 'footage' || !take.mediaType.startsWith('video/')))) throw new ServiceError('NOT_FOUND', 'Suitable take was not found in this project.')
+    return tx.project.update({ where: { id: projectId }, data: kind === 'cover' ? { coverTakeId: takeId } : { reelTakeId: takeId } })
+  })
+  await notifyReview(userId, projectId)
+  return project
+}
+
+export async function deleteProjectTakes(userId: string, projectId: string, takeIds: string[]) {
+  await reviewTransaction(userId, async tx => {
+    await projectForUser(tx, userId, projectId)
+    const unique = [...new Set(takeIds)]
+    const takes = await tx.take.findMany({ where: { id: { in: unique }, deletedAt: null, reel: { projectId, deletedAt: null } } })
+    if (takes.length !== unique.length) throw new ServiceError('NOT_FOUND', 'Take was not found in this project.')
+    await tx.project.updateMany({ where: { id: projectId, coverTakeId: { in: unique } }, data: { coverTakeId: null } })
+    await tx.project.updateMany({ where: { id: projectId, reelTakeId: { in: unique } }, data: { reelTakeId: null } })
+    await tx.take.updateMany({ where: { id: { in: unique } }, data: { deletedAt: new Date() } })
+  })
+  await notifyReview(userId, projectId)
+  return { deleted: true }
+}
+
+export async function moveProjectTakes(userId: string, projectId: string, targetProjectId: string, takeIds: string[]) {
+  if (projectId === targetProjectId) throw new ServiceError('BAD_USER_INPUT', 'Choose a different project.')
+  await reviewTransaction(userId, async tx => {
+    await projectForUser(tx, userId, projectId)
+    await projectForUser(tx, userId, targetProjectId)
+    const destination = await tx.reel.findFirst({ where: { projectId: targetProjectId, deletedAt: null }, orderBy: { updatedAt: 'desc' } })
+    if (!destination) throw new ServiceError('FAILED_PRECONDITION', 'The destination project has no reel.')
+    const unique = [...new Set(takeIds)]
+    const takes = await tx.take.findMany({ where: { id: { in: unique }, deletedAt: null, reel: { projectId, deletedAt: null } } })
+    if (takes.length !== unique.length) throw new ServiceError('NOT_FOUND', 'Take was not found in this project.')
+    // Review source/result links must stay within the project that owns the round.
+    if (await tx.reviewBatch.count({ where: { OR: [{ sourceTakeId: { in: unique } }, { resultTakeId: { in: unique } }] } })) throw new ServiceError('FAILED_PRECONDITION', 'Takes used by a review round cannot be moved.')
+    await tx.project.updateMany({ where: { id: projectId, coverTakeId: { in: unique } }, data: { coverTakeId: null } })
+    await tx.project.updateMany({ where: { id: projectId, reelTakeId: { in: unique } }, data: { reelTakeId: null } })
+    await tx.check.updateMany({ where: { takeId: { in: unique }, userId }, data: { reelId: destination.id } })
+    await tx.take.updateMany({ where: { id: { in: unique } }, data: { reelId: destination.id } })
+  })
+  await Promise.all([notifyReview(userId, projectId), notifyReview(userId, targetProjectId)])
+  return { moved: true }
+}
+
+export async function trashReel(userId: string, reelId: string, restore = false) {
+  const reel = await reviewTransaction(userId, async tx => {
+    const reel = await tx.reel.findFirst({ where: { id: reelId, project: { userId } } })
+    if (!reel) throw new ServiceError('NOT_FOUND', 'Reel was not found.')
+    return tx.reel.update({ where: { id: reel.id }, data: { deletedAt: restore ? null : new Date() } })
+  })
+  await notifyReview(userId, reel.projectId)
+  return reel
+}

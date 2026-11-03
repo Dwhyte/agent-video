@@ -17,12 +17,12 @@ export default defineMcpTool({
         const result = await getOriginalUrl(actor.userId, take_id)
         const take = await prisma.take.findUnique({
           where: { id: take_id },
-          select: { studioReelId: true },
+          select: { reelId: true },
         })
 
         return {
           result: { url: result.url, kind: 'original' as const },
-          reelId: take?.studioReelId,
+          reelId: take?.reelId,
           takeId: take_id,
         }
       })

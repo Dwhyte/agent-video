@@ -130,7 +130,7 @@ export const ingestSourceClipTask = task({
       where: { id: payload.runId, reelId: payload.reelId },
     })
 
-    const reel = await prisma.reel.findUnique({
+    const reel = await prisma.legacyReel.findUnique({
       where: { id: payload.reelId },
     })
 

@@ -1,4 +1,4 @@
-import type { Reel } from '@prisma/client'
+import type { LegacyReel as Reel } from '@prisma/client'
 
 const STUB_HEADLINE = 'Applying signature…'
 

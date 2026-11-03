@@ -17,7 +17,7 @@ async function advanceToReading(input: {
   userId: string
   headline?: string | null
 }): Promise<Run> {
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: input.run.reelId },
     data: { status: 'processing' },
   })
@@ -57,7 +57,7 @@ export const startIngestTask = task({
   id: 'start-ingest',
   maxDuration: 3600,
   run: async (payload: { reelId: string; runId: string }) => {
-    const reel = await prisma.reel.findUnique({
+    const reel = await prisma.legacyReel.findUnique({
       where: { id: payload.reelId },
       include: {
         sourceClips: {

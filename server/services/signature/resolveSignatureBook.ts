@@ -1,4 +1,4 @@
-import type { Reel, SignatureBook } from '@prisma/client'
+import type { LegacyReel as Reel, SignatureBook } from '@prisma/client'
 
 import { prisma } from '../../lib/prisma'
 

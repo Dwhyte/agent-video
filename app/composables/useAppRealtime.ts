@@ -1,3 +1,6 @@
+import { useQueryCache } from '@pinia/colada'
+import { REVIEW_KEYS } from '~/features/review/queries'
+import { STUDIO_KEYS } from '~/features/studio/queries'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
 import { useMe } from '~/features/auth/queries'
@@ -19,6 +22,11 @@ function mapSubscribeStatus(status: string): RealtimeConnectionStatus {
 
 export function useAppRealtime(): void {
   const supabase = useSupabaseClient()
+  const queryCache = useQueryCache()
+  const refreshReview = () => {
+    void queryCache.invalidateQueries({ key: REVIEW_KEYS.root })
+    void queryCache.invalidateQueries({ key: STUDIO_KEYS.root })
+  }
   const { data: user } = useMe()
   const workspaceRuns = useWorkspaceRunsStore()
   const realtime = useRealtimeStore()
@@ -55,6 +63,8 @@ export function useAppRealtime(): void {
           workspaceRuns.applyBroadcast(message.payload as ReelRunBroadcastPayload)
         },
       )
+      .on('broadcast', { event: 'ProjectReviewUpdated' }, refreshReview)
+      .on('broadcast', { event: 'TakeUpdated' }, refreshReview)
       .subscribe((status) => {
         realtime.setConnectionStatus(mapSubscribeStatus(status))
       })

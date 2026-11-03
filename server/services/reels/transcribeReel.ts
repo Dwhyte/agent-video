@@ -22,7 +22,7 @@ export async function startTranscribe(
     )
   }
 
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     include: {
       sourceClips: {

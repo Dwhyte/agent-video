@@ -8,7 +8,7 @@ export async function findActorBySecret(secret: string): Promise<McpActor | null
     where: { secretHash: hashSecret(secret) },
   })
 
-  if (!token || token.revokedAt) {
+  if (!token || token.revokedAt || (token.expiresAt && token.expiresAt <= new Date())) {
     return null
   }
 
@@ -26,7 +26,7 @@ export async function findActorBySecret(secret: string): Promise<McpActor | null
 
 export async function listMcpTokens(userId: string) {
   const tokens = await prisma.mcpToken.findMany({
-    where: { userId, revokedAt: null },
+    where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     orderBy: { createdAt: 'desc' },
   })
 

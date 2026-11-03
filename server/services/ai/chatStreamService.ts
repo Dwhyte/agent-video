@@ -78,7 +78,7 @@ async function assertReelAccessible(
     return
   }
 
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     select: { id: true },
   })

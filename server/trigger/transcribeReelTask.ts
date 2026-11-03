@@ -46,7 +46,7 @@ export const transcribeReelTask = task({
     factor: 2,
   },
   run: async (payload: { reelId: string; userId: string; runId?: string }) => {
-    const reel = await prisma.reel.findFirst({
+    const reel = await prisma.legacyReel.findFirst({
       where: {
         id: payload.reelId,
         userId: payload.userId,

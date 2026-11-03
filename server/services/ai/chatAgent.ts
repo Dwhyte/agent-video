@@ -1,4 +1,4 @@
-import type { Reel } from '@prisma/client'
+import type { LegacyReel as Reel } from '@prisma/client'
 import { generateText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 
@@ -66,7 +66,7 @@ export async function loadReelContext(
   userId: string,
   reelId: string,
 ): Promise<string | null> {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     select: {
       id: true,

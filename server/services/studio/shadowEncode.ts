@@ -29,6 +29,7 @@ const ENCODE_INPUT_URL_EXPIRY_SECONDS = 14_400
 export type ShadowEncodeTakeInput = {
   originalR2Key: string
   proxyR2Key: string
+  posterR2Key?: string
 }
 
 export type ShadowEncodeResult = {
@@ -36,6 +37,7 @@ export type ShadowEncodeResult = {
   width: number
   height: number
   outputBytes: number
+  posterR2Key: string | null
 }
 
 const LOCAL_FFMPEG_CANDIDATES = [
@@ -244,7 +246,19 @@ export async function runShadowEncodeForTake(
       'video/mp4',
     )
 
+    let posterR2Key: string | null = null
+    if (take.posterR2Key) {
+      try {
+        const posterPath = join(workDir, 'poster.jpg')
+        await execFileAsync(resolveFfmpegPath(), ['-y', '-ss', String(Math.min(1, Math.max(0, probe.durationSeconds / 2))), '-i', outputPath, '-frames:v', '1', '-q:v', '3', posterPath], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 })
+        await uploadObjectFromPath(take.posterR2Key, posterPath, 'image/jpeg')
+        posterR2Key = take.posterR2Key
+      } catch {
+        console.warn('[shadow] Poster generation failed', { storageKey: take.posterR2Key })
+      }
+    }
     return {
+      posterR2Key,
       durationSeconds: probe.durationSeconds,
       width: probe.width,
       height: probe.height,

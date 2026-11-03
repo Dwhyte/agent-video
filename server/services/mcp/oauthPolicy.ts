@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { MCP_SCOPE, GROK_OAUTH_CLIENT_ID } from './mcpIdentity'
+import { MCP_SCOPE } from './mcpIdentity'
+import { oauthClientKind } from './oauthClientRegistry'
 
 export type PendingOauth = {
   clientId: string
@@ -43,9 +44,7 @@ export function redirectUriIsAllowed(redirectUri: string): boolean {
 }
 
 export function clientIdIsAllowed(clientId: string, configuredClientId: string): boolean {
-  const allowed = [configuredClientId, GROK_OAUTH_CLIENT_ID].filter((value) => value !== '')
-
-  return allowed.includes(clientId)
+  return oauthClientKind(clientId, configuredClientId) !== null
 }
 
 export function scopeIsAllowed(scope: string): boolean {

@@ -13,7 +13,7 @@ export async function recordAgentCall(input: {
   let takeId = input.takeId ?? null
 
   if (reelId) {
-    const reel = await prisma.studioReel.findUnique({ where: { id: reelId }, select: { id: true } })
+    const reel = await prisma.reel.findUnique({ where: { id: reelId }, select: { id: true } })
 
     if (!reel) {
       reelId = null

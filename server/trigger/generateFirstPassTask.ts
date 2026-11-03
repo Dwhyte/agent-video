@@ -41,7 +41,7 @@ async function advanceRun(input: {
     },
   })
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: input.run.reelId },
     data: { status: reelStatus },
   })
@@ -70,7 +70,7 @@ async function failRun(run: Run, userId: string): Promise<void> {
     },
   })
 
-  await prisma.reel.update({
+  await prisma.legacyReel.update({
     where: { id: run.reelId },
     data: { status: 'failed' },
   })
@@ -89,7 +89,7 @@ async function failRun(run: Run, userId: string): Promise<void> {
 export const generateFirstPassTask = task({
   id: 'generate-first-pass',
   run: async (payload: { reelId: string; runId: string }) => {
-    const reel = await prisma.reel.findUnique({
+    const reel = await prisma.legacyReel.findUnique({
       where: { id: payload.reelId },
       include: {
         sourceClips: {
@@ -190,7 +190,7 @@ export const generateFirstPassTask = task({
             },
           })
 
-          await tx.reel.update({
+          await tx.legacyReel.update({
             where: { id: reel.id },
             data: { status: 'ready' },
           })
@@ -211,7 +211,7 @@ export const generateFirstPassTask = task({
           },
         })
 
-        await tx.reel.update({
+        await tx.legacyReel.update({
           where: { id: reel.id },
           data: { status: 'ready' },
         })
@@ -436,7 +436,7 @@ export const reviseFromPinsTask = task({
         })
       }
 
-      await tx.reel.update({
+      await tx.legacyReel.update({
         where: { id: version.reelId },
         data: { status: 'ready' },
       })

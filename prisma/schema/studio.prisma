@@ -1,9 +1,15 @@
-enum StudioReelStatus {
+enum ReviewReelStatus {
   draft
   ready
   approved
   filmed
   posted
+  uploading
+  uploaded
+  processing
+  failed
+
+  @@map("StudioReelStatus")
 }
 
 enum StudioPhase {
@@ -27,30 +33,38 @@ enum TakeRole {
   render
 }
 
-model StudioProject {
-  id        String   @id @default(cuid())
+model Project {
+  id        String   @id @default(uuid())
   userId    String   @map("user_id") @db.Uuid
   slug      String
   name      String
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reels StudioReel[]
+  tags              String[]      @default([])
+  agentConnectionId String?       @map("agent_connection_id")
+  coverTakeId       String?       @map("cover_take_id")
+  reelTakeId        String?       @map("reel_take_id")
+  agentConnection   McpToken?     @relation(fields: [agentConnectionId], references: [id], onDelete: SetNull)
+  coverTake         Take?         @relation("ProjectCover", fields: [coverTakeId], references: [id], onDelete: SetNull)
+  reelTake          Take?         @relation("ProjectOriginal", fields: [reelTakeId], references: [id], onDelete: SetNull)
+  reviewBatches     ReviewBatch[]
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reels             Reel[]
 
   @@unique([userId, slug])
   @@index([userId, updatedAt(sort: Desc)])
-  @@map("studio_projects")
+  @@map("projects")
 }
 
-model StudioReel {
-  id                  String           @id @default(cuid())
+model Reel {
+  id                  String           @id @default(uuid())
   projectId           String           @map("project_id")
   slug                String
   name                String?
   phase               StudioPhase?
   step                Int?
-  status              StudioReelStatus @default(draft)
+  status              ReviewReelStatus @default(draft)
   scheduledFor        DateTime?        @map("scheduled_for") @db.Date
   script              String?
   lengthTargetSeconds Int?             @map("length_target_seconds")
@@ -59,18 +73,24 @@ model StudioReel {
   createdAt           DateTime         @default(now()) @map("created_at")
   updatedAt           DateTime         @updatedAt @map("updated_at")
 
-  project StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  takes   Take[]
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  takes         Take[]
+  keyword       ReelKeyword?
+  tags          String[]     @default([])
+  prompt        String?
+  rawFootageKey String?      @map("raw_footage_key")
+  deletedAt     DateTime?    @map("deleted_at")
+  checks        Check[]
 
   @@unique([projectId, slug])
   @@unique([projectId, phase, step])
   @@index([projectId, scheduledFor])
-  @@map("studio_reels")
+  @@map("reels")
 }
 
 model Take {
-  id              String          @id @default(cuid())
-  studioReelId    String          @map("studio_reel_id")
+  id              String          @id @default(uuid())
+  reelId          String          @map("reel_id")
   role            TakeRole        @default(footage)
   filename        String
   mediaType       String          @map("media_type")
@@ -85,8 +105,19 @@ model Take {
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
 
-  studioReel StudioReel @relation(fields: [studioReelId], references: [id], onDelete: Cascade)
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
 
-  @@index([studioReelId, createdAt])
+  posterR2Key         String?        @map("poster_r2_key")
+  shadowAttempt       Int            @default(0) @map("shadow_attempt")
+  deletedAt           DateTime?      @map("deleted_at")
+  checks              Check[]
+  coverForProjects    Project[]      @relation("ProjectCover")
+  originalForProjects Project[]      @relation("ProjectOriginal")
+  sourceBatches       ReviewBatch[]  @relation("ReviewSource")
+  resultBatches       ReviewBatch[]  @relation("ReviewResult")
+  footageUsages       FootageUsage[] @relation("UsageFootage")
+  renderUsages        FootageUsage[] @relation("UsageRender")
+
+  @@index([reelId, createdAt])
   @@map("takes")
 }

@@ -25,7 +25,7 @@ export async function loadReelFootageSummary(reelId: string): Promise<{
   totalSeconds: number
   name: string
 }> {
-  const reel = await prisma.reel.findUnique({
+  const reel = await prisma.legacyReel.findUnique({
     where: { id: reelId },
     select: {
       name: true,

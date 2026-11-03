@@ -41,7 +41,7 @@ async function findOwnedReel(
   userId: string,
   reelId: string,
 ) {
-  return prisma.reel.findFirst({
+  return prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     include: reelLookupInclude,
   })
@@ -78,7 +78,7 @@ async function resolveOwnedReel(
     return exact
   }
 
-  const byName = await prisma.reel.findFirst({
+  const byName = await prisma.legacyReel.findFirst({
     where: {
       userId,
       deletedAt: null,
@@ -93,7 +93,7 @@ async function resolveOwnedReel(
   }
 
   if (reelRef.length >= 8) {
-    return prisma.reel.findFirst({
+    return prisma.legacyReel.findFirst({
       where: {
         userId,
         deletedAt: null,
@@ -226,7 +226,7 @@ export async function updateCaptionPositionRevision(
   userId: string,
   input: UpdateCaptionPositionInput,
 ): Promise<AddCaptionResult> {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: input.reelId, userId, deletedAt: null },
     select: {
       id: true,

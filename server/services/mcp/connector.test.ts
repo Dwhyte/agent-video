@@ -41,6 +41,7 @@ describe('reel scoping', () => {
     expect(sprintReelFilter('user-a')).toEqual({
       slug: { not: '' },
       project: { userId: 'user-a' },
+      deletedAt: null,
     })
   })
 })

@@ -33,7 +33,7 @@ export async function applyMappedPinRevision(
     note?: string | null
   },
 ): Promise<ApplyMappedPinResult> {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: input.reelId, userId, deletedAt: null },
     include: {
       sourceClips: {

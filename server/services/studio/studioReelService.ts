@@ -1,5 +1,6 @@
-import { tasks } from '@trigger.dev/sdk'
-import type { StudioPhase, StudioReelStatus, TakeProxyStatus } from '@prisma/client'
+import { tasks, idempotencyKeys } from '@trigger.dev/sdk'
+import { publishTakeUpdated } from '../review/takeUpdates'
+import type { StudioPhase, ReviewReelStatus, TakeProxyStatus } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { slugifySegment, slugifyTitle } from '../../lib/slugify'
@@ -58,7 +59,7 @@ async function uniqueProjectSlug(userId: string, base: string): Promise<string> 
   let n = 2
 
   while (
-    await prisma.studioProject.findUnique({
+    await prisma.project.findUnique({
       where: { userId_slug: { userId, slug: candidate } },
     })
   ) {
@@ -74,7 +75,7 @@ async function uniqueReelSlug(projectId: string, base: string): Promise<string> 
   let n = 2
 
   while (
-    await prisma.studioReel.findUnique({
+    await prisma.reel.findUnique({
       where: { projectId_slug: { projectId, slug: candidate } },
     })
   ) {
@@ -86,13 +87,13 @@ async function uniqueReelSlug(projectId: string, base: string): Promise<string> 
 }
 
 async function nextGeneratedReelSlug(projectId: string): Promise<string> {
-  const count = await prisma.studioReel.count({ where: { projectId } })
+  const count = await prisma.reel.count({ where: { projectId } })
 
   let candidate = `reel-${count + 1}`
   let n = count + 1
 
   while (
-    await prisma.studioReel.findUnique({
+    await prisma.reel.findUnique({
       where: { projectId_slug: { projectId, slug: candidate } },
     })
   ) {
@@ -104,7 +105,7 @@ async function nextGeneratedReelSlug(projectId: string): Promise<string> {
 }
 
 export async function ensureInboxProject(userId: string) {
-  const existing = await prisma.studioProject.findUnique({
+  const existing = await prisma.project.findUnique({
     where: { userId_slug: { userId, slug: INBOX_PROJECT_SLUG } },
   })
 
@@ -112,7 +113,7 @@ export async function ensureInboxProject(userId: string) {
     return existing
   }
 
-  return prisma.studioProject.create({
+  return prisma.project.create({
     data: {
       userId,
       slug: INBOX_PROJECT_SLUG,
@@ -122,7 +123,7 @@ export async function ensureInboxProject(userId: string) {
 }
 
 async function getProjectForUser(userId: string, projectSlug: string) {
-  const project = await prisma.studioProject.findUnique({
+  const project = await prisma.project.findUnique({
     where: { userId_slug: { userId, slug: projectSlug } },
   })
 
@@ -139,12 +140,12 @@ async function getReelForUser(
   reelSlug: string,
 ) {
   const project = await getProjectForUser(userId, projectSlug)
-  const reel = await prisma.studioReel.findUnique({
+  const reel = await prisma.reel.findUnique({
     where: { projectId_slug: { projectId: project.id, slug: reelSlug } },
-    include: { project: true, takes: { orderBy: { createdAt: 'asc' } } },
+    include: { project: true, takes: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } } },
   })
 
-  if (!reel || reel.project.userId !== userId) {
+  if (!reel || reel.deletedAt || reel.project.userId !== userId) {
     throw new ServiceError('NOT_FOUND', `Reel "${reelSlug}" was not found.`)
   }
 
@@ -155,13 +156,13 @@ async function getTakeForUser(userId: string, takeId: string) {
   const take = await prisma.take.findUnique({
     where: { id: takeId },
     include: {
-      studioReel: {
+      reel: {
         include: { project: true },
       },
     },
   })
 
-  if (!take || take.studioReel.project.userId !== userId) {
+  if (!take || take.deletedAt || take.reel.deletedAt || take.reel.project.userId !== userId) {
     throw new ServiceError('NOT_FOUND', 'Take was not found.')
   }
 
@@ -220,7 +221,7 @@ export type SerializedStudioReel = {
   name: string | null
   phase: StudioPhase | null
   step: number | null
-  status: StudioReelStatus
+  status: ReviewReelStatus
   scheduledFor: Date | null
   takes: SerializedTake[]
   createdAt: Date
@@ -233,7 +234,7 @@ export function serializeStudioReel(reel: {
   name: string | null
   phase: StudioPhase | null
   step: number | null
-  status: StudioReelStatus
+  status: ReviewReelStatus
   scheduledFor: Date | null
   createdAt: Date
   updatedAt: Date
@@ -256,7 +257,7 @@ export function serializeStudioReel(reel: {
 }
 
 export async function listProjects(userId: string) {
-  return prisma.studioProject.findMany({
+  return prisma.project.findMany({
     where: { userId },
     orderBy: { updatedAt: 'desc' },
   })
@@ -270,7 +271,7 @@ export async function createProject(
     ? await uniqueProjectSlug(userId, input.slug)
     : await uniqueProjectSlug(userId, input.name)
 
-  return prisma.studioProject.create({
+  return prisma.project.create({
     data: {
       userId,
       slug,
@@ -289,14 +290,15 @@ export async function listReels(
       ? await ensureInboxProject(userId)
       : await getProjectForUser(userId, projectSlug)
 
-  const reels = await prisma.studioReel.findMany({
+  const reels = await prisma.reel.findMany({
     where: {
       projectId: project.id,
+      deletedAt: null,
       ...(phase ? { phase } : {}),
     },
     include: {
       project: true,
-      takes: { orderBy: { createdAt: 'asc' } },
+      takes: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
     },
     orderBy: [{ scheduledFor: 'asc' }, { createdAt: 'desc' }],
   })
@@ -319,7 +321,7 @@ export async function createReel(
     ? await uniqueReelSlug(project.id, trimmedName)
     : await nextGeneratedReelSlug(project.id)
 
-  const reel = await prisma.studioReel.create({
+  const reel = await prisma.reel.create({
     data: {
       projectId: project.id,
       slug,
@@ -331,7 +333,7 @@ export async function createReel(
     },
   })
 
-  await prisma.studioProject.update({
+  await prisma.project.update({
     where: { id: project.id },
     data: { updatedAt: new Date() },
   })
@@ -356,7 +358,7 @@ export async function beginRawUpload(
   const reel = await getReelForUser(userId, input.projectSlug, input.reelSlug)
   const take = await prisma.take.create({
     data: {
-      studioReelId: reel.id,
+      reelId: reel.id,
       filename: input.filename,
       mediaType: input.mediaType,
       sizeBytes: BigInt(input.sizeBytes),
@@ -387,7 +389,9 @@ export async function beginRawUpload(
 }
 
 async function queueCreateShadow(takeId: string) {
-  await tasks.trigger('create-shadow', { takeId })
+  const take = await prisma.take.findUniqueOrThrow({ where: { id: takeId } })
+  const key = await idempotencyKeys.create(`shadow-${takeId}-${take.shadowAttempt}`, { scope: 'global' })
+  await tasks.trigger('create-shadow', { takeId, shadowAttempt: take.shadowAttempt }, { idempotencyKey: key })
 }
 
 export async function completeRawUpload(userId: string, takeId: string) {
@@ -400,6 +404,8 @@ export async function completeRawUpload(userId: string, takeId: string) {
     )
   }
 
+  if (!await uploadObjectExists(take.originalR2Key)) throw new ServiceError('FAILED_PRECONDITION', 'Uploaded file was not found in storage.')
+
   const isVideo = take.mediaType.startsWith('video/')
 
   if (isVideo) {
@@ -408,6 +414,7 @@ export async function completeRawUpload(userId: string, takeId: string) {
       data: { proxyStatus: 'pending', encodeError: null },
     })
 
+    await publishTakeUpdated(updated.id)
     await queueCreateShadow(updated.id)
 
     return serializeTake(updated)
@@ -418,6 +425,7 @@ export async function completeRawUpload(userId: string, takeId: string) {
     data: { proxyStatus: 'skipped', encodeError: null },
   })
 
+  await publishTakeUpdated(updated.id)
   return serializeTake(updated)
 }
 
@@ -517,21 +525,23 @@ export async function retryShadow(userId: string, takeId: string) {
     throw new ServiceError('BAD_USER_INPUT', 'Shadow encode applies to video only.')
   }
 
-  if (take.proxyStatus === 'uploading') {
+  if (!['failed', 'pending'].includes(take.proxyStatus)) {
     throw new ServiceError(
       'FAILED_PRECONDITION',
-      'Finish the upload before retrying shadow encode.',
+      'This take is not eligible for shadow retry.',
     )
   }
 
   const updated = await prisma.take.update({
-    where: { id: take.id },
+    where: { id: take.id, shadowAttempt: take.shadowAttempt, proxyStatus: { in: ['failed', 'pending'] } },
     data: {
       proxyStatus: 'pending',
+      shadowAttempt: { increment: 1 },
       encodeError: null,
     },
   })
 
+  await publishTakeUpdated(updated.id)
   await queueCreateShadow(updated.id)
 
   return serializeTake(updated)
@@ -591,14 +601,15 @@ export function sprintReelFilter(userId: string) {
   return {
     slug: { not: '' as const },
     project: { userId },
+    deletedAt: null,
   }
 }
 
 export async function listSprintReels(userId: string) {
-  const reels = await prisma.studioReel.findMany({
+  const reels = await prisma.reel.findMany({
     where: sprintReelFilter(userId),
     include: {
-      takes: true,
+      takes: { where: { deletedAt: null } },
     },
     orderBy: { updatedAt: 'desc' },
   })
@@ -619,9 +630,9 @@ export async function listSprintReels(userId: string) {
 }
 
 export async function listTakesForReel(userId: string, reelId: string) {
-  const reel = await prisma.studioReel.findFirst({
-    where: { id: reelId, project: { userId } },
-    include: { takes: { orderBy: { createdAt: 'asc' } } },
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, deletedAt: null, project: { userId } },
+    include: { takes: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } } },
   })
 
   if (!reel) {
@@ -641,15 +652,15 @@ export async function listTakesForReel(userId: string, reelId: string) {
       height: take.height,
       fileSize: sizeBytesToNumber(take.sizeBytes),
       encodeError: take.encodeError,
-      shadowAttempt: 0,
+      shadowAttempt: take.shadowAttempt,
       createdAt: iso(take.createdAt),
     })),
   }
 }
 
 async function getReelByIdForUser(userId: string, reelId: string) {
-  const reel = await prisma.studioReel.findFirst({
-    where: { id: reelId, project: { userId } },
+  const reel = await prisma.reel.findFirst({
+    where: { id: reelId, deletedAt: null, project: { userId } },
     include: { project: true },
   })
 
@@ -786,37 +797,16 @@ export async function completeRenderUpload(
   refuseMissingRenderObject(await uploadObjectExists(input.storageKey))
 
   const existing = await prisma.take.findFirst({
-    where: { id: input.takeId, studioReelId: reel.id },
+    where: { id: input.takeId, reelId: reel.id },
   })
 
-  const take = existing
-    ? await prisma.take.update({
-        where: { id: existing.id },
-        data: {
-          role: 'render',
-          filename: input.filename,
-          mediaType: RENDER_CONTENT_TYPE,
-          sizeBytes: BigInt(input.sizeBytes),
-          originalR2Key: input.storageKey,
-          proxyStatus: 'pending',
-          encodeError: null,
-        },
-      })
-    : await prisma.take.create({
-        data: {
-          id: input.takeId,
-          studioReelId: reel.id,
-          role: 'render',
-          filename: input.filename,
-          mediaType: RENDER_CONTENT_TYPE,
-          sizeBytes: BigInt(input.sizeBytes),
-          originalR2Key: input.storageKey,
-          proxyR2Key: studioProxyKey(reel.project.slug, reel.slug, input.takeId),
-          proxyStatus: 'pending',
-        },
-      })
-
-  await queueCreateShadow(take.id)
+  if (!existing || existing.deletedAt || existing.role !== 'render' || existing.originalR2Key !== input.storageKey || existing.filename !== input.filename || existing.sizeBytes !== BigInt(input.sizeBytes)) {
+    throw new ServiceError('BAD_USER_INPUT', 'Complete the render upload allocated by begin_render_upload.')
+  }
+  const take = existing.proxyStatus === 'uploading'
+    ? await prisma.take.update({ where: { id: existing.id }, data: { proxyStatus: 'pending', encodeError: null } })
+    : existing
+  if (existing.proxyStatus === 'uploading') await queueCreateShadow(take.id)
 
   const deepLink = takeDeepLink(siteUrl, take.id)
   const original = await getOriginalUrl(userId, take.id)
@@ -847,7 +837,7 @@ export async function getTakePage(userId: string, takeId: string) {
 
   return {
     id: take.id,
-    reelId: take.studioReelId,
+    reelId: take.reelId,
     filename: take.filename,
     mediaType: take.mediaType,
     proxyStatus: take.proxyStatus,

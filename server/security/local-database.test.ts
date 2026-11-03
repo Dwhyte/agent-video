@@ -29,7 +29,8 @@ describe.skipIf(!enabled)('local database access boundaries', () => {
     if (created.error) throw created.error
     userId = created.data.user.id
     await db.user.create({ data: { id: userId, name: 'Security fixture', email } })
-    const reel = await db.reel.create({ data: { userId, rawFootageKey: 'security-test-only' } })
+    const project = await db.project.create({ data: { userId, name: 'Security fixture', slug: randomUUID() } })
+    const reel = await db.reel.create({ data: { projectId: project.id, slug: randomUUID() } })
     reelId = reel.id
     const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_KEY!, { auth: { persistSession: false } })
     const signedIn = await client.auth.signInWithPassword({ email, password })

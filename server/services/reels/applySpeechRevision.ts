@@ -43,7 +43,7 @@ export async function applySpeechRevision(
     clipTranscripts?: ClipTranscriptUpdate[]
   },
 ): Promise<ApplySpeechRevisionResult> {
-  const reel = await prisma.reel.findFirst({
+  const reel = await prisma.legacyReel.findFirst({
     where: { id: reelId, userId, deletedAt: null },
     include: reelLookupInclude,
   })

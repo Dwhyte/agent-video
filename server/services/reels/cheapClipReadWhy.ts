@@ -1,4 +1,4 @@
-import type { Reel, SourceClip } from '@prisma/client'
+import type { LegacyReel as Reel, SourceClip } from '@prisma/client'
 
 import { clipDisplayName } from './clipDisplayName'
 
