@@ -9,8 +9,8 @@
   },
   "scripts": {
     "build": "nuxt build",
-    "dev": "concurrently -k -n nuxt,trigger -c cyan,magenta \"nuxt dev\" \"pnpm trigger:dev\"",
-    "trigger:dev": "prisma generate --schema prisma/schema && trigger dev",
+    "dev": "pnpm supabase:start && pnpm supabase:env && pnpm db:generate && pnpm db:local:deploy && pnpm dev:services",
+    "trigger:dev": "trigger dev start --env-file .env.local",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare && prisma generate --schema prisma/schema",
     "setup:https": "node scripts/setup-https.mjs",
@@ -25,13 +25,14 @@
     "supabase:dashboard": "node scripts/open-supabase-dashboard.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dev:local": "node scripts/with-local-env.mjs pnpm dev",
+    "dev:local": "pnpm dev",
     "db:local:deploy": "node scripts/with-local-env.mjs pnpm db:deploy",
     "supabase:start": "supabase start --runtime native --exclude analytics,functions,storage,pooler --preparation on-demand",
     "supabase:stop": "supabase stop",
     "supabase:env": "node scripts/supabase-env.mjs",
-    "start": "pnpm supabase:start && pnpm supabase:env && pnpm db:generate && pnpm db:local:deploy && pnpm dev:local",
-    "test:db:local": "RUN_LOCAL_DB_SECURITY_TESTS=1 node scripts/with-local-env.mjs pnpm exec vitest run server/security/local-database.test.ts server/services/review/review.local.test.ts"
+    "start": "pnpm dev",
+    "test:db:local": "RUN_LOCAL_DB_SECURITY_TESTS=1 node scripts/with-local-env.mjs pnpm exec vitest run server/security/local-database.test.ts server/services/review/review.local.test.ts",
+    "dev:services": "node scripts/with-local-env.mjs pnpm exec concurrently -k -n nuxt,trigger -c cyan,magenta \"nuxt dev --dotenv .env.local --no-tui\" \"pnpm trigger:dev\""
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.49",

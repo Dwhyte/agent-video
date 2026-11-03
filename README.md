@@ -16,10 +16,10 @@ A Nuxt app for reel review and agent file handoff. Upload originals, create ligh
 
 ```bash
 pnpm install
-pnpm start
+pnpm dev
 ```
 
-`pnpm start` starts native local Supabase, generates the ignored `.env.local`, applies Prisma migrations locally, then runs Nuxt and Trigger. Hosted `.env` is preserved. Stop Nuxt and Trigger with Ctrl+C; stop Supabase separately with `pnpm supabase:stop`.
+`pnpm dev` starts native local Supabase, generates the ignored `.env.local`, applies Prisma migrations locally, then runs Nuxt and Trigger. Both Nuxt and Trigger explicitly load `.env.local`, and their logs are labeled `[nuxt]` and `[trigger]`. `pnpm start` and `pnpm dev:local` are compatibility aliases for `pnpm dev`. Hosted `.env` is preserved. Stop Nuxt and Trigger with Ctrl+C; stop Supabase separately with `pnpm supabase:stop`.
 
 Configure local Google credentials through `supabase/config.toml` and its referenced environment variables. Google's redirect URI is the local Supabase Auth callback (`<local API URL>/auth/v1/callback`); the app callback is `/auth/callback`. In hosted Supabase, configure Google and email delivery in the Auth dashboard.
 
