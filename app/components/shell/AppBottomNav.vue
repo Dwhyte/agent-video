@@ -1,83 +1,108 @@
 <script setup lang="ts">
-import { useStudioUpload } from "~/composables/useStudioUpload";
+import { useMe } from "~/features/auth/queries";
+import { createMenuItems } from "~/composables/useAppChrome";
 
-const { openPicker } = useStudioUpload();
+const route = useRoute();
+const { data: user } = useMe();
+const { startSomethingOpen, onCreateAction } = useAppChrome();
 
-const navButtonUi = {
-  base: [
-    "bg-transparent text-white",
-    "hover:bg-white/10 active:bg-white/15",
-    "focus-visible:outline-white/25",
-  ].join(" "),
-  leadingIcon: "text-white",
-};
+const initial = computed(() => {
+  const name = user.value?.name?.trim() ?? "";
+  return name.charAt(0).toUpperCase() || "E";
+});
 
-const actions = [
-  {
-    id: "home",
-    label: "Home",
-    icon: "i-tabler-home",
-    to: "/",
-  },
-  {
-    id: "upload",
-    label: "Upload",
-    icon: "i-tabler-plus",
-  },
-  {
-    id: "notifications",
-    label: "Notifications",
-    icon: "i-tabler-bell",
-  },
-] as const;
+const projectsActive = computed(() => route.path === "/");
+const connectionsActive = computed(() => route.path.startsWith("/connections"));
 
-function onUpload(): void {
-  openPicker();
-}
+const tabClass = "size-11 rounded-full! p-0";
 </script>
 
 <template>
+  <UButton
+    type="button"
+    icon="i-lucide-plus"
+    color="neutral"
+    variant="solid"
+    size="xl"
+    square
+    aria-label="Start something"
+    class="fixed right-4 z-40 size-14 rounded-full! shadow-lg md:hidden"
+    :style="{ bottom: 'calc(44px + 16px + env(safe-area-inset-bottom, 0px))' }"
+    :ui="{ leadingIcon: 'size-6' }"
+    @click="startSomethingOpen = true"
+  />
+
   <nav
-    class="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4"
-    style="bottom: max(22px, env(safe-area-inset-bottom, 0px))"
-    aria-label="Quick actions"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-default md:hidden"
+    :style="{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }"
+    aria-label="Workspace"
   >
-    <div
-      class="pointer-events-auto flex items-center gap-1.5 rounded-[14px] bg-neutral-950 px-1.5 py-1.5 shadow-[0_12px_30px_rgba(10,10,11,0.45)]"
-    >
+    <div class="grid h-11 grid-cols-4">
       <UButton
-        :to="actions[0].to"
-        exact
-        :icon="actions[0].icon"
+        to="/"
+        icon="i-lucide-gallery-vertical-end"
         color="neutral"
         variant="ghost"
         size="xl"
         square
-        active-class="!bg-white/15 !text-white"
-        inactive-class="!text-white"
-        active-variant="ghost"
-        :ui="navButtonUi"
-        :aria-label="actions[0].label"
+        aria-label="Projects"
+        :aria-current="projectsActive ? 'page' : undefined"
+        :class="[tabClass, projectsActive ? 'text-default' : 'text-muted']"
       />
       <UButton
         type="button"
-        :icon="actions[1].icon"
+        icon="i-lucide-users"
         color="neutral"
         variant="ghost"
         size="xl"
         square
-        active-variant="ghost"
-        :ui="navButtonUi"
-        :aria-label="actions[1].label"
-        @click="onUpload"
+        aria-label="Shared"
+        :class="[tabClass, 'text-muted']"
       />
       <UButton
-        :icon="actions[2].icon"
+        to="/connections"
+        icon="i-lucide-plug"
         color="neutral"
         variant="ghost"
         size="xl"
         square
+        aria-label="Connections"
+        :aria-current="connectionsActive ? 'page' : undefined"
+        :class="[tabClass, connectionsActive ? 'text-default' : 'text-muted']"
       />
+      <span class="flex items-center justify-center" aria-label="Account">
+        <span class="flex size-7 items-center justify-center rounded-full bg-accented text-xs font-semibold text-default">
+          {{ initial }}
+        </span>
+      </span>
     </div>
   </nav>
+
+  <UDrawer
+    v-model:open="startSomethingOpen"
+    title="Start something"
+    description="Name a project, upload, or paste a link."
+    :close="true"
+  >
+    <template #body>
+      <div class="flex flex-col gap-1">
+        <UButton
+          v-for="item in createMenuItems"
+          :key="item.action"
+          type="button"
+          color="neutral"
+          variant="ghost"
+          size="xl"
+          :icon="item.icon"
+          class="h-auto min-h-11 justify-start rounded-control px-2 py-2 text-start"
+          @click="onCreateAction(item.action)"
+        >
+          <span class="flex flex-col items-start leading-snug">
+            <span class="text-[15px] font-medium">{{ item.label }}</span>
+            <span class="text-[13px] text-muted">{{ item.detail }}</span>
+          </span>
+        </UButton>
+      </div>
+    </template>
+  </UDrawer>
 </template>

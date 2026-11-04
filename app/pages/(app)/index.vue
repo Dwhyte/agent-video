@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AppTopBar } from "~/composables/useAppChrome";
+import type { AppTopBar, AppTopBarTab } from "~/composables/useAppChrome";
 import { useStudioProjects } from "~/features/studio/queries";
 
 definePageMeta({
@@ -9,10 +9,17 @@ definePageMeta({
 
 const { data: projects } = useStudioProjects();
 
+const tabs = computed<AppTopBarTab[]>(() => [
+  { id: "all", label: "All", count: projects.value?.length ?? 0 },
+  { id: "ready", label: "Ready", count: 0 },
+  { id: "with-agent", label: "With agent", count: 0 },
+  { id: "shared", label: "Shared", count: 0 },
+]);
+
 const topBar = computed<AppTopBar>(() => ({
   kind: "title",
   label: "Projects",
-  count: projects.value?.length ?? 0,
+  tabs: tabs.value,
   tools: ["filter", "sort", "view", "new-project"],
 }));
 

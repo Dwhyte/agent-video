@@ -3,6 +3,7 @@ import { useMe } from "~/features/auth/queries";
 
 const route = useRoute();
 const { data: user } = useMe();
+const { needsYouOpen } = useAppChrome();
 
 const initial = computed(() => {
   const name = user.value?.name?.trim() ?? "";
@@ -13,73 +14,93 @@ const projectsActive = computed(() => route.path === "/");
 const connectionsActive = computed(() => route.path.startsWith("/connections"));
 const settingsActive = computed(() => route.path.startsWith("/settings"));
 
-function itemClass(active: boolean): string {
-  return active ? "bg-accented text-default" : "";
-}
+const iconButton = {
+  base: "chrome-nav-btn rounded-chrome",
+  leadingIcon: "chrome-icon-17",
+};
 </script>
 
 <template>
   <nav
     aria-label="Workspace"
-    class="flex w-14 shrink-0 flex-col items-center justify-between border-e border-default bg-muted py-3"
+    class="hidden w-12 shrink-0 flex-col items-center justify-between border-e border-[#1c1c1c] bg-[#0f0f0f] py-2.5 md:flex"
   >
-    <div class="flex flex-col items-center gap-2">
-      <span
-        class="mb-2.5 flex size-[30px] items-center justify-center rounded-md bg-inverted text-[15px] font-bold text-inverted"
+    <div class="flex flex-col items-center gap-1">
+      <UButton
+        type="button"
+        color="neutral"
+        variant="solid"
+        size="xs"
+        class="chrome-mark rounded-chrome mb-2"
+        aria-label="Needs you"
+        @click="needsYouOpen = true"
       >
         E
-      </span>
+      </UButton>
       <UButton
         to="/"
-        icon="i-tabler-folder"
+        icon="i-lucide-gallery-vertical-end"
         color="neutral"
         variant="ghost"
+        size="xs"
         square
         aria-label="Projects"
         :aria-current="projectsActive ? 'page' : undefined"
-        :class="itemClass(projectsActive)"
+        :class="projectsActive ? 'chrome-nav-on' : undefined"
+        :ui="iconButton"
       />
       <UButton
         type="button"
-        icon="i-tabler-users"
+        icon="i-lucide-users"
         color="neutral"
         variant="ghost"
+        size="xs"
         square
         aria-label="People"
+        :ui="iconButton"
       />
       <UButton
         to="/connections"
-        icon="i-tabler-plug"
+        icon="i-lucide-plug"
         color="neutral"
         variant="ghost"
+        size="xs"
         square
         aria-label="Connections"
         :aria-current="connectionsActive ? 'page' : undefined"
-        :class="itemClass(connectionsActive)"
+        :class="connectionsActive ? 'chrome-nav-on' : undefined"
+        :ui="iconButton"
       />
     </div>
-    <div class="flex flex-col items-center gap-2">
-      <UButton
-        type="button"
-        icon="i-tabler-bell"
-        color="neutral"
-        variant="ghost"
-        square
-        aria-label="Notifications"
-      />
+    <div class="flex flex-col items-center gap-1">
+      <div class="relative">
+        <UButton
+          type="button"
+          icon="i-lucide-bell"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="Notifications"
+          :ui="iconButton"
+        />
+        <span class="pointer-events-none absolute top-[7px] right-2 size-1.5 rounded-full bg-[#4ade80]" />
+      </div>
       <UButton
         to="/settings"
-        icon="i-tabler-settings"
+        icon="i-lucide-settings"
         color="neutral"
         variant="ghost"
+        size="xs"
         square
         aria-label="Settings"
         :aria-current="settingsActive ? 'page' : undefined"
-        :class="itemClass(settingsActive)"
+        :class="settingsActive ? 'chrome-nav-on' : undefined"
+        :ui="iconButton"
       />
       <span
         aria-label="Account"
-        class="mt-1.5 flex size-[30px] items-center justify-center rounded-full bg-accented text-xs font-semibold text-default"
+        class="mt-1 flex size-[26px] items-center justify-center rounded-full bg-[#262626] text-[11px] leading-none font-semibold text-[#fafafa]"
       >
         {{ initial }}
       </span>

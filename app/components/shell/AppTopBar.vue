@@ -1,58 +1,171 @@
 <script setup lang="ts">
 import type { AppTopBar, AppTopBarTitleTool } from "~/composables/useAppChrome";
+import { createMenuItems } from "~/composables/useAppChrome";
 
 const props = defineProps<{
   topBar: Extract<AppTopBar, { kind: "title" }>;
 }>();
 
-const { openNewProject } = useAppChrome();
+const { activeTab, projectView, openNewProject, onCreateAction, setProjectView } = useAppChrome();
 
 const tools = computed(() => new Set<AppTopBarTitleTool>(props.topBar.tools));
+
+const menuItems = computed(() => [
+  createMenuItems.map((item) => ({
+    label: item.label,
+    description: item.detail,
+    icon: item.icon,
+    onSelect: () => onCreateAction(item.action),
+  })),
+]);
 </script>
 
 <template>
-  <header class="flex min-h-16 shrink-0 items-center justify-between gap-4 border-b border-muted px-6">
-    <div class="flex items-center gap-2.5">
-      <h1 class="text-base font-semibold">
-        {{ topBar.label }}
-      </h1>
-      <span
-        v-if="topBar.count !== undefined"
-        class="rounded-md bg-accented px-1.5 py-px text-xs text-muted"
+  <header class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5">
+    <h1 class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-[#fafafa]">
+      {{ topBar.label }}
+    </h1>
+    <div
+      v-if="topBar.tabs?.length"
+      class="hidden items-center md:flex"
+      role="tablist"
+      aria-label="Project status"
+    >
+      <UButton
+        v-for="tab in topBar.tabs"
+        :key="tab.id"
+        type="button"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        role="tab"
+        :aria-selected="activeTab === tab.id"
+        class="chrome-tab rounded-chrome-sm"
+        :class="activeTab === tab.id ? 'chrome-tab-on' : undefined"
+        @click="activeTab = tab.id"
       >
-        {{ topBar.count }}
-      </span>
+        <span>{{ tab.label }}</span>
+        <span class="chrome-count">{{ tab.count }}</span>
+      </UButton>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="hidden min-w-0 flex-1 items-center justify-end gap-1.5 md:flex">
       <UInput
         v-if="tools.has('filter')"
-        icon="i-tabler-search"
+        icon="i-lucide-search"
         placeholder="Filter projects"
         aria-label="Filter projects"
-        class="w-60"
         readonly
-      />
+        tabindex="-1"
+        size="xs"
+        variant="none"
+        color="neutral"
+        class="w-[200px]"
+        :ui="{
+          base: 'chrome-filter rounded-chrome ps-[29px] pe-8 ring-0 placeholder:text-[#737373] focus:ring-0 focus-visible:ring-0',
+          leading: 'ps-[9px]',
+          leadingIcon: 'chrome-icon-13 text-[#737373]',
+          trailing: 'pe-[9px]',
+        }"
+      >
+        <template #trailing>
+          <span class="text-[11px] leading-none text-[#525252]">⌘F</span>
+        </template>
+      </UInput>
       <UButton
         v-if="tools.has('sort')"
-        icon="i-tabler-arrows-sort"
+        type="button"
+        icon="i-lucide-arrow-down-up"
+        color="neutral"
+        variant="ghost"
+        size="xs"
         square
         aria-label="Sort"
+        class="chrome-tool rounded-chrome"
+        :ui="{ leadingIcon: 'chrome-icon-14' }"
       />
-      <UButton
+      <div
         v-if="tools.has('view')"
-        trailing-icon="i-tabler-chevron-down"
+        class="flex h-7 items-center gap-0.5 rounded-chrome bg-[#141414] p-0.5"
+        role="group"
+        aria-label="Layout"
       >
-        Grid
-      </UButton>
-      <UButton
+        <UButton
+          type="button"
+          icon="i-lucide-layout-grid"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="Grid view"
+          :aria-pressed="projectView === 'grid'"
+          class="chrome-segment rounded-chrome-xs"
+          :class="projectView === 'grid' ? 'chrome-segment-on' : undefined"
+          :ui="{ leadingIcon: 'chrome-icon-13' }"
+          @click="setProjectView('grid')"
+        />
+        <UButton
+          type="button"
+          icon="i-lucide-list"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="List view"
+          :aria-pressed="projectView === 'list'"
+          class="chrome-segment rounded-chrome-xs"
+          :class="projectView === 'list' ? 'chrome-segment-on' : undefined"
+          :ui="{ leadingIcon: 'chrome-icon-13' }"
+          @click="setProjectView('list')"
+        />
+      </div>
+      <div
         v-if="tools.has('new-project')"
-        color="primary"
-        variant="solid"
-        icon="i-tabler-plus"
-        @click="openNewProject"
+        class="ml-1 flex h-7 items-center rounded-chrome bg-[#fafafa] text-[#0a0a0a]"
       >
-        New project
-      </UButton>
+        <UButton
+          type="button"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          icon="i-lucide-plus"
+          class="chrome-on-light chrome-create rounded-chrome-none"
+          :ui="{ base: 'h-7 gap-[5px] ps-2.5 pe-2', leadingIcon: 'chrome-icon-14' }"
+          @click="openNewProject"
+        >
+          New project
+        </UButton>
+        <span class="h-3.5 w-px shrink-0 bg-[#d4d4d4]" />
+        <UDropdownMenu
+          :items="menuItems"
+          :content="{ align: 'end', side: 'bottom', sideOffset: 6 }"
+          :ui="{
+            content: 'w-[300px] rounded-chrome-menu bg-[#141414] p-1.5 shadow-[inset_0_0_0_1px_#262626,0_16px_40px_rgba(0,0,0,0.6)] ring-0',
+            viewport: 'divide-y-0',
+            group: 'p-0',
+            item: 'chrome-menu-item rounded-chrome text-[#fafafa] data-highlighted:bg-[#1f1f1f] before:rounded-chrome',
+            itemLabel: 'text-[13px] font-medium text-[#fafafa]',
+            itemDescription: 'text-xs text-[#737373]',
+            itemTrailing: 'hidden',
+          }"
+        >
+          <UButton
+            type="button"
+            icon="i-lucide-chevron-down"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            square
+            aria-label="More ways to start"
+            class="chrome-on-light chrome-chevron rounded-chrome-none"
+            :ui="{ base: 'h-7 w-[26px] justify-center p-0', leadingIcon: 'chrome-icon-14' }"
+          />
+          <template #item-leading="{ item }">
+            <span class="flex size-7 shrink-0 items-center justify-center rounded-chrome-sm bg-[#1f1f1f] text-[#d4d4d4]">
+              <UIcon :name="item.icon" class="chrome-icon-14" />
+            </span>
+          </template>
+        </UDropdownMenu>
+      </div>
     </div>
   </header>
 </template>

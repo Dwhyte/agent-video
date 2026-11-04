@@ -2,27 +2,123 @@ import type { MaybeRefOrGetter } from "vue";
 
 export type AppTopBarTitleTool = "filter" | "sort" | "view" | "new-project";
 
+export type AppProjectTabId = "all" | "ready" | "with-agent" | "shared";
+
+export type AppTopBarTab = {
+  id: AppProjectTabId;
+  label: string;
+  count: number;
+};
+
+export type AppProjectView = "grid" | "list";
+
+export type CreateMenuAction =
+  | "new-project"
+  | "upload-folder"
+  | "add-to-project"
+  | "paste-link";
+
+export type CreateMenuItem = {
+  action: CreateMenuAction;
+  label: string;
+  detail: string;
+  icon: string;
+};
+
+export const createMenuItems: readonly CreateMenuItem[] = [
+  {
+    action: "new-project",
+    label: "New project",
+    detail: "Name it, add your video and assets",
+    icon: "i-lucide-folder-plus",
+  },
+  {
+    action: "upload-folder",
+    label: "Upload a folder",
+    detail: "Reel + B-roll + images + audio, grouped",
+    icon: "i-lucide-folder-up",
+  },
+  {
+    action: "add-to-project",
+    label: "Add to a project",
+    detail: "Drop more assets into an existing one",
+    icon: "i-lucide-plus",
+  },
+  {
+    action: "paste-link",
+    label: "Paste a link",
+    detail: "Drive, Dropbox, Frame.io",
+    icon: "i-lucide-link",
+  },
+];
+
 export type AppTopBar =
   | {
       kind: "title";
       label: string;
-      count?: number;
+      tabs?: AppTopBarTab[];
       tools: AppTopBarTitleTool[];
     }
   | {
       kind: "hidden";
     };
 
+const PROJECT_VIEW_KEY = "evie-project-view";
+
 export function useAppChrome() {
   const topBar = useState<AppTopBar | null>("app-top-bar", () => null);
   const ownerId = useState<string | null>("app-top-bar-owner", () => null);
   const newProjectOpen = useState("app-new-project-open", () => false);
+  const startSomethingOpen = useState("app-start-something-open", () => false);
+  const needsYouOpen = useState("app-needs-you-open", () => false);
+  const activeTab = useState<AppProjectTabId>("app-project-tab", () => "all");
+  const projectView = useState<AppProjectView>("app-project-view", () => "grid");
 
   function openNewProject(): void {
     newProjectOpen.value = true;
   }
 
-  return { topBar, ownerId, newProjectOpen, openNewProject };
+  function onCreateAction(action: CreateMenuAction): void {
+    startSomethingOpen.value = false;
+
+    if (action === "new-project") {
+      openNewProject();
+    }
+  }
+
+  function setProjectView(view: AppProjectView): void {
+    projectView.value = view;
+
+    if (import.meta.client) {
+      localStorage.setItem(PROJECT_VIEW_KEY, view);
+    }
+  }
+
+  function hydrateProjectView(): void {
+    if (!import.meta.client) {
+      return;
+    }
+
+    const stored = localStorage.getItem(PROJECT_VIEW_KEY);
+
+    if (stored === "grid" || stored === "list") {
+      projectView.value = stored;
+    }
+  }
+
+  return {
+    topBar,
+    ownerId,
+    newProjectOpen,
+    startSomethingOpen,
+    needsYouOpen,
+    activeTab,
+    projectView,
+    openNewProject,
+    onCreateAction,
+    setProjectView,
+    hydrateProjectView,
+  };
 }
 
 export function usePageTopBar(source: MaybeRefOrGetter<AppTopBar>): void {

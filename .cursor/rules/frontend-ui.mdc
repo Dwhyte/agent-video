@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Frontend UI (Nuxt UI + Tailwind)
 
-Theme: [app/app.config.ts](app/app.config.ts), [app/assets/css/main.css](app/assets/css/main.css).
+Theme: [app/app.config.ts](app/app.config.ts), [app/assets/css/main.css](app/assets/css/main.css). Visual source for the app chrome: [Documentation/DesignsV3/Evie Product Focus and User Stories.md](Documentation/DesignsV3/Evie%20Product%20Focus%20and%20User%20Stories.md) section 7.
 
 ## Rules
 
@@ -13,14 +13,33 @@ Theme: [app/app.config.ts](app/app.config.ts), [app/assets/css/main.css](app/ass
 2. Use **Tailwind** for layout: flex/grid, spacing, responsive breakpoints.
 3. Vue SFC order: `<script setup>` → `<template>` → `<style>` (avoid scoped styles when utilities suffice).
 4. Install and follow the official [Nuxt UI skill](https://ui.nuxt.com/docs/getting-started/ai/skills) for component APIs and theming.
+5. Style Nuxt UI with `class` and `ui`. Set `color`, `variant`, `size`, and `i-lucide-*` icons through props. Keep button shape, size, and padding stable through hover, press, focus, and loading. One `#0011ff` primary action per flow (`color="primary"`); the theme supplies the white label.
 
 ## Shell
 
-- App layout: [app/layouts/app.vue](app/layouts/app.vue) — blank canvas + [AppBottomNav](app/components/shell/AppBottomNav.vue).
+- App layout: [app/layouts/app.vue](app/layouts/app.vue). From `md` up: icon rail, 44px header, page. Below `md`: title row, icon tab bar (Projects, Shared, Connections, Account), and the **+** that opens Start something.
 - Auth layout: [app/layouts/auth.vue](app/layouts/auth.vue) — centered sign-in.
+- Onboarding uses its own layout.
 
-## Control shapes and borders
+## Control radius
 
-- Standard rectangular fields, buttons, and selectable rows use `rounded-control` (14px), matching the onboarding name field. Keep that radius consistent across mobile and desktop; do not turn connection rows into pills.
-- Onboarding field and row boundaries use a subtle 1px inset border in `#333333`. Keep border width and corner shape stable through hover, press, focus, and loading.
-- Intentional circles (icon-only back controls, avatars, status markers) and small metadata badges keep their own shapes. Do not apply the rectangular control radius to them.
+Fields, buttons, selects, menus, and selectable rows share one radius: `rounded-control` (14px). A button next to a field uses that same radius. The theme sets it on `UButton`, `UInput`, `USelect`, and `UTextarea`. Do not give one of those controls a different corner than the others, and do not switch it between mobile and desktop. The projects chrome is the exception: its 28px controls use the 8px 1a corner so they do not become pills.
+
+## App chrome
+
+Desktop projects chrome matches 1a in [Documentation/DesignsV3/dashboard.html](Documentation/DesignsV3/dashboard.html):
+
+- Rail is 48px wide. Icon buttons are 34×34 with an 8px corner (`rounded-chrome`) and a 17px Lucide icon, centered in the button. The E mark is 26×26 with that same 8px corner. The account avatar stays a circle.
+- Header is 44px with 20px horizontal padding. Header controls are 28px tall with an 8px corner: filter, sort, the grid/list well, and New project. Tabs are 26px with a 7px corner (`rounded-chrome-sm`). Grid and list segments are 24×24 with a 6px corner (`rounded-chrome-xs`).
+- Those corners are smaller than `rounded-control` on purpose. A 14px radius on a 28px control is a pill, and 1a is not a pill. Fields, onboarding, and buttons at least 44px tall keep `rounded-control`.
+- Icons: projects `gallery-vertical-end`, people `users`, connections `plug`, notifications `bell`, settings `settings`, filter `search`, sort `arrow-down-up`, grid `layout-grid`, list `list`, New project `plus` and `chevron-down`. Create menu: `folder-plus`, `folder-up`, `plus`, `link`.
+- Dark surfaces use the semantic tokens: background `#0a0a0a`, panel `#0f0f0f`, border `#262626`, text `#fafafa`, secondary `#a3a3a3`, muted `#737373`, chip `#1f1f1f`. Status: green `#4ade80`, working yellow `#facc15`, error `#f87171`. Prefer `bg-default`, `bg-muted`, `bg-accented`, `border-default`, `text-default`, and `text-muted`.
+
+## Onboarding and login
+
+- Use the same `rounded-control` radius. Do not turn connection rows into pills.
+- Field and row boundaries use a subtle 1px inset border in `#333333`. Keep border width and corner shape stable through hover, press, focus, and loading.
+
+## Circles
+
+Intentional circles (the **+**, avatars, status dots, icon-only back controls) and small metadata badges keep their own shapes. Do not apply `rounded-control` to them.

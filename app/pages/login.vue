@@ -15,7 +15,7 @@ async function signInWithGoogle(): Promise<void> {
 }
 
 const inputClass =
-    'h-[52px] min-[960px]:h-12 rounded-[14px] min-[960px]:rounded-xl bg-[#1a1a1a] px-4 text-base min-[960px]:text-[15px] text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] ring-0 placeholder:text-[#737373] focus:ring-0 focus-visible:ring-0';
+    'h-[52px] min-[960px]:h-12 rounded-control bg-[#1a1a1a] px-4 text-base min-[960px]:text-[15px] text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] ring-0 placeholder:text-[#737373] focus:ring-0 focus-visible:ring-0';
 
 async function submit(): Promise<void> {
     errorMessage.value = '';
@@ -87,8 +87,8 @@ async function submit(): Promise<void> {
                         block
                         label="Email me a sign-in link"
                         :loading="pending"
-                        class="h-[52px] justify-center rounded-[14px] bg-[#fafafa] text-base font-semibold text-[#0a0a0a] shadow-none ring-0 hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:rounded-xl min-[960px]:text-[15px]"
-                        :ui="{ base: 'rounded-[14px]' }"
+                        class="h-[52px] justify-center rounded-control bg-[#fafafa] text-base font-semibold text-[#0a0a0a] shadow-none ring-0 hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:text-[15px]"
+                        :ui="{ base: 'rounded-control' }"
                     />
                 </form>
             </div>
@@ -104,8 +104,8 @@ async function submit(): Promise<void> {
                     color="neutral"
                     variant="solid"
                     label="Continue with Google"
-                    class="h-[52px] justify-center rounded-[14px] bg-[#fafafa] text-base font-semibold text-[#0a0a0a] shadow-none ring-0 hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:rounded-xl min-[960px]:text-[15px]"
-                    :ui="{ base: 'gap-2.5 rounded-[14px]' }"
+                    class="h-[52px] justify-center rounded-control bg-[#fafafa] text-base font-semibold text-[#0a0a0a] shadow-none ring-0 hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:text-[15px]"
+                    :ui="{ base: 'gap-2.5 rounded-control' }"
                 >
                     <template #leading>
                         <GoogleMark class="size-[18px]" />
@@ -118,9 +118,9 @@ async function submit(): Promise<void> {
                     variant="solid"
                     leading-icon="i-lucide-mail"
                     label="Continue with email"
-                    class="h-[52px] justify-center rounded-[14px] bg-[#1f1f1f] text-base font-semibold text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] ring-0 hover:bg-[#262626] active:bg-[#262626] min-[960px]:h-12 min-[960px]:rounded-xl min-[960px]:text-[15px]"
+                    class="h-[52px] justify-center rounded-control bg-[#1f1f1f] text-base font-semibold text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] ring-0 hover:bg-[#262626] active:bg-[#262626] min-[960px]:h-12 min-[960px]:text-[15px]"
                     :ui="{
-                        base: 'gap-2 rounded-[14px]',
+                        base: 'gap-2 rounded-control',
                         leadingIcon: 'size-[18px]',
                     }"
                     @click="emailStep = true"
