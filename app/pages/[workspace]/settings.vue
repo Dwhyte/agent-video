@@ -4,7 +4,7 @@ import { useMe } from "~/features/auth/queries";
 
 definePageMeta({
   layout: "app",
-  middleware: ["auth"],
+  middleware: ["auth", "workspace"],
 });
 
 const { data: user } = useMe();

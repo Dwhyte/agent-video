@@ -622,8 +622,10 @@ async function getReelByIdForUser(userId: string, reelId: string) {
   return reel
 }
 
-export function takeDeepLink(siteUrl: string, takeId: string): string {
-  return `${siteUrl.replace(/\/$/, '')}/takes/${takeId}`
+export function takeDeepLink(siteUrl: string, takeId: string, workspaceSlug?: string | null): string {
+  const root = siteUrl.replace(/\/$/, '')
+  const path = workspaceSlug ? `/${workspaceSlug}/takes/${takeId}` : `/takes/${takeId}`
+  return `${root}${path}`
 }
 
 async function signRenderPut(storageKey: string, uploadId?: string, partNumber?: number) {
@@ -759,7 +761,11 @@ export async function completeRenderUpload(
     : existing
   if (existing.proxyStatus === 'uploading') await queueCreateShadow(take.id)
 
-  const deepLink = takeDeepLink(siteUrl, take.id)
+  const owner = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { workspaceSlug: true },
+  })
+  const deepLink = takeDeepLink(siteUrl, take.id, owner?.workspaceSlug)
   const original = await getOriginalUrl(userId, take.id)
   const handoff = buildAgentvideoHandoff({
     takeId: take.id,

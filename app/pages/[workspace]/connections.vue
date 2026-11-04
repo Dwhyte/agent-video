@@ -1,7 +1,7 @@
 <script setup lang="ts">
 definePageMeta({
   layout: "app",
-  middleware: ["auth"],
+  middleware: ["auth", "workspace"],
 });
 
 type Kind = "grok_bot" | "grok" | "claude" | "chatgpt";

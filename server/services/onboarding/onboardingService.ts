@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma";
 import { ServiceError } from "../../lib/ServiceError";
+import { generateWorkspaceSlug } from "../workspace/workspaceSlug";
 
 export async function getUserById(userId: string) {
   return prisma.user.findUnique({
@@ -14,10 +15,17 @@ export async function completeOnboardingName(userId: string, name: string) {
     throw new ServiceError("BAD_USER_INPUT", "Name is required.");
   }
 
+  const current = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { workspaceSlug: true },
+  });
+  const workspaceSlug = current?.workspaceSlug || await generateWorkspaceSlug(trimmed);
+
   return prisma.user.update({
     where: { id: userId },
     data: {
       name: trimmed,
+      workspaceSlug,
     },
   });
 }

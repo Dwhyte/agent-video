@@ -4,7 +4,7 @@ import { useStudioProjects } from "~/features/studio/queries";
 
 definePageMeta({
   layout: "app",
-  middleware: ["auth"],
+  middleware: ["auth", "workspace"],
 });
 
 const { data: projects } = useStudioProjects();

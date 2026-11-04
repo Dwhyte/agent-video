@@ -1,12 +1,17 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-const database = vi.hoisted(() => ({ update: vi.fn(), findUniqueOrThrow: vi.fn() }))
+const database = vi.hoisted(() => ({ update: vi.fn(), findUniqueOrThrow: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() }))
 vi.mock('../../lib/prisma', () => ({ prisma: { user: database } }))
 import { completeOnboardingName, completeOnboarding } from './onboardingService'
 beforeEach(() => vi.clearAllMocks())
-it('saves a trimmed chosen name without completing agent onboarding', async () => {
+it('saves a trimmed chosen name and a workspace slug without completing agent onboarding', async () => {
+  database.findUnique.mockResolvedValue({ workspaceSlug: null })
+  database.findFirst.mockResolvedValue(null)
   database.update.mockResolvedValue({ id: 'one', name: 'Chosen' })
   await completeOnboardingName('one', '  Chosen  ')
-  expect(database.update).toHaveBeenCalledWith({ where: { id: 'one' }, data: { name: 'Chosen' } })
+  expect(database.update).toHaveBeenCalledWith({
+    where: { id: 'one' },
+    data: { name: 'Chosen', workspaceSlug: expect.stringMatching(/^chosen-[a-z0-9]{6}$/) },
+  })
 })
 it('rejects an empty name without writing it', async () => {
   await expect(completeOnboardingName('one', '   ')).rejects.toThrow('Name is required')

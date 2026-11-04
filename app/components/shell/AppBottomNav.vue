@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useMe } from "~/features/auth/queries";
+import { isWorkspaceSection, workspaceConnections, workspaceHome } from "#shared/workspacePaths";
 import { createMenuItems } from "~/composables/useAppChrome";
 
 const route = useRoute();
@@ -11,8 +12,11 @@ const initial = computed(() => {
   return name.charAt(0).toUpperCase() || "E";
 });
 
-const projectsActive = computed(() => route.path === "/");
-const connectionsActive = computed(() => route.path.startsWith("/connections"));
+const slug = computed(() => user.value?.workspaceSlug ?? "");
+const homeTo = computed(() => (slug.value ? workspaceHome(slug.value) : "/"));
+const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/connections"));
+const projectsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "home"));
+const connectionsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "connections"));
 
 const tabClass = "size-11 rounded-full! p-0";
 </script>
@@ -39,7 +43,7 @@ const tabClass = "size-11 rounded-full! p-0";
   >
     <div class="grid h-11 grid-cols-4">
       <UButton
-        to="/"
+        :to="homeTo"
         icon="i-lucide-gallery-vertical-end"
         color="neutral"
         variant="ghost"
@@ -60,7 +64,7 @@ const tabClass = "size-11 rounded-full! p-0";
         :class="[tabClass, 'text-muted']"
       />
       <UButton
-        to="/connections"
+        :to="connectionsTo"
         icon="i-lucide-plug"
         color="neutral"
         variant="ghost"

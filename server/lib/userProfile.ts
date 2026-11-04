@@ -4,6 +4,7 @@ export type UserProfile = {
   email: string
   avatarUrl: string | null
   onboardingCompleted: boolean
+  workspaceSlug: string | null
 }
 
 type UserRecord = {
@@ -12,6 +13,7 @@ type UserRecord = {
   email: string
   image: string | null
   onboardingCompletedAt: Date | null
+  workspaceSlug: string | null
 }
 
 export function toUserProfile(user: UserRecord): UserProfile {
@@ -21,5 +23,6 @@ export function toUserProfile(user: UserRecord): UserProfile {
     email: user.email,
     avatarUrl: user.image,
     onboardingCompleted: user.onboardingCompletedAt !== null,
+    workspaceSlug: user.workspaceSlug,
   }
 }

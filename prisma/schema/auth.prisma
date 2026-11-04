@@ -3,6 +3,7 @@ model User {
   id                    String    @id @db.Uuid
   name                  String
   email                 String    @unique
+  workspaceSlug         String?   @unique @map("workspace_slug")
   emailVerified         Boolean   @default(false) @map("email_verified")
   image                 String?
   onboardingCompletedAt DateTime? @map("onboarding_completed_at")

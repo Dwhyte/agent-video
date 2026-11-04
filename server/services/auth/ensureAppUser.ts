@@ -2,6 +2,7 @@ import type { User as SupabaseAuthUser } from '@supabase/supabase-js'
 import type { User as DbUser } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
+import { generateWorkspaceSlug } from '../workspace/workspaceSlug'
 
 const readString = (value: unknown): string | null => (
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
@@ -32,7 +33,11 @@ export async function ensureAppUserFromSupabaseUser(
 ): Promise<DbUser> {
   const profile = profileFromSupabaseAuthUser(authUser)
 
-  return prisma.user.upsert({
+  const workspaceSlug = profile.name
+    ? await generateWorkspaceSlug(profile.name)
+    : null
+
+  const user = await prisma.user.upsert({
     where: { id: profile.id },
     create: {
       id: profile.id,
@@ -40,12 +45,22 @@ export async function ensureAppUserFromSupabaseUser(
       name: profile.name,
       image: profile.image,
       emailVerified: profile.emailVerified,
+      workspaceSlug,
     },
     update: {
       email: profile.email,
       image: profile.image ?? undefined,
       emailVerified: profile.emailVerified,
     },
+  })
+
+  if (user.workspaceSlug || !user.name.trim()) {
+    return user
+  }
+
+  return prisma.user.update({
+    where: { id: user.id },
+    data: { workspaceSlug: await generateWorkspaceSlug(user.name) },
   })
 }
 

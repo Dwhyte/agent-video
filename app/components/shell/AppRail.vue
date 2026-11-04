@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useMe } from "~/features/auth/queries";
+import { isWorkspaceSection, workspaceConnections, workspaceHome, workspaceSettings } from "#shared/workspacePaths";
 
 const route = useRoute();
 const { data: user } = useMe();
@@ -10,9 +11,13 @@ const initial = computed(() => {
   return name.charAt(0).toUpperCase() || "E";
 });
 
-const projectsActive = computed(() => route.path === "/");
-const connectionsActive = computed(() => route.path.startsWith("/connections"));
-const settingsActive = computed(() => route.path.startsWith("/settings"));
+const slug = computed(() => user.value?.workspaceSlug ?? "");
+const homeTo = computed(() => (slug.value ? workspaceHome(slug.value) : "/"));
+const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/connections"));
+const settingsTo = computed(() => (slug.value ? workspaceSettings(slug.value) : "/settings"));
+const projectsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "home"));
+const connectionsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "connections"));
+const settingsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "settings"));
 
 const iconButton = {
   base: "chrome-nav-btn rounded-chrome",
@@ -38,7 +43,7 @@ const iconButton = {
         E
       </UButton>
       <UButton
-        to="/"
+        :to="homeTo"
         icon="i-lucide-gallery-vertical-end"
         color="neutral"
         variant="ghost"
@@ -60,7 +65,7 @@ const iconButton = {
         :ui="iconButton"
       />
       <UButton
-        to="/connections"
+        :to="connectionsTo"
         icon="i-lucide-plug"
         color="neutral"
         variant="ghost"
@@ -87,7 +92,7 @@ const iconButton = {
         <span class="pointer-events-none absolute top-[7px] right-2 size-1.5 rounded-full bg-[#4ade80]" />
       </div>
       <UButton
-        to="/settings"
+        :to="settingsTo"
         icon="i-lucide-settings"
         color="neutral"
         variant="ghost"

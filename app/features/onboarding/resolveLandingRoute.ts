@@ -1,19 +1,26 @@
 import type { AuthUser } from "~/types/trpc";
+import { workspaceHome } from "../../../shared/workspacePaths";
 
 export type LandingRouteUser = {
   onboardingCompleted: boolean;
   name: string | null;
+  workspaceSlug: string | null;
 };
 
 export function toLandingRouteUserFromAuth(user: AuthUser): LandingRouteUser {
   return {
     onboardingCompleted: user.onboardingCompleted,
     name: user.name,
+    workspaceSlug: user.workspaceSlug,
   };
 }
 
 export function resolveLandingRoute(user: LandingRouteUser): string {
-  return user.onboardingCompleted ? "/" : "/onboarding";
+  if (!user.onboardingCompleted) {
+    return "/onboarding";
+  }
+
+  return user.workspaceSlug ? workspaceHome(user.workspaceSlug) : "/";
 }
 
 export function resolvePostAuthDestination(
