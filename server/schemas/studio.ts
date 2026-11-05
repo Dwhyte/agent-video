@@ -30,6 +30,13 @@ export const createProjectInputSchema = z.object({
   slug: projectSlugSchema.optional(),
 })
 
+export const createLibraryReelInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  brief: z.string().trim().max(4000).nullish(),
+  filename: z.string().trim().min(1).max(255),
+  agentConnectionId: z.string().min(1).max(64).nullish(),
+})
+
 export const createReelInputSchema = z.object({
   projectSlug: projectSlugSchema.optional(),
   name: z.string().min(1).max(200).optional(),

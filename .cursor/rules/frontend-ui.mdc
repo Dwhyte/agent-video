@@ -35,10 +35,15 @@ Desktop projects chrome matches 1a in [Documentation/DesignsV3/dashboard.html](D
 - Icons: projects `gallery-vertical-end`, people `users`, connections `plug`, notifications `bell`, settings `settings`, filter `search`, sort `arrow-down-up`, grid `layout-grid`, list `list`, New project `plus` and `chevron-down`. Create menu: `folder-plus`, `folder-up`, `plus`, `link`.
 - Dark surfaces use the semantic tokens: background `#0a0a0a`, panel `#0f0f0f`, border `#262626`, text `#fafafa`, secondary `#a3a3a3`, muted `#737373`, chip `#1f1f1f`. Status: green `#4ade80`, working yellow `#facc15`, error `#f87171`. Prefer `bg-default`, `bg-muted`, `bg-accented`, `border-default`, `text-default`, and `text-muted`.
 
+## Fields
+
+- Resting field and row boundaries use a 1px inset border in `#333333`.
+- Focus and active keep that same 1px width and use primary `#0011ff` (`focus-visible:ring-primary` on Nuxt UI fields). Do not thicken the border or change the corner between rest and focus.
+
 ## Onboarding and login
 
 - Use the same `rounded-control` radius. Do not turn connection rows into pills.
-- Field and row boundaries use a subtle 1px inset border in `#333333`. Keep border width and corner shape stable through hover, press, focus, and loading.
+- Name and connection fields follow the field rule above: `#333333` at rest, `#0011ff` while focused.
 
 ## Circles
 

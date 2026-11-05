@@ -2,6 +2,7 @@ import {
   abortRawUpload,
   beginRawUpload,
   completeRawUpload,
+  createLibraryReel,
   createProject,
   createReel,
   getMediaUrl,
@@ -15,6 +16,7 @@ import {
 import type { PresignableUploadRequest } from '../../services/uploads/mediaUploadService'
 import {
   beginRawUploadInputSchema,
+  createLibraryReelInputSchema,
   createProjectInputSchema,
   createReelInputSchema,
   listReelsInputSchema,
@@ -33,6 +35,12 @@ export const studioRouter = router({
     .input(createProjectInputSchema)
     .mutation(({ ctx, input }) =>
       withTrpcError(async () => createProject(ctx.userId, input)),
+    ),
+
+  createLibraryReel: protectedProcedure
+    .input(createLibraryReelInputSchema)
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => createLibraryReel(ctx.userId, input)),
     ),
 
   listReels: protectedProcedure.input(listReelsInputSchema).query(({ ctx, input }) =>

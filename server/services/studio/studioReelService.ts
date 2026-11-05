@@ -277,6 +277,71 @@ export async function createProject(
   })
 }
 
+export async function createLibraryReel(
+  userId: string,
+  input: {
+    name: string
+    brief?: string | null
+    filename: string
+    agentConnectionId?: string | null
+  },
+) {
+  const name = input.name.trim()
+
+  if (name === '') {
+    throw new ServiceError('BAD_REQUEST', 'Project name is required.')
+  }
+
+  const agentConnectionId = input.agentConnectionId ?? null
+
+  if (agentConnectionId) {
+    const connection = await prisma.mcpToken.findFirst({
+      where: {
+        id: agentConnectionId,
+        userId,
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+    })
+
+    if (!connection) {
+      throw new ServiceError('NOT_FOUND', 'Active connection was not found.')
+    }
+  }
+
+  const brief = input.brief?.trim() ?? ''
+  const projectSlug = await uniqueProjectSlug(userId, name)
+  const reelSlug = slugifyTitle(name !== '' ? name : input.filename)
+
+  return prisma.$transaction(async (tx) => {
+    const project = await tx.project.create({
+      data: {
+        userId,
+        slug: projectSlug,
+        name,
+        agentConnectionId,
+      },
+    })
+
+    const reel = await tx.reel.create({
+      data: {
+        projectId: project.id,
+        slug: reelSlug,
+        name,
+        status: 'draft',
+        prompt: brief !== '' ? brief : null,
+      },
+    })
+
+    return {
+      projectId: project.id,
+      projectSlug: project.slug,
+      reelId: reel.id,
+      reelSlug: reel.slug,
+    }
+  })
+}
+
 export async function listReels(
   userId: string,
   projectSlug: string,
