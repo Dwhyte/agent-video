@@ -1,7 +1,16 @@
 <script setup lang="ts">
+import {
+  MAX_UPLOAD_BYTES_MESSAGE,
+  MAX_UPLOAD_FILES,
+  isUploadSizeAllowed,
+} from "#shared/uploadLimits";
+import { workspaceConnections } from "#shared/workspacePaths";
 import { useQueryCache } from "@pinia/colada";
-import { useConnections } from "~/features/connections/queries";
+import claudeLogo from "~/assets/images/agents/claude.svg?url";
+import grokLogo from "~/assets/images/agents/grok.svg?url";
+import codexLogo from "~/assets/images/agents/openai.svg?url";
 import { useMe } from "~/features/auth/queries";
+import { useConnections } from "~/features/connections/queries";
 import { STUDIO_KEYS } from "~/features/studio/queries";
 import {
   canUseDirectoryPicker,
@@ -18,15 +27,6 @@ import {
 } from "~/lib/folderMedia";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
 import { toUserMessage } from "~/lib/toUserMessage";
-import {
-  MAX_UPLOAD_BYTES_MESSAGE,
-  MAX_UPLOAD_FILES,
-  isUploadSizeAllowed,
-} from "#shared/uploadLimits";
-import { workspaceConnections } from "#shared/workspacePaths";
-import claudeLogo from "~/assets/images/agents/claude.svg?url";
-import codexLogo from "~/assets/images/agents/openai.svg?url";
-import grokLogo from "~/assets/images/agents/grok.svg?url";
 
 const folderLimitMessage = "You can add up to 1 folder per upload.";
 
@@ -118,7 +118,7 @@ function agentAvatar(kind: string) {
     src: mark.src,
     alt: mark.alt,
     class: "rounded-none bg-transparent",
-      ui: {
+    ui: {
       image: mark.invert ? "rounded-none dark:invert" : "rounded-none",
     },
   };
@@ -158,9 +158,7 @@ const hasFiles = computed(
       (folder.value.files.length > 0 || folder.value.sources.length > 0)),
 );
 
-const showSelection = computed(
-  () => readingFolder.value || hasFiles.value,
-);
+const showSelection = computed(() => readingFolder.value || hasFiles.value);
 
 const pickedCount = computed(() => {
   if (folder.value) {
@@ -189,7 +187,7 @@ const sheetMeta = computed(() => {
   }
 
   if (files.value.length === 1) {
-    return formatFileSize(files.value[0]?.size ?? 0);
+    return "";
   }
 
   const bytes = files.value.reduce((total, file) => total + file.size, 0);
@@ -197,32 +195,64 @@ const sheetMeta = computed(() => {
   return formatFileSize(bytes);
 });
 
-const singleFileParts = computed(() => {
-  const name = files.value[0]?.name ?? "";
-  const dot = name.lastIndexOf(".");
+const singleFile = computed(
+  () => !folder.value && !readingFolder.value && files.value.length === 1,
+);
 
-  if (dot <= 0) {
-    return { base: name, extension: "" };
+const selectionIcon = computed(() => {
+  if (folder.value) {
+    return "i-lucide-folder";
   }
 
-  return { base: name.slice(0, dot), extension: name.slice(dot) };
+  const kind = singleFile.value ? mediaKind(files.value[0]!) : null;
+
+  if (kind === "video") {
+    return "i-lucide-film";
+  }
+
+  if (kind === "image") {
+    return "i-lucide-image";
+  }
+
+  if (kind === "audio") {
+    return "i-lucide-audio-lines";
+  }
+
+  return "i-lucide-file";
 });
 
 const pickedChips = computed(() => {
-  if (readingFolder.value) {
+  if (readingFolder.value || singleFile.value) {
     return [];
   }
 
-  const summary = folder.value ?? (files.value.length > 0 ? summarizeFolder("", files.value) : null);
+  const summary =
+    folder.value ??
+    (files.value.length > 0 ? summarizeFolder("", files.value) : null);
 
   if (!summary) {
     return [];
   }
 
   return [
-    { icon: "i-lucide-film", count: summary.videos, singular: "video", plural: "videos" },
-    { icon: "i-lucide-image", count: summary.images, singular: "image", plural: "images" },
-    { icon: "i-lucide-audio-lines", count: summary.audio, singular: "audio", plural: "audio" },
+    {
+      icon: "i-lucide-film",
+      count: summary.videos,
+      singular: "video",
+      plural: "videos",
+    },
+    {
+      icon: "i-lucide-image",
+      count: summary.images,
+      singular: "image",
+      plural: "images",
+    },
+    {
+      icon: "i-lucide-audio-lines",
+      count: summary.audio,
+      singular: "audio",
+      plural: "audio",
+    },
   ]
     .filter((chip) => chip.count > 0)
     .map((chip) => ({
@@ -232,7 +262,9 @@ const pickedChips = computed(() => {
 });
 
 const readingLabel = computed(() =>
-  listedCount.value > 0 ? `Reading ${listedCount.value} files…` : "Reading folder…",
+  listedCount.value > 0
+    ? `Reading ${listedCount.value} files…`
+    : "Reading folder…",
 );
 
 const pickerHeight = computed(() => {
@@ -249,9 +281,7 @@ const pickerHeight = computed(() => {
 
 const nextReady = computed(
   () =>
-    hasFiles.value &&
-    projectName.value.trim() !== "" &&
-    !readingFolder.value,
+    hasFiles.value && projectName.value.trim() !== "" && !readingFolder.value,
 );
 
 const canSubmit = computed(() => nextReady.value && !submitting.value);
@@ -302,7 +332,9 @@ function acceptFolder(summary: FolderMediaSummary): void {
 
 async function hydrateFolderSize(summary: FolderMediaSummary): Promise<void> {
   try {
-    const read = await Promise.all(summary.sources.map((source) => source.read()));
+    const read = await Promise.all(
+      summary.sources.map((source) => source.read()),
+    );
 
     if (folder.value !== summary) {
       return;
@@ -514,7 +546,11 @@ function selectionLabel(selected: File[]): string {
 }
 
 async function resolveSelectedFiles(): Promise<File[]> {
-  if (folder.value && folder.value.sources.length > 0 && folder.value.files.length === 0) {
+  if (
+    folder.value &&
+    folder.value.sources.length > 0 &&
+    folder.value.files.length === 0
+  ) {
     return Promise.all(folder.value.sources.map((source) => source.read()));
   }
 
@@ -635,19 +671,16 @@ const modalUi = computed(() => ({
     "w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-[#141414]! p-3.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
   header: "min-h-0! gap-2! border-0! p-0! pl-0.5! sm:px-0!",
   wrapper: "flex min-w-0 flex-1 items-center gap-2",
-  title: "flex min-w-0 flex-1 items-center gap-2 text-[15px]! font-semibold! text-[#fafafa]!",
+  title:
+    "flex min-w-0 flex-1 items-center gap-2 text-[15px]! font-semibold! text-[#fafafa]!",
   close: "static!",
   body: "flex flex-col gap-2.5 overflow-visible! p-0! sm:p-0!",
-  footer: "justify-start! gap-1.5! border-0! p-0! pt-0.5! sm:px-0!",
+  footer: "justify-start! gap-2! border-0! p-0! pt-0.5! sm:px-0!",
 }));
 </script>
 
 <template>
-  <UModal
-    v-model:open="newProjectOpen"
-    :portal="false"
-    :ui="modalUi"
-  >
+  <UModal v-model:open="newProjectOpen" :portal="false" :ui="modalUi">
     <template #title>
       <UIcon
         name="i-lucide-folder-plus"
@@ -661,7 +694,6 @@ const modalUi = computed(() => ({
         icon="i-lucide-x"
         color="neutral"
         variant="ghost"
-        size="xs"
         class="np-close size-7 justify-center p-0"
         :ui="{ leadingIcon: 'size-[15px]' }"
         aria-label="Close"
@@ -677,7 +709,7 @@ const modalUi = computed(() => ({
         multiple
         accept="video/*,image/*,audio/*"
         @change="onFilesSelected"
-      >
+      />
       <input
         ref="folderInputRef"
         type="file"
@@ -685,7 +717,7 @@ const modalUi = computed(() => ({
         multiple
         webkitdirectory
         @change="onFolderInputChange"
-      >
+      />
 
       <div
         class="project-picker relative"
@@ -694,7 +726,9 @@ const modalUi = computed(() => ({
       >
         <div
           class="project-picker-layer absolute inset-x-0 top-0 flex items-center gap-1.5"
-          :class="showSelection ? 'pointer-events-none opacity-0' : 'opacity-100'"
+          :class="
+            showSelection ? 'pointer-events-none opacity-0' : 'opacity-100'
+          "
           :inert="showSelection"
         >
           <UButton
@@ -724,15 +758,19 @@ const modalUi = computed(() => ({
 
         <div
           class="project-picker-layer np-card absolute inset-x-0 top-0 flex flex-col gap-1.5 overflow-hidden"
-          :class="showSelection ? 'opacity-100' : 'pointer-events-none opacity-0'"
+          :class="
+            showSelection ? 'opacity-100' : 'pointer-events-none opacity-0'
+          "
           :inert="!showSelection"
         >
           <div class="flex items-center gap-2">
             <UIcon
-              :name="folder ? 'i-lucide-folder' : 'i-lucide-file'"
+              :name="selectionIcon"
               class="size-[15px] shrink-0 text-[#a3a3a3]"
             />
-            <div class="min-w-0 flex-1 truncate text-[13px] leading-none text-[#fafafa]">
+            <div
+              class="min-w-0 flex-1 truncate text-[13px] leading-none text-[#fafafa]"
+            >
               <template v-if="readingFolder">
                 {{ readingLabel }}
               </template>
@@ -740,7 +778,7 @@ const modalUi = computed(() => ({
                 {{ folder.name }}<span class="text-[#737373]">/</span>
               </template>
               <template v-else-if="files.length === 1">
-                {{ singleFileParts.base }}<span class="text-[#737373]">{{ singleFileParts.extension }}</span>
+                {{ files[0]?.name }}
               </template>
               <template v-else>
                 {{ selectionLabel(files) }}
@@ -749,7 +787,8 @@ const modalUi = computed(() => ({
             <span
               v-if="sheetMeta"
               class="shrink-0 text-[12px] text-[#737373]"
-            >{{ sheetMeta }}</span>
+              >{{ sheetMeta }}</span
+            >
             <UButton
               type="button"
               icon="i-lucide-x"
@@ -762,29 +801,16 @@ const modalUi = computed(() => ({
               @click="clearSelection"
             />
           </div>
-          <div
-            v-if="pickedChips.length > 0"
-            class="flex flex-wrap gap-1.5"
-          >
-            <span
-              v-for="chip in pickedChips"
-              :key="chip.label"
-              class="np-chip"
-            >
-              <UIcon
-                :name="chip.icon"
-                class="size-3"
-              />
+          <div v-if="pickedChips.length > 0" class="flex flex-wrap gap-1.5">
+            <span v-for="chip in pickedChips" :key="chip.label" class="np-chip">
+              <UIcon :name="chip.icon" class="size-3" />
               {{ chip.label }}
             </span>
           </div>
         </div>
       </div>
 
-      <p
-        v-if="fileError"
-        class="text-[12px] text-red-400"
-      >
+      <p v-if="fileError" class="text-[12px] text-red-400">
         {{ fileError }}
       </p>
 
@@ -794,7 +820,7 @@ const modalUi = computed(() => ({
         class="np-field h-[38px] px-3"
         placeholder="Project name"
         aria-label="Project name"
-      >
+      />
       <textarea
         v-model="brief"
         class="np-field h-24 resize-none px-3 py-2.5"
@@ -808,7 +834,8 @@ const modalUi = computed(() => ({
         :items="agentItems"
         :content="{ align: 'start', side: 'top' }"
         :ui="{
-          content: 'dark z-[110] max-h-[40dvh] min-w-56 overflow-y-auto bg-[#141414]! text-[#fafafa]! ring-[#2e2e2e]!',
+          content:
+            'dark z-[110] max-h-[40dvh] min-w-56 overflow-y-auto bg-[#141414]! text-[#fafafa]! ring-[#2e2e2e]!',
           item: 'text-[#fafafa]',
           itemLeadingIcon: 'text-[#a3a3a3]',
           itemLeadingAvatar: 'rounded-none! bg-transparent!',
@@ -820,20 +847,17 @@ const modalUi = computed(() => ({
           color="neutral"
           variant="ghost"
           size="xs"
-          class="np-agent h-[30px] gap-1.5 px-[9px]"
+          class="np-agent h-9! gap-2 px-3!"
         >
           <img
             v-if="agentMark"
             :src="agentMark.src"
             alt=""
-            class="size-3.5 shrink-0 object-contain"
+            class="size-4 shrink-0 object-contain"
             :class="agentMark.invert ? 'invert' : ''"
-          >
-          {{ agentLabel }}
-          <UIcon
-            name="i-lucide-chevron-down"
-            class="size-[11px] text-[#737373]"
           />
+          {{ agentLabel }}
+          <UIcon name="i-lucide-chevron-down" class="size-3 text-[#737373]" />
         </UButton>
       </UDropdownMenu>
 
@@ -844,7 +868,7 @@ const modalUi = computed(() => ({
         color="neutral"
         variant="ghost"
         size="xs"
-        class="np-cancel h-[30px] gap-2 ps-2.5 pe-1.5"
+        class="np-cancel h-9! gap-2.5 ps-3.5! pe-2!"
         @click="newProjectOpen = false"
       >
         Cancel
@@ -855,22 +879,16 @@ const modalUi = computed(() => ({
         color="neutral"
         variant="ghost"
         size="xs"
-        class="np-next h-[30px] gap-1.5 ps-3 pe-1.5"
+        class="np-next h-9! gap-2.5 ps-4! pe-2!"
         :class="nextReady ? 'np-next-on' : 'np-next-off'"
         :disabled="!canSubmit"
         :loading="submitting"
         @click="goNext"
       >
         Next
-        <span class="flex items-center gap-[3px]">
-          <span
-            class="np-kbd"
-            :class="nextReady ? 'np-kbd-on' : ''"
-          >⌘</span>
-          <span
-            class="np-kbd"
-            :class="nextReady ? 'np-kbd-on' : ''"
-          >↵</span>
+        <span class="flex items-center gap-1">
+          <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">⌘</span>
+          <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">↵</span>
         </span>
       </UButton>
     </template>
@@ -965,7 +983,9 @@ const modalUi = computed(() => ({
 .np-upload:hover {
   background: transparent !important;
   color: #d4d4d4 !important;
-  box-shadow: inset 0 0 0 1px #262626, inset 0 0 10rem rgba(238, 238, 238, 0.1) !important;
+  box-shadow:
+    inset 0 0 0 1px #262626,
+    inset 0 0 10rem rgba(238, 238, 238, 0.1) !important;
 }
 
 .np-remove {
@@ -982,7 +1002,7 @@ const modalUi = computed(() => ({
   border-radius: 8px !important;
   background: #1a1a1a !important;
   color: #d4d4d4 !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
 }
 
@@ -1027,14 +1047,14 @@ const modalUi = computed(() => ({
 
 .np-kbd {
   display: flex;
-  min-width: 18px;
-  height: 18px;
+  min-width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: 5px;
   background: #333333;
-  padding: 0 4px;
-  font-size: 11px;
+  padding: 0 5px;
+  font-size: 12px;
   font-weight: 500;
   color: #a3a3a3;
   transition:
