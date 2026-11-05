@@ -2,6 +2,11 @@
 import { useProjectDraftStore, type DraftAsset } from "~/stores/projectDraft";
 
 const draft = useProjectDraftStore();
+const colorMode = useColorMode();
+const themeClass = computed(() => (colorMode.value === "light" ? "light" : "dark"));
+const trayUi = computed(() => ({
+  content: `bg-elevated text-default ${themeClass.value}`,
+}));
 const confirmOpen = ref(false);
 const abandoning = ref(false);
 const trayContent = ref<HTMLElement | null>(null);
@@ -95,12 +100,13 @@ onUnmounted(() => {
       :modal="false"
       :handle="false"
       :dismissible="false"
-      :ui="{ content: 'bg-elevated' }"
+      :ui="trayUi"
     >
       <template #content>
         <div
           ref="trayContent"
-          class="flex max-h-[50vh] flex-col border-t border-default bg-elevated"
+          class="flex max-h-[50vh] flex-col border-t border-default bg-elevated text-default"
+          :class="themeClass"
         >
           <div class="flex h-[46px] items-center gap-3.5 px-5">
             <p class="min-w-0 truncate text-[13px] font-semibold text-highlighted">

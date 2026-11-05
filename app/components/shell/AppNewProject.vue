@@ -548,6 +548,16 @@ function selectionLabel(selected: File[]): string {
   return `${selected.length} files`;
 }
 
+function cancelNewProject(): void {
+  keepingDraft.value = false;
+
+  if (draft.visible && !draft.uploadStarted && draft.uploadError === null) {
+    draft.clear();
+  }
+
+  newProjectOpen.value = false;
+}
+
 function goNext(): void {
   if (!canSubmit.value) {
     return;
@@ -660,7 +670,7 @@ const modalUi = computed(() => ({
         class="np-close size-7 justify-center p-0"
         :ui="{ leadingIcon: 'size-[15px]' }"
         aria-label="Close"
-        @click="newProjectOpen = false"
+        @click="cancelNewProject"
       />
     </template>
 
@@ -832,7 +842,7 @@ const modalUi = computed(() => ({
         variant="ghost"
         size="xs"
         class="np-cancel h-9! gap-2.5 ps-3.5! pe-2!"
-        @click="newProjectOpen = false"
+        @click="cancelNewProject"
       >
         Cancel
         <span class="np-kbd">ESC</span>

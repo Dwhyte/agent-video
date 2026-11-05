@@ -5,6 +5,12 @@ import { useProjectDraftStore, type DraftAssetKind } from "~/stores/projectDraft
 
 const draft = useProjectDraftStore();
 
+const drawerUi = {
+  overlay: "bg-black/55",
+  content:
+    "dark z-[80] !flex !w-[520px] !max-w-[calc(100vw-1.5rem)] !flex-col !bg-[#141414] !text-[#fafafa]",
+};
+
 const videos = computed(() =>
   draft.assets.filter((asset) => asset.kind === "video"),
 );
@@ -78,14 +84,11 @@ function durationLabel(seconds: number | null): string {
     :handle="false"
     :dismissible="false"
     :overlay="true"
-    :ui="{
-      overlay: 'bg-black/40',
-      content: 'w-[520px] max-w-[calc(100vw-1.5rem)] bg-default',
-    }"
+    :ui="drawerUi"
     @after:leave="draft.finishPickExit()"
   >
     <template #content>
-      <div class="flex h-full flex-col bg-default text-default">
+      <div class="dark flex h-full min-h-0 w-full flex-col bg-[#141414] text-[#fafafa]">
         <div class="flex flex-col gap-1 px-5 pt-5 pb-3">
           <p class="text-xs text-dimmed">{{ stepLabel }}</p>
           <h2 class="text-[22px] font-semibold tracking-tight text-highlighted">
@@ -166,20 +169,22 @@ function durationLabel(seconds: number | null): string {
         </div>
 
         <div class="flex gap-2 border-t border-default px-5 py-3.5">
-          <button
+          <UButton
             type="button"
-            class="h-[42px] rounded-[11px] bg-accented px-4 text-sm font-medium text-highlighted"
+            color="neutral"
+            variant="soft"
+            label="Back"
+            class="h-[42px] px-4"
             @click="draft.backToFiles()"
-          >
-            Back
-          </button>
-          <button
+          />
+          <UButton
             type="button"
-            class="h-[42px] flex-1 rounded-[11px] bg-inverted text-sm font-semibold text-inverted"
+            color="primary"
+            variant="solid"
+            label="Create project"
+            class="h-[42px] flex-1 justify-center"
             @click="draft.confirmPick()"
-          >
-            Create project
-          </button>
+          />
         </div>
       </div>
     </template>
