@@ -793,9 +793,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   }
 
   function backToFiles(): void {
-    pickExit.value = null;
-    pickOpen.value = false;
-    resumeModal.value = true;
+    schedulePickExit("back");
   }
 
   function finishPickExit(): void {

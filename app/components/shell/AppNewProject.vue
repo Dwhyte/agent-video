@@ -639,9 +639,9 @@ onUnmounted(() => {
 });
 
 const modalUi = computed(() => ({
-  overlay: "bg-black/55!",
+  overlay: "z-[90] bg-black/55!",
   content:
-    "w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-[#141414]! p-3.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
+    "z-[100] w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-[#141414]! p-3.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
   header: "min-h-0! gap-2! border-0! p-0! pl-0.5! sm:px-0!",
   wrapper: "flex min-w-0 flex-1 items-center gap-2",
   title:
@@ -653,7 +653,12 @@ const modalUi = computed(() => ({
 </script>
 
 <template>
-  <UModal v-model:open="newProjectOpen" :portal="false" :ui="modalUi">
+  <UModal
+    v-model:open="newProjectOpen"
+    :portal="false"
+    :ui="modalUi"
+    :content="{ onFocusOutside: (event: Event) => event.preventDefault() }"
+  >
     <template #title>
       <UIcon
         name="i-lucide-folder-plus"

@@ -33,6 +33,7 @@
 }
 
 .dark {
+  --ui-primary: #0011ff;
   --ui-bg: #0a0a0a;
   --ui-bg-muted: #0f0f0f;
   --ui-bg-elevated: #0f0f0f;
