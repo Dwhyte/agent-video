@@ -75,6 +75,10 @@ function relativeUpdated(value: string | Date): string {
           class="size-full object-cover"
           draggable="false"
         />
+        <IconifyIcon
+          name="andrsrxn:play"
+          class="pointer-events-none absolute top-1/2 left-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+        />
       </div>
       <div class="flex min-w-0 flex-col px-px leading-snug">
         <span class="truncate text-[13px] font-semibold text-highlighted">{{ project.name }}</span>
