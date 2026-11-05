@@ -254,10 +254,37 @@ export function serializeStudioReel(reel: {
 }
 
 export async function listProjects(userId: string) {
-  return prisma.project.findMany({
+  const projects = await prisma.project.findMany({
     where: { userId },
     orderBy: { updatedAt: 'desc' },
+    include: {
+      coverTake: {
+        select: {
+          posterR2Key: true,
+          originalR2Key: true,
+          mediaType: true,
+          deletedAt: true,
+        },
+      },
+    },
   })
+
+  return Promise.all(
+    projects.map(async ({ coverTake, ...project }) => {
+      const cover =
+        coverTake && coverTake.deletedAt === null ? coverTake : null
+      const coverKey = cover?.posterR2Key
+        ? cover.posterR2Key
+        : cover?.mediaType.startsWith('image/')
+          ? cover.originalR2Key
+          : null
+
+      return {
+        ...project,
+        coverUrl: coverKey ? await resolveMediaReadUrl(coverKey) : null,
+      }
+    }),
+  )
 }
 
 export async function createProject(

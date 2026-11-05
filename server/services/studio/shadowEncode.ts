@@ -8,6 +8,8 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import {
+  isR2Configured,
+  localUploadPath,
   signObjectGetUrl,
   uploadObjectFromPath,
 } from '../uploads/mediaUploadService'
@@ -219,18 +221,20 @@ export async function runShadowEncodeForTake(
     throw new Error('Take is missing R2 keys for shadow encode.')
   }
 
-  const inputUrl = await signObjectGetUrl(
-    take.originalR2Key,
-    ENCODE_INPUT_URL_EXPIRY_SECONDS,
-  )
+  const input = isR2Configured()
+    ? await signObjectGetUrl(
+        take.originalR2Key,
+        ENCODE_INPUT_URL_EXPIRY_SECONDS,
+      )
+    : localUploadPath(take.originalR2Key)
 
-  const probe = await probeShadowSource(inputUrl)
+  const probe = await probeShadowSource(input)
 
   const workDir = await mkdtemp(join(tmpdir(), 'shadow-encode-'))
   const outputPath = join(workDir, 'shadow.mp4')
 
   try {
-    await encodeShadowToFile(inputUrl, outputPath, probe)
+    await encodeShadowToFile(input, outputPath, probe)
 
     const fileStat = await stat(outputPath)
 

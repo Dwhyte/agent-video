@@ -81,6 +81,10 @@ function getR2Config() {
 }
 
 export function isR2Configured(): boolean {
+  if (process.env.UPLOAD_STORAGE === 'local') {
+    return false
+  }
+
   const config = getR2Config()
 
   return Boolean(

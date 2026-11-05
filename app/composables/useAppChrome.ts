@@ -12,6 +12,8 @@ export type AppTopBarTab = {
 
 export type AppProjectView = "grid" | "list";
 
+export type AppProjectSort = "updated" | "name";
+
 export type CreateMenuAction =
   | "new-project"
   | "upload-folder"
@@ -73,6 +75,8 @@ export function useAppChrome() {
   const needsYouOpen = useState("app-needs-you-open", () => false);
   const activeTab = useState<AppProjectTabId>("app-project-tab", () => "all");
   const projectView = useState<AppProjectView>("app-project-view", () => "grid");
+  const projectQuery = useState("app-project-query", () => "");
+  const projectSort = useState<AppProjectSort>("app-project-sort", () => "updated");
 
   function openNewProject(): void {
     newProjectOpen.value = true;
@@ -84,6 +88,10 @@ export function useAppChrome() {
     if (action === "new-project") {
       openNewProject();
     }
+  }
+
+  function toggleProjectSort(): void {
+    projectSort.value = projectSort.value === "updated" ? "name" : "updated";
   }
 
   function setProjectView(view: AppProjectView): void {
@@ -114,6 +122,9 @@ export function useAppChrome() {
     needsYouOpen,
     activeTab,
     projectView,
+    projectQuery,
+    projectSort,
+    toggleProjectSort,
     openNewProject,
     onCreateAction,
     setProjectView,

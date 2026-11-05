@@ -6,7 +6,41 @@ const props = defineProps<{
   topBar: Extract<AppTopBar, { kind: "title" }>;
 }>();
 
-const { activeTab, projectView, openNewProject, onCreateAction, setProjectView } = useAppChrome();
+const {
+  activeTab,
+  projectView,
+  projectQuery,
+  projectSort,
+  openNewProject,
+  onCreateAction,
+  setProjectView,
+  toggleProjectSort,
+} = useAppChrome();
+
+const filterRoot = ref<HTMLElement | null>(null);
+
+function focusFilter(): void {
+  filterRoot.value?.querySelector("input")?.focus();
+}
+
+function onWindowKeydown(event: KeyboardEvent): void {
+  if (!tools.value.has("filter")) {
+    return;
+  }
+
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    focusFilter();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", onWindowKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", onWindowKeydown);
+});
 
 const tools = computed(() => new Set<AppTopBarTitleTool>(props.topBar.tools));
 
@@ -49,28 +83,28 @@ const menuItems = computed(() => [
       </UButton>
     </div>
     <div class="hidden min-w-0 flex-1 items-center justify-end gap-1.5 md:flex">
-      <UInput
-        v-if="tools.has('filter')"
-        icon="i-lucide-search"
-        placeholder="Filter projects"
-        aria-label="Filter projects"
-        readonly
-        tabindex="-1"
-        size="xs"
-        variant="none"
-        color="neutral"
-        class="w-[200px]"
-        :ui="{
-          base: 'chrome-filter rounded-chrome ps-[29px] pe-8 ring-0 placeholder:text-[#737373] focus:ring-0 focus-visible:ring-0',
-          leading: 'ps-[9px]',
-          leadingIcon: 'chrome-icon-13 text-[#737373]',
-          trailing: 'pe-[9px]',
-        }"
-      >
-        <template #trailing>
-          <span class="text-[11px] leading-none text-[#525252]">⌘F</span>
-        </template>
-      </UInput>
+      <div v-if="tools.has('filter')" ref="filterRoot" class="w-[200px]">
+        <UInput
+          v-model="projectQuery"
+          icon="i-lucide-search"
+          placeholder="Filter projects"
+          aria-label="Filter projects"
+          size="xs"
+          variant="none"
+          color="neutral"
+          class="w-full"
+          :ui="{
+            base: 'chrome-filter rounded-chrome ps-[29px] pe-8 ring-0 placeholder:text-[#737373] focus:ring-0 focus-visible:ring-0',
+            leading: 'ps-[9px]',
+            leadingIcon: 'chrome-icon-13 text-[#737373]',
+            trailing: 'pe-[9px]',
+          }"
+        >
+          <template #trailing>
+            <span class="text-[11px] leading-none text-[#525252]">⌘F</span>
+          </template>
+        </UInput>
+      </div>
       <UButton
         v-if="tools.has('sort')"
         type="button"
@@ -79,9 +113,10 @@ const menuItems = computed(() => [
         variant="ghost"
         size="xs"
         square
-        aria-label="Sort"
+        :aria-label="projectSort === 'updated' ? 'Sort by name' : 'Sort by last updated'"
         class="chrome-tool rounded-chrome"
         :ui="{ leadingIcon: 'chrome-icon-14' }"
+        @click="toggleProjectSort"
       />
       <div
         v-if="tools.has('view')"

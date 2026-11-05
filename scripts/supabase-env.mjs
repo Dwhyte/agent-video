@@ -11,6 +11,7 @@ const values = { ...existing, DATABASE_URL: local.DB_URL, DIRECT_URL: local.DB_U
   SUPABASE_SERVICE_ROLE_KEY: local.SERVICE_ROLE_KEY ?? local.SECRET_KEY,
   NUXT_DEV_HTTPS: '0', NUXT_PUBLIC_SITE_URL: 'http://localhost:3000', NUXT_PUBLIC_MCP_URL: '',
   R2_ACCOUNT_ID: '', R2_ACCESS_KEY_ID: '', R2_SECRET_ACCESS_KEY: '', R2_BUCKET: '', R2_ENDPOINT: '', R2_PUBLIC_URL: '',
+  UPLOAD_STORAGE: 'local',
 }
 writeFileSync('.env.local', Object.entries(values).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n') + '\n', { mode: 0o600 })
 console.log('Updated .env.local for local Supabase. Hosted .env was not changed. Local uploads use .data/uploads.')
