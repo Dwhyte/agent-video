@@ -74,6 +74,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   const pickOpen = ref(false);
   const trayOpen = ref(false);
   const trayCollapsed = ref(false);
+  const trayToastDismissed = ref(false);
   const cancelledAssetIds = ref<string[]>([]);
   const selectedAssetIds = ref<string[]>([]);
   const resumeModal = ref(false);
@@ -695,6 +696,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     pickOpen.value = false;
     trayOpen.value = false;
     trayCollapsed.value = false;
+    trayToastDismissed.value = false;
     cancelledAssetIds.value = [];
     selectedAssetIds.value = [];
     resumeModal.value = false;
@@ -882,9 +884,20 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     clear();
   }
 
+  function showTray(): void {
+    trayToastDismissed.value = false;
+    trayCollapsed.value = false;
+    trayOpen.value = true;
+  }
+
   function hideTray(): void {
     trayCollapsed.value = false;
     trayOpen.value = false;
+    trayToastDismissed.value = false;
+  }
+
+  function dismissTrayToast(): void {
+    trayToastDismissed.value = true;
   }
 
   function toggleTrayCollapsed(): void {
@@ -913,6 +926,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     pickOpen.value = false;
     trayOpen.value = false;
     trayCollapsed.value = false;
+    trayToastDismissed.value = false;
     cancelledAssetIds.value = [];
     selectedAssetIds.value = [];
     resumeModal.value = false;
@@ -937,6 +951,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     pickOpen,
     trayOpen,
     trayCollapsed,
+    trayToastDismissed,
     resumeModal,
     uploadError,
     uploadStarted,
@@ -965,7 +980,9 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     cancelAsset,
     retryAsset,
     abandonUpload,
+    showTray,
     hideTray,
+    dismissTrayToast,
     toggleTrayCollapsed,
     collapseTray,
     clear,
