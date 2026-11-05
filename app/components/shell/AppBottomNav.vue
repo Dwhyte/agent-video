@@ -15,7 +15,11 @@ const initial = computed(() => {
 const slug = computed(() => user.value?.workspaceSlug ?? "");
 const homeTo = computed(() => (slug.value ? workspaceHome(slug.value) : "/"));
 const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/connections"));
-const projectsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "home"));
+const projectsActive = computed(() =>
+  slug.value !== ""
+  && (isWorkspaceSection(route.path, slug.value, "home")
+    || isWorkspaceSection(route.path, slug.value, "projects")),
+);
 const connectionsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "connections"));
 
 const tabClass = "size-11 rounded-full! p-0";

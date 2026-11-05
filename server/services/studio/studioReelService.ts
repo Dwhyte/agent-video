@@ -253,6 +253,39 @@ export function serializeStudioReel(reel: {
   }
 }
 
+function coverStorageKey(take: {
+  posterR2Key: string | null
+  originalR2Key: string
+  mediaType: string
+  deletedAt: Date | null
+} | null): string | null {
+  if (!take || take.deletedAt !== null) {
+    return null
+  }
+
+  if (take.posterR2Key) {
+    return take.posterR2Key
+  }
+
+  return take.mediaType.startsWith('image/') ? take.originalR2Key : null
+}
+
+function assetKind(mediaType: string): 'video' | 'image' | 'audio' | 'file' {
+  if (mediaType.startsWith('video/')) {
+    return 'video'
+  }
+
+  if (mediaType.startsWith('image/')) {
+    return 'image'
+  }
+
+  if (mediaType.startsWith('audio/')) {
+    return 'audio'
+  }
+
+  return 'file'
+}
+
 export async function listProjects(userId: string) {
   const projects = await prisma.project.findMany({
     where: { userId },
@@ -271,13 +304,7 @@ export async function listProjects(userId: string) {
 
   return Promise.all(
     projects.map(async ({ coverTake, ...project }) => {
-      const cover =
-        coverTake && coverTake.deletedAt === null ? coverTake : null
-      const coverKey = cover?.posterR2Key
-        ? cover.posterR2Key
-        : cover?.mediaType.startsWith('image/')
-          ? cover.originalR2Key
-          : null
+      const coverKey = coverStorageKey(coverTake)
 
       return {
         ...project,
@@ -285,6 +312,73 @@ export async function listProjects(userId: string) {
       }
     }),
   )
+}
+
+export async function getProject(userId: string, slug: string) {
+  const project = await prisma.project.findUnique({
+    where: { userId_slug: { userId, slug } },
+    include: {
+      coverTake: {
+        select: {
+          posterR2Key: true,
+          originalR2Key: true,
+          mediaType: true,
+          deletedAt: true,
+        },
+      },
+      reels: {
+        where: { deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          takes: {
+            where: { deletedAt: null },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              filename: true,
+              mediaType: true,
+              posterR2Key: true,
+              originalR2Key: true,
+              durationSeconds: true,
+              deletedAt: true,
+              createdAt: true,
+            },
+          },
+        },
+      },
+    },
+  })
+
+  if (!project) {
+    throw new ServiceError('NOT_FOUND', 'Project was not found.')
+  }
+
+  const brief = project.reels
+    .map((reel) => reel.prompt?.trim() ?? '')
+    .find((prompt) => prompt !== '') ?? null
+  const coverKey = coverStorageKey(project.coverTake)
+  const takes = project.reels.flatMap((reel) => reel.takes)
+
+  return {
+    id: project.id,
+    slug: project.slug,
+    name: project.name,
+    brief,
+    updatedAt: project.updatedAt,
+    coverUrl: coverKey ? await resolveMediaReadUrl(coverKey) : null,
+    assets: await Promise.all(takes.map(async (take) => {
+      const assetCoverKey = coverStorageKey(take)
+
+      return {
+        id: take.id,
+        filename: take.filename,
+        kind: assetKind(take.mediaType),
+        durationSeconds: take.durationSeconds,
+        createdAt: take.createdAt,
+        coverUrl: assetCoverKey ? await resolveMediaReadUrl(assetCoverKey) : null,
+      }
+    })),
+  }
 }
 
 export async function createProject(

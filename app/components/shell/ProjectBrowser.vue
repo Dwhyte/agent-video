@@ -1,10 +1,18 @@
 <script setup lang="ts">
+import { workspaceProject } from "#shared/workspacePaths";
 export type ProjectCard = {
   id: string;
+  slug: string;
   name: string;
   coverUrl: string | null;
   updatedAt: string | Date;
 };
+
+const route = useRoute();
+
+function projectHref(slug: string): string {
+  return workspaceProject(String(route.params.workspace ?? ""), slug);
+}
 
 defineProps<{
   projects: ProjectCard[];
@@ -66,8 +74,13 @@ function relativeUpdated(value: string | Date): string {
     v-else-if="view === 'grid'"
     class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-x-3 gap-y-4 px-5 pt-4 pb-5"
   >
-    <div v-for="project in projects" :key="project.id" class="flex min-w-0 flex-col gap-2">
-      <div class="relative aspect-[9/16] overflow-hidden rounded-[10px] bg-[#141414]">
+    <NuxtLink
+      v-for="project in projects"
+      :key="project.id"
+      :to="projectHref(project.slug)"
+      class="group flex min-w-0 flex-col gap-2 rounded-[10px] no-underline outline-none"
+    >
+      <div class="relative aspect-[9/16] overflow-hidden rounded-[10px] bg-[#141414] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] group-focus-visible:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)]">
         <img
           v-if="project.coverUrl"
           :src="project.coverUrl"
@@ -84,7 +97,7 @@ function relativeUpdated(value: string | Date): string {
         <span class="truncate text-[13px] font-semibold text-highlighted">{{ project.name }}</span>
         <span class="truncate text-xs text-muted">{{ relativeUpdated(project.updatedAt) }}</span>
       </div>
-    </div>
+    </NuxtLink>
   </div>
 
   <div v-else class="px-5 pt-1 pb-5">
@@ -97,10 +110,11 @@ function relativeUpdated(value: string | Date): string {
       <span>People</span>
       <span>Updated</span>
     </div>
-    <div
+    <NuxtLink
       v-for="project in projects"
       :key="project.id"
-      class="grid h-[60px] grid-cols-[minmax(0,2.2fr)_90px_minmax(0,2.4fr)_110px_120px] items-center gap-x-4 border-b border-[#161616] hover:bg-elevated"
+      :to="projectHref(project.slug)"
+      class="grid h-[60px] grid-cols-[minmax(0,2.2fr)_90px_minmax(0,2.4fr)_110px_120px] items-center gap-x-4 border-b border-[#161616] no-underline shadow-[inset_0_0_0_1px_transparent] transition-[box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none hover:bg-elevated hover:shadow-[inset_0_0_0_1px_#0011ff] focus-visible:bg-elevated focus-visible:shadow-[inset_0_0_0_1px_#0011ff]"
     >
       <div class="flex min-w-0 items-center gap-3">
         <div class="aspect-[9/16] w-[26px] shrink-0 overflow-hidden rounded-[5px] bg-[#141414]">
@@ -118,6 +132,6 @@ function relativeUpdated(value: string | Date): string {
       <span class="truncate text-[13px] text-muted">{{ relativeUpdated(project.updatedAt) }}</span>
       <span />
       <span class="truncate text-[13px] text-muted">{{ relativeUpdated(project.updatedAt) }}</span>
-    </div>
+    </NuxtLink>
   </div>
 </template>

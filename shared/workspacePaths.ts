@@ -14,7 +14,11 @@ export function workspaceTake(slug: string, takeId: string): string {
   return `/${slug}/takes/${takeId}`
 }
 
-export function isWorkspaceSection(path: string, slug: string, section: 'home' | 'connections' | 'settings' | 'takes'): boolean {
+export function workspaceProject(slug: string, projectSlug: string): string {
+  return `/${slug}/projects/${projectSlug}`
+}
+
+export function isWorkspaceSection(path: string, slug: string, section: 'home' | 'connections' | 'settings' | 'takes' | 'projects'): boolean {
   const base = `/${slug}/${section}`
   return path === base || path.startsWith(`${base}/`)
 }

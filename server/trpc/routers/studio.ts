@@ -8,6 +8,7 @@ import {
   getMediaUrl,
   getOriginalUrl,
   getTakePage,
+  getProject,
   listProjects,
   listReels,
   presignRawUploadPartForTake,
@@ -19,6 +20,7 @@ import {
   createLibraryReelInputSchema,
   createProjectInputSchema,
   createReelInputSchema,
+  getProjectInputSchema,
   listReelsInputSchema,
   presignRawUploadPartInputSchema,
   takeIdInputSchema,
@@ -29,6 +31,10 @@ import { protectedProcedure, router } from '../trpc'
 export const studioRouter = router({
   listProjects: protectedProcedure.query(({ ctx }) =>
     withTrpcError(async () => listProjects(ctx.userId)),
+  ),
+
+  getProject: protectedProcedure.input(getProjectInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => getProject(ctx.userId, input.slug)),
   ),
 
   createProject: protectedProcedure
