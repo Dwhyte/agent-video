@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useQueryCache } from "@pinia/colada";
-import { toast } from "vue-sonner";
 
 import { invalidateStudioReels } from "~/features/studio/mutations";
 import { INBOX_PROJECT_SLUG } from "~/features/studio/queries";
@@ -14,6 +13,7 @@ import { toUserMessage } from "~/lib/toUserMessage";
 
 const { $trpc } = useNuxtApp();
 const queryCache = useQueryCache();
+const { showSnackbar, hideSnackbar } = useSnackbar();
 const fileInputRef = useTemplateRef<HTMLInputElement>("studioFileInput");
 const isUploading = ref(false);
 
@@ -25,7 +25,7 @@ function openPicker(): void {
   const input = fileInputRef.value;
 
   if (!input) {
-    toast.error("Upload is not ready yet. Refresh the page.");
+    showSnackbar("Upload is not ready yet. Refresh the page.");
     return;
   }
 
@@ -48,9 +48,8 @@ async function onFilesSelected(event: Event): Promise<void> {
   input.value = "";
 
   isUploading.value = true;
-  const toastId = `studio-upload-${Date.now()}`;
 
-  toast.loading("Uploading — keep this tab open", { id: toastId });
+  showSnackbar("Uploading — keep this tab open");
 
   try {
     const reel = await $trpc.studio.createReel.mutate({
@@ -68,14 +67,14 @@ async function onFilesSelected(event: Event): Promise<void> {
 
     await invalidateStudioReels(queryCache, INBOX_PROJECT_SLUG);
 
-    toast.success("Upload complete", { id: toastId });
+    showSnackbar("Upload complete");
   } catch (error) {
     if (error instanceof UploadCancelledError) {
-      toast.dismiss(toastId);
+      hideSnackbar();
       return;
     }
 
-    toast.error(toUserMessage(error), { id: toastId });
+    showSnackbar(toUserMessage(error));
   } finally {
     isUploading.value = false;
   }

@@ -1,0 +1,168 @@
+import { mediaKind } from "~/lib/folderMedia";
+
+export function formatTimestamp(seconds: number): string {
+  const wholeSeconds = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(wholeSeconds / 60);
+  const remainingSeconds = wholeSeconds % 60;
+
+  return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
+}
+
+export function mediaBadgeLabel(
+  filename: string,
+  duration: number | null,
+  fallback: string,
+): string {
+  if (duration != null) {
+    return formatTimestamp(duration);
+  }
+
+  const extension = filename.split(".").pop()?.trim().toUpperCase() ?? "";
+
+  if (
+    extension.length > 0 &&
+    extension.length <= 4 &&
+    extension !== filename.toUpperCase()
+  ) {
+    return extension;
+  }
+
+  return fallback;
+}
+
+export async function decodeObjectUrl(url: string): Promise<boolean> {
+  const image = new Image();
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Image failed to load."));
+      image.src = url;
+    });
+  } catch {
+    return false;
+  }
+
+  try {
+    if (typeof image.decode === "function") {
+      await image.decode();
+    }
+  } catch {
+    // The load event already confirmed the file can be shown.
+  }
+
+  return true;
+}
+
+export async function probeVideoDuration(file: File): Promise<number | null> {
+  if (mediaKind(file) !== "video") {
+    return null;
+  }
+
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    video.preload = "metadata";
+
+    const finish = (duration: number | null): void => {
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      video.load();
+      resolve(duration);
+    };
+
+    video.onloadedmetadata = () => {
+      finish(Number.isFinite(video.duration) ? video.duration : null);
+    };
+    video.onerror = () => finish(null);
+    video.src = url;
+  });
+}
+
+export async function captureVideoPoster(file: File): Promise<string | null> {
+  if (mediaKind(file) !== "video" || typeof document === "undefined") {
+    return null;
+  }
+
+  const video = document.createElement("video");
+  const sourceUrl = URL.createObjectURL(file);
+
+  try {
+    const blob = await new Promise<Blob | null>((resolve) => {
+      let settled = false;
+      const finish = (value: Blob | null): void => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(value);
+      };
+      const timer = window.setTimeout(() => finish(null), 8000);
+
+      const paint = (): void => {
+        if (video.videoWidth === 0 || video.videoHeight === 0) {
+          finish(null);
+          return;
+        }
+
+        const longest = Math.max(video.videoWidth, video.videoHeight);
+        const scale = Math.min(1, 720 / longest);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          finish(null);
+          return;
+        }
+
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((next) => finish(next), "image/jpeg", 0.82);
+      };
+
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "auto";
+      video.onerror = () => finish(null);
+      video.onloadeddata = () => {
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        const time = duration > 0.2 ? Math.min(1, duration * 0.1) : 0;
+
+        if (Math.abs(video.currentTime - time) < 0.01) {
+          paint();
+          return;
+        }
+
+        video.addEventListener("seeked", paint, { once: true });
+
+        try {
+          video.currentTime = time;
+        } catch {
+          paint();
+        }
+      };
+      video.src = sourceUrl;
+    });
+
+    if (!blob) {
+      return null;
+    }
+
+    const posterUrl = URL.createObjectURL(blob);
+
+    if (!(await decodeObjectUrl(posterUrl))) {
+      URL.revokeObjectURL(posterUrl);
+      return null;
+    }
+
+    return posterUrl;
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+}

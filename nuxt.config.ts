@@ -69,7 +69,7 @@ export default defineNuxtConfig({
     name: "agentvideo",
   },
 
-  css: ["~/assets/css/main.css", "vue-sonner/style.css"],
+  css: ["~/assets/css/main.css"],
 
   runtimeConfig: {
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",

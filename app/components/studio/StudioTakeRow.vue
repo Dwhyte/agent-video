@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { toast } from 'vue-sonner'
-
 import type { StudioReelsListData } from '~/features/studio/queries'
 import { useCopyMediaUrl, useRetryShadow } from '~/features/studio/mutations'
 import { toUserMessage } from '~/lib/toUserMessage'
@@ -14,6 +12,7 @@ const props = defineProps<{
 
 const retryShadow = useRetryShadow()
 const copyMediaUrl = useCopyMediaUrl()
+const { showSnackbar } = useSnackbar()
 const copying = ref(false)
 
 const label = computed(() => {
@@ -41,9 +40,9 @@ async function onCopyLink(): Promise<void> {
 
   try {
     await copyMediaUrl(props.take.id)
-    toast.success('Link copied')
+    showSnackbar('Link copied')
   } catch (error) {
-    toast.error(toUserMessage(error))
+    showSnackbar(toUserMessage(error))
   } finally {
     copying.value = false
   }

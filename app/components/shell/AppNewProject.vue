@@ -5,13 +5,11 @@ import {
   isUploadSizeAllowed,
 } from "#shared/uploadLimits";
 import { workspaceConnections } from "#shared/workspacePaths";
-import { useQueryCache } from "@pinia/colada";
 import claudeLogo from "~/assets/images/agents/claude.svg?url";
 import grokLogo from "~/assets/images/agents/grok.svg?url";
 import codexLogo from "~/assets/images/agents/openai.svg?url";
 import { useMe } from "~/features/auth/queries";
 import { useConnections } from "~/features/connections/queries";
-import { STUDIO_KEYS } from "~/features/studio/queries";
 import {
   canUseDirectoryPicker,
   chooseDirectory,
@@ -25,15 +23,12 @@ import {
   summaryFromSources,
   type FolderMediaSummary,
 } from "~/lib/folderMedia";
-import { uploadStudioFiles } from "~/lib/studioRawUpload";
-import { toUserMessage } from "~/lib/toUserMessage";
+import { useProjectDraftStore } from "~/stores/projectDraft";
 
 const folderLimitMessage = "You can add up to 1 folder per upload.";
 
 const { newProjectOpen } = useAppChrome();
-const { $trpc } = useNuxtApp();
-const toast = useToast();
-const queryCache = useQueryCache();
+const draft = useProjectDraftStore();
 const connections = useConnections();
 const me = useMe();
 
@@ -47,8 +42,8 @@ const fileError = ref<string | null>(null);
 const dragging = ref(false);
 const readingFolder = ref(false);
 const listedCount = ref(0);
-const submitting = ref(false);
 const agentConnectionId = ref<string | null>(null);
+const keepingDraft = ref(false);
 const folderRequest = ref(0);
 
 const connectionList = computed(() => connections.data.value ?? []);
@@ -279,12 +274,9 @@ const pickerHeight = computed(() => {
   return "44px";
 });
 
-const nextReady = computed(
-  () =>
-    hasFiles.value && projectName.value.trim() !== "" && !readingFolder.value,
-);
+const nextReady = computed(() => hasFiles.value && !readingFolder.value);
 
-const canSubmit = computed(() => nextReady.value && !submitting.value);
+const canSubmit = computed(() => nextReady.value);
 
 function resetState(): void {
   folderRequest.value += 1;
@@ -296,8 +288,19 @@ function resetState(): void {
   dragging.value = false;
   readingFolder.value = false;
   listedCount.value = 0;
-  submitting.value = false;
   agentConnectionId.value = null;
+}
+
+function restoreDraft(): void {
+  projectName.value = draft.name;
+  brief.value = draft.brief;
+  agentConnectionId.value = draft.agentConnectionId;
+  folder.value = draft.folder;
+  files.value = draft.folder?.sources.length ? [] : [...draft.files];
+  fileError.value = null;
+  dragging.value = false;
+  readingFolder.value = false;
+  listedCount.value = 0;
 }
 
 function acceptFolder(summary: FolderMediaSummary): void {
@@ -545,93 +548,21 @@ function selectionLabel(selected: File[]): string {
   return `${selected.length} files`;
 }
 
-async function resolveSelectedFiles(): Promise<File[]> {
-  if (
-    folder.value &&
-    folder.value.sources.length > 0 &&
-    folder.value.files.length === 0
-  ) {
-    return Promise.all(folder.value.sources.map((source) => source.read()));
-  }
-
-  if (folder.value && folder.value.files.length > 0) {
-    return folder.value.files;
-  }
-
-  return files.value;
-}
-
-async function goNext(): Promise<void> {
+function goNext(): void {
   if (!canSubmit.value) {
     return;
   }
 
-  submitting.value = true;
-  fileError.value = null;
-
-  try {
-    const selected = await resolveSelectedFiles();
-    const oversized = selected.find((file) => !isUploadSizeAllowed(file.size));
-
-    if (oversized) {
-      fileError.value = MAX_UPLOAD_BYTES_MESSAGE;
-      return;
-    }
-
-    const media = selected.filter((file) => mediaKind(file) !== null);
-
-    if (media.length === 0) {
-      fileError.value = "That folder has no video, image, or audio.";
-      return;
-    }
-
-    const name = projectName.value.trim();
-    const note = brief.value.trim();
-    const connectionId = agentConnectionId.value;
-    const created = await $trpc.studio.createLibraryReel.mutate({
-      name,
-      brief: note === "" ? null : note,
-      filename: media[0]?.name ?? name,
-      agentConnectionId: connectionId,
-    });
-
-    const uploadFiles = media.map((file) => ({
-      id: crypto.randomUUID(),
-      file,
-    }));
-
-    resetState();
-    newProjectOpen.value = false;
-    void queryCache.invalidateQueries({ key: STUDIO_KEYS.projects() });
-    toast.add({
-      title: `Uploading ${name}`,
-      description:
-        uploadFiles.length === 1 ? "1 file" : `${uploadFiles.length} files`,
-    });
-
-    void uploadStudioFiles({
-      trpc: $trpc,
-      target: {
-        projectSlug: created.projectSlug,
-        reelSlug: created.reelSlug,
-      },
-      files: uploadFiles,
-    })
-      .then(() => {
-        void queryCache.invalidateQueries({ key: STUDIO_KEYS.projects() });
-        toast.add({ title: `${name} is ready`, color: "success" });
-      })
-      .catch((error: unknown) => {
-        toast.add({
-          title: toUserMessage(error, "Upload failed."),
-          color: "error",
-        });
-      });
-  } catch (error) {
-    fileError.value = toUserMessage(error, "Could not create the project.");
-  } finally {
-    submitting.value = false;
-  }
+  keepingDraft.value = true;
+  draft.present({
+    name: projectName.value,
+    brief: brief.value,
+    agentConnectionId: agentConnectionId.value,
+    files: files.value,
+    sources: files.value.length > 0 ? [] : (folder.value?.sources ?? []),
+    folder: folder.value,
+  });
+  newProjectOpen.value = false;
 }
 
 function onWindowKeydown(event: KeyboardEvent): void {
@@ -647,6 +578,14 @@ function onWindowKeydown(event: KeyboardEvent): void {
 
 watch(newProjectOpen, (open) => {
   if (open) {
+    keepingDraft.value = false;
+
+    if (draft.visible) {
+      restoreDraft();
+    } else {
+      resetState();
+    }
+
     window.addEventListener("keydown", onWindowKeydown);
     window.addEventListener("dragover", onDragOver);
     window.addEventListener("drop", onDrop);
@@ -656,8 +595,32 @@ watch(newProjectOpen, (open) => {
   window.removeEventListener("keydown", onWindowKeydown);
   window.removeEventListener("dragover", onDragOver);
   window.removeEventListener("drop", onDrop);
-  resetState();
+
+  if (keepingDraft.value) {
+    keepingDraft.value = false;
+    return;
+  }
+
+  if (draft.visible && !draft.uploadStarted && draft.uploadError === null) {
+    draft.clear();
+  }
+
+  if (!draft.visible) {
+    resetState();
+  }
 });
+
+watch(
+  () => draft.resumeModal,
+  (shouldResume) => {
+    if (!shouldResume) {
+      return;
+    }
+
+    newProjectOpen.value = true;
+    draft.consumeResume();
+  },
+);
 
 onUnmounted(() => {
   window.removeEventListener("keydown", onWindowKeydown);
@@ -810,8 +773,8 @@ const modalUi = computed(() => ({
         </div>
       </div>
 
-      <p v-if="fileError" class="text-[12px] text-red-400">
-        {{ fileError }}
+      <p v-if="fileError || draft.uploadError" class="text-[12px] text-red-400">
+        {{ fileError || draft.uploadError }}
       </p>
 
       <input
@@ -882,7 +845,6 @@ const modalUi = computed(() => ({
         class="np-next h-9! gap-2.5 ps-4! pe-2!"
         :class="nextReady ? 'np-next-on' : 'np-next-off'"
         :disabled="!canSubmit"
-        :loading="submitting"
         @click="goNext"
       >
         Next

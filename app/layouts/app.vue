@@ -3,16 +3,24 @@ import AppBottomNav from "~/components/shell/AppBottomNav.vue";
 import AppNeedsYou from "~/components/shell/AppNeedsYou.vue";
 import AppNewProject from "~/components/shell/AppNewProject.vue";
 import AppRail from "~/components/shell/AppRail.vue";
+import AppToaster from "~/components/AppToaster.vue";
 import AppTopBar from "~/components/shell/AppTopBar.vue";
+import ProjectDraftShell from "~/components/shell/ProjectDraftShell.vue";
 import StudioUploadProvider from "~/components/studio/StudioUploadProvider.vue";
+import { useProjectDraftStore } from "~/stores/projectDraft";
 
 useAppShell();
 
 const { topBar, hydrateProjectView } = useAppChrome();
+const draft = useProjectDraftStore();
 
 const titleBar = computed(() =>
   topBar.value?.kind === "title" ? topBar.value : null,
 );
+
+function leaveDraft(): void {
+  draft.clear();
+}
 
 onMounted(() => {
   hydrateProjectView();
@@ -24,12 +32,30 @@ onMounted(() => {
     <div class="dark flex min-h-svh bg-[#0a0a0a] text-[#fafafa]">
       <AppRail />
       <div class="flex min-w-0 flex-1 flex-col">
-        <AppTopBar v-if="titleBar" :top-bar="titleBar" />
-        <main class="min-h-0 flex-1 pb-[calc(44px+env(safe-area-inset-bottom,0px))] md:pb-0">
+        <header
+          v-if="draft.visible"
+          class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5"
+        >
+          <button
+            type="button"
+            class="text-sm font-semibold text-[#fafafa]"
+            @click="leaveDraft"
+          >
+            Projects
+          </button>
+          <span class="text-sm text-[#737373]">/</span>
+          <span class="min-w-0 truncate text-sm font-semibold text-[#fafafa]">
+            {{ draft.name }}
+          </span>
+        </header>
+        <AppTopBar v-else-if="titleBar" :top-bar="titleBar" />
+        <AppToaster />
+        <main class="relative min-h-0 flex-1 pb-[calc(44px+env(safe-area-inset-bottom,0px))] md:pb-0">
           <slot />
+          <ProjectDraftShell v-if="draft.visible" />
         </main>
       </div>
-      <AppBottomNav />
+      <AppBottomNav v-if="!draft.visible" />
       <AppNewProject />
       <AppNeedsYou />
     </div>

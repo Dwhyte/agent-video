@@ -30,6 +30,9 @@ export type StudioUploadOptions = {
   target: StudioUploadTarget
   files: StudioUploadFile[]
   onFileProgress?: (fileId: string, percent: number) => void
+  onFileComplete?: (fileId: string, takeId: string) => void
+  onFileFailed?: (fileId: string) => void
+  isFileCancelled?: (fileId: string) => boolean
   isCancelled?: () => boolean
 }
 
@@ -38,9 +41,19 @@ type UploadCapabilities = Awaited<
 >
 
 let activeStudioAbort: AbortController | null = null
+const fileAborts = new Map<string, AbortController>()
+
+export function abortStudioUploadFile(fileId: string): void {
+  fileAborts.get(fileId)?.abort()
+}
 
 export function cancelActiveStudioUpload(): void {
   activeStudioAbort?.abort()
+
+  for (const controller of fileAborts.values()) {
+    controller.abort()
+  }
+
   activeStudioAbort = null
 }
 
@@ -105,13 +118,30 @@ export async function uploadStudioFiles(
         throwIfCancelled(options.isCancelled, abort.signal)
 
         const entry = files[index]!
+
+        if (options.isFileCancelled?.(entry.id)) {
+          return
+        }
+
         const mimeType = entryContentType(entry.file)
+        const fileAbort = new AbortController()
+        fileAborts.set(entry.id, fileAbort)
+        const onParentAbort = (): void => {
+          fileAbort.abort()
+        }
+        abort.signal.addEventListener("abort", onParentAbort, { once: true })
 
         options.onFileProgress?.(entry.id, 0)
 
         let takeId: string | null = null
 
+        const fileIsCancelled = (): boolean =>
+          options.isFileCancelled?.(entry.id) === true ||
+          options.isCancelled?.() === true
+
         try {
+          throwIfCancelled(fileIsCancelled, fileAbort.signal)
+
           const begun = await trpc.studio.beginRawUpload.mutate({
             projectSlug: target.projectSlug,
             reelSlug: target.reelSlug,
@@ -137,9 +167,12 @@ export async function uploadStudioFiles(
               storageKey: begun.storageKey,
               contentType: mimeType,
               signRequest,
-              signal: abort.signal,
-              onProgress: (percent) =>
-                options.onFileProgress?.(entry.id, percent),
+              signal: fileAbort.signal,
+              onProgress: (percent) => {
+                if (!fileIsCancelled()) {
+                  options.onFileProgress?.(entry.id, percent)
+                }
+              },
             })
           } else {
             await uploadFileSimple({
@@ -147,17 +180,19 @@ export async function uploadStudioFiles(
               storageKey: begun.storageKey,
               contentType: mimeType,
               signRequest,
-              signal: abort.signal,
-              onProgress: (percent) =>
-                options.onFileProgress?.(entry.id, percent),
+              signal: fileAbort.signal,
+              onProgress: (percent) => {
+                if (!fileIsCancelled()) {
+                  options.onFileProgress?.(entry.id, percent)
+                }
+              },
             })
           }
 
-          throwIfCancelled(options.isCancelled, abort.signal)
-          options.onFileProgress?.(entry.id, 100)
-
+          throwIfCancelled(fileIsCancelled, fileAbort.signal)
           await trpc.studio.completeRawUpload.mutate({ takeId: begun.takeId })
           takeId = null
+          options.onFileComplete?.(entry.id, begun.takeId)
         } catch (error) {
           if (takeId) {
             await trpc.studio.abortRawUpload
@@ -165,7 +200,24 @@ export async function uploadStudioFiles(
               .catch(() => undefined)
           }
 
-          throw error
+          const abandoned =
+            abort.signal.aborted || options.isCancelled?.() === true
+
+          if (abandoned) {
+            throw new UploadCancelledError()
+          }
+
+          if (
+            options.isFileCancelled?.(entry.id) ||
+            error instanceof UploadCancelledError
+          ) {
+            return
+          }
+
+          options.onFileFailed?.(entry.id)
+        } finally {
+          abort.signal.removeEventListener("abort", onParentAbort)
+          fileAborts.delete(entry.id)
         }
       },
     )
