@@ -34,7 +34,7 @@ export const studioRouter = router({
   ),
 
   getProject: protectedProcedure.input(getProjectInputSchema).query(({ ctx, input }) =>
-    withTrpcError(async () => getProject(ctx.userId, input.slug)),
+    withTrpcError(async () => getProject(ctx.userId, input.projectId)),
   ),
 
   createProject: protectedProcedure

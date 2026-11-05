@@ -21,7 +21,7 @@ const reelSlugSchema = projectSlugSchema
 export const reelKeywordSchema = z.enum(['BRAINER', 'BUILD', 'PLAN', 'SALES'])
 
 export const getProjectInputSchema = z.object({
-  slug: projectSlugSchema,
+  projectId: z.string().uuid(),
 })
 
 export const listReelsInputSchema = z.object({

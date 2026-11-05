@@ -12,7 +12,7 @@ export const INBOX_PROJECT_SLUG = 'inbox'
 export const STUDIO_KEYS = {
   root: ['studio'] as const,
   projects: () => [...STUDIO_KEYS.root, 'projects'] as const,
-  project: (projectSlug: string) => [...STUDIO_KEYS.root, 'project', projectSlug] as const,
+  project: (projectId: string) => [...STUDIO_KEYS.root, 'project', projectId] as const,
   reels: (projectSlug: string) =>
     [...STUDIO_KEYS.root, 'reels', projectSlug] as const,
 }
@@ -37,12 +37,12 @@ export function useStudioProjects() {
   return useQuery(studioProjectsQuery)
 }
 
-export const studioProjectQuery = defineQueryOptions((projectSlug: string) => ({
-  key: STUDIO_KEYS.project(projectSlug),
-  query: () => useNuxtApp().$trpc.studio.getProject.query({ slug: projectSlug }),
-  enabled: projectSlug !== '',
+export const studioProjectQuery = defineQueryOptions((projectId: string) => ({
+  key: STUDIO_KEYS.project(projectId),
+  query: () => useNuxtApp().$trpc.studio.getProject.query({ projectId }),
+  enabled: projectId !== '',
 }))
 
-export function useStudioProject(projectSlug: MaybeRefOrGetter<string>) {
-  return useQuery(() => studioProjectQuery(toValue(projectSlug)))
+export function useStudioProject(projectId: MaybeRefOrGetter<string>) {
+  return useQuery(() => studioProjectQuery(toValue(projectId)))
 }

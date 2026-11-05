@@ -14,8 +14,8 @@ export function workspaceTake(slug: string, takeId: string): string {
   return `/${slug}/takes/${takeId}`
 }
 
-export function workspaceProject(slug: string, projectSlug: string): string {
-  return `/${slug}/projects/${projectSlug}`
+export function workspaceProject(slug: string, projectId: string): string {
+  return `/${slug}/projects/${projectId}`
 }
 
 export function isWorkspaceSection(path: string, slug: string, section: 'home' | 'connections' | 'settings' | 'takes' | 'projects'): boolean {

@@ -10,8 +10,8 @@ export type ProjectCard = {
 
 const route = useRoute();
 
-function projectHref(slug: string): string {
-  return workspaceProject(String(route.params.workspace ?? ""), slug);
+function projectHref(projectId: string): string {
+  return workspaceProject(String(route.params.workspace ?? ""), projectId);
 }
 
 defineProps<{
@@ -77,7 +77,7 @@ function relativeUpdated(value: string | Date): string {
     <NuxtLink
       v-for="project in projects"
       :key="project.id"
-      :to="projectHref(project.slug)"
+      :to="projectHref(project.id)"
       class="group flex min-w-0 flex-col gap-2 rounded-[10px] no-underline outline-none"
     >
       <div class="relative aspect-[9/16] overflow-hidden rounded-[10px] bg-[#141414] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] group-focus-visible:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)]">
@@ -113,7 +113,7 @@ function relativeUpdated(value: string | Date): string {
     <NuxtLink
       v-for="project in projects"
       :key="project.id"
-      :to="projectHref(project.slug)"
+      :to="projectHref(project.id)"
       class="grid h-[60px] grid-cols-[minmax(0,2.2fr)_90px_minmax(0,2.4fr)_110px_120px] items-center gap-x-4 border-b border-[#161616] no-underline shadow-[inset_0_0_0_1px_transparent] transition-[box-shadow,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none hover:bg-elevated hover:shadow-[inset_0_0_0_1px_#0011ff] focus-visible:bg-elevated focus-visible:shadow-[inset_0_0_0_1px_#0011ff]"
     >
       <div class="flex min-w-0 items-center gap-3">

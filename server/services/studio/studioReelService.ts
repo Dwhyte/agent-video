@@ -314,9 +314,9 @@ export async function listProjects(userId: string) {
   )
 }
 
-export async function getProject(userId: string, slug: string) {
-  const project = await prisma.project.findUnique({
-    where: { userId_slug: { userId, slug } },
+export async function getProject(userId: string, projectId: string) {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, userId },
     include: {
       coverTake: {
         select: {

@@ -12,9 +12,9 @@ definePageMeta({
 type AssetFilter = "all" | "video" | "image" | "audio";
 
 const route = useRoute();
-const projectSlug = computed(() => String(route.params.project ?? ""));
+const projectId = computed(() => String(route.params.project ?? ""));
 const workspaceSlug = computed(() => String(route.params.workspace ?? ""));
-const { data: project, error, asyncStatus } = useStudioProject(projectSlug);
+const { data: project, error, asyncStatus } = useStudioProject(projectId);
 const filter = ref<AssetFilter>("all");
 
 const topBar = computed<AppTopBar>(() => ({
