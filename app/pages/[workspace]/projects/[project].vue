@@ -424,6 +424,7 @@ const allVisiblePicked = computed(() => {
           v-else-if="tab === 'versions'"
           :versions="model.versions"
           :review-to="takeTo"
+          @upload="onUpload"
         />
         <ProjectAssets
           v-else-if="tab === 'assets'"
