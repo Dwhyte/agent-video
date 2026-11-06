@@ -54,12 +54,24 @@ export const createMenuItems: readonly CreateMenuItem[] = [
   },
 ];
 
+export type AppProjectAgent = {
+  name: string;
+  kind: string;
+  detail: string;
+};
+
 export type AppTopBar =
   | {
       kind: "title";
       label: string;
       tabs?: AppTopBarTab[];
       tools: AppTopBarTitleTool[];
+    }
+  | {
+      kind: "project";
+      name: string;
+      homeTo: string;
+      agent: AppProjectAgent | null;
     }
   | {
       kind: "hidden";
@@ -77,9 +89,14 @@ export function useAppChrome() {
   const projectView = useState<AppProjectView>("app-project-view", () => "grid");
   const projectQuery = useState("app-project-query", () => "");
   const projectSort = useState<AppProjectSort>("app-project-sort", () => "updated");
+  const projectSettingsRequest = useState("app-project-settings-request", () => 0);
 
   function openNewProject(): void {
     newProjectOpen.value = true;
+  }
+
+  function requestProjectSettings(): void {
+    projectSettingsRequest.value += 1;
   }
 
   function onCreateAction(action: CreateMenuAction): void {
@@ -124,7 +141,9 @@ export function useAppChrome() {
     projectView,
     projectQuery,
     projectSort,
+    projectSettingsRequest,
     toggleProjectSort,
+    requestProjectSettings,
     openNewProject,
     onCreateAction,
     setProjectView,

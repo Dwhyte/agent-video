@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { AppTopBar, AppTopBarTitleTool } from "~/composables/useAppChrome";
 import { createMenuItems } from "~/composables/useAppChrome";
+import AgentMark from "~/components/onboarding/AgentMark.vue";
 
 const props = defineProps<{
-  topBar: Extract<AppTopBar, { kind: "title" }>;
+  topBar: Exclude<AppTopBar, { kind: "hidden" }>;
 }>();
 
 const {
@@ -13,6 +14,7 @@ const {
   projectSort,
   openNewProject,
   onCreateAction,
+  requestProjectSettings,
   setProjectView,
   toggleProjectSort,
 } = useAppChrome();
@@ -42,7 +44,7 @@ onUnmounted(() => {
   window.removeEventListener("keydown", onWindowKeydown);
 });
 
-const tools = computed(() => new Set<AppTopBarTitleTool>(props.topBar.tools));
+const tools = computed(() => new Set<AppTopBarTitleTool>(props.topBar.kind === "title" ? props.topBar.tools : []));
 
 const menuItems = computed(() => [
   createMenuItems.map((item) => ({
@@ -55,7 +57,30 @@ const menuItems = computed(() => [
 </script>
 
 <template>
-  <header class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5">
+  <header
+    v-if="topBar.kind === 'project'"
+    class="hidden h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5 md:flex"
+  >
+    <NuxtLink :to="topBar.homeTo" class="shrink-0 text-sm font-medium text-[#a3a3a3] no-underline hover:text-[#fafafa]">
+      Projects
+    </NuxtLink>
+    <span class="text-sm text-[#525252]">/</span>
+    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-[#fafafa]">{{ topBar.name }}</span>
+    <UButton
+      v-if="topBar.agent"
+      type="button"
+      color="neutral"
+      variant="ghost"
+      size="xs"
+      class="h-7 shrink-0 gap-1.5 rounded-lg px-2 text-xs text-[#a3a3a3]"
+      @click="requestProjectSettings"
+    >
+      <AgentMark :kind="topBar.agent.kind" size="row" />
+      <span class="font-medium text-[#d4d4d4]">{{ topBar.agent.name }}</span>
+      <span>{{ topBar.agent.detail }}</span>
+    </UButton>
+  </header>
+  <header v-else class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5">
     <h1 class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-[#fafafa]">
       {{ topBar.label }}
     </h1>

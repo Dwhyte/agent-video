@@ -109,6 +109,10 @@ export async function ensureInboxProject(userId: string) {
     where: { userId_slug: { userId, slug: INBOX_PROJECT_SLUG } },
   })
 
+  if (existing?.deletedAt) {
+    return prisma.project.update({ where: { id: existing.id }, data: { deletedAt: null } })
+  }
+
   if (existing) {
     return existing
   }
@@ -127,7 +131,7 @@ async function getProjectForUser(userId: string, projectSlug: string) {
     where: { userId_slug: { userId, slug: projectSlug } },
   })
 
-  if (!project) {
+  if (!project || project.deletedAt) {
     throw new ServiceError('NOT_FOUND', `Project "${projectSlug}" was not found.`)
   }
 
@@ -288,7 +292,7 @@ function assetKind(mediaType: string): 'video' | 'image' | 'audio' | 'file' {
 
 export async function listProjects(userId: string) {
   const projects = await prisma.project.findMany({
-    where: { userId },
+    where: { userId, deletedAt: null },
     orderBy: { updatedAt: 'desc' },
     include: {
       coverTake: {
@@ -316,7 +320,7 @@ export async function listProjects(userId: string) {
 
 export async function getProject(userId: string, projectId: string) {
   const project = await prisma.project.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, deletedAt: null },
     include: {
       coverTake: {
         select: {

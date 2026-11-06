@@ -15,8 +15,9 @@ const { topBar, hydrateProjectView } = useAppChrome();
 const draft = useProjectDraftStore();
 
 const titleBar = computed(() =>
-  topBar.value?.kind === "title" ? topBar.value : null,
+  topBar.value?.kind === "title" || topBar.value?.kind === "project" ? topBar.value : null,
 );
+const projectPage = computed(() => topBar.value?.kind === "project");
 
 function leaveDraft(): void {
   draft.clear();
@@ -50,12 +51,15 @@ onMounted(() => {
         </header>
         <AppTopBar v-else-if="titleBar" :top-bar="titleBar" />
         <AppToaster />
-        <main class="relative min-h-0 flex-1 pb-[calc(44px+env(safe-area-inset-bottom,0px))] md:pb-0">
+        <main
+          class="relative min-h-0 flex-1 md:pb-0"
+          :class="projectPage ? 'pb-0' : 'pb-[calc(44px+env(safe-area-inset-bottom,0px))]'"
+        >
           <slot />
           <ProjectDraftShell v-if="draft.visible" />
         </main>
       </div>
-      <AppBottomNav v-if="!draft.visible" />
+      <AppBottomNav v-if="!draft.visible && !projectPage" />
       <AppNewProject />
       <AppNeedsYou />
     </div>

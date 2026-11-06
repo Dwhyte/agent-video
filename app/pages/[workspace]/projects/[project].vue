@@ -1,210 +1,476 @@
 <script setup lang="ts">
+import AgentMark from "~/components/onboarding/AgentMark.vue";
 import type { AppTopBar } from "~/composables/useAppChrome";
-import { mediaBadgeLabel } from "~/lib/mediaPreview";
-import { useStudioProject } from "~/features/studio/queries";
-import { workspaceTake } from "#shared/workspacePaths";
+import { useQueryCache } from "@pinia/colada";
+import { uploadStudioFiles } from "~/lib/studioRawUpload";
+import { useProjectReview } from "~/features/review/queries";
+import { REVIEW_KEYS } from "~/features/review/queries";
+import { STUDIO_KEYS } from "~/features/studio/queries";
+import { useDeleteProject, useDeleteProjectTakes, useRenameProject, useSetProjectAgent } from "~/features/review/mutations";
+import {
+  assetCounts,
+  buildProjectPage,
+  filterAssets,
+  type AssetFilter,
+  type AssetSort,
+  type ProjectTab,
+} from "~/features/review/projectPage";
+import { workspaceHome, workspaceConnections, workspaceTake } from "#shared/workspacePaths";
 
 definePageMeta({
   layout: "app",
   middleware: ["auth", "workspace"],
 });
 
-type AssetFilter = "all" | "video" | "image" | "audio";
-
 const route = useRoute();
+const router = useRouter();
 const projectId = computed(() => String(route.params.project ?? ""));
 const workspaceSlug = computed(() => String(route.params.workspace ?? ""));
-const { data: project, error, asyncStatus } = useStudioProject(projectId);
+const { data: review, error, asyncStatus } = useProjectReview(projectId);
+const { projectSettingsRequest } = useAppChrome();
+const { showSnackbar } = useSnackbar();
+const cache = useQueryCache();
+const renameProject = useRenameProject();
+const deleteProject = useDeleteProject();
+const deleteTakes = useDeleteProjectTakes();
+const setAgent = useSetProjectAgent();
+
+const desktop = ref(true);
+const nameDraft = ref("");
 const filter = ref<AssetFilter>("all");
+const phoneTypes = ref<AssetFilter[]>([]);
+const usedOnly = ref(false);
+const sort = ref<AssetSort>("new");
+const query = ref("");
+const selecting = ref(false);
+const picked = ref<string[]>([]);
+const assetId = ref<string | null>(null);
+const assetOpen = ref(false);
+const agentOpen = ref(false);
+const filterOpen = ref(false);
+const trashOpen = ref(false);
+const trashMode = ref<"assets" | "project">("assets");
+
+const model = computed(() => (review.value ? buildProjectPage(review.value) : null));
+const homeTo = computed(() => workspaceHome(workspaceSlug.value));
+const connectionsTo = computed(() => workspaceConnections(workspaceSlug.value));
+
+const tab = computed<ProjectTab>({
+  get() {
+    const value = route.query.tab;
+    if (value === "versions" || value === "assets" || value === "settings") {
+      return value;
+    }
+
+    return "overview";
+  },
+  set(value) {
+    void router.replace({ query: { ...route.query, tab: value === "overview" ? undefined : value } });
+  },
+});
+
+const visibleAssets = computed(() => {
+  const assets = model.value?.assets ?? [];
+
+  if (desktop.value) {
+    return filterAssets(assets, filter.value, query.value, false, sort.value);
+  }
+
+  return filterAssets(assets, phoneTypes.value, "", usedOnly.value, sort.value);
+});
+
+const counts = computed(() => assetCounts(model.value?.assets ?? []));
+const cutLabel = computed(() => model.value?.latest?.label ?? "this cut");
+const selectedAsset = computed(() => model.value?.assets.find((asset) => asset.id === assetId.value) ?? null);
+const phoneSummary = computed(() => {
+  const labels = phoneTypes.value.map((type) => (type === "broll" ? "B-roll" : type === "gif" ? "GIFs" : type[0]?.toUpperCase() + type.slice(1)));
+  const parts = [
+    labels.length > 0 ? labels.join(", ") : "",
+    usedOnly.value ? `In ${cutLabel.value}` : "",
+    sort.value === "old" ? "Oldest first" : "",
+    sort.value === "name" ? "Name A–Z" : "",
+  ].filter(Boolean);
+
+  return parts.join(" · ") || "Newest first";
+});
 
 const topBar = computed<AppTopBar>(() => ({
-  kind: "title",
-  label: project.value?.name ?? "Project",
-  tools: [],
+  kind: "project",
+  name: model.value?.name ?? "Project",
+  homeTo: homeTo.value,
+  agent: model.value?.agent
+    ? { name: model.value.agent.name, kind: model.value.agent.kind, detail: model.value.agent.detail }
+    : null,
 }));
 
 usePageTopBar(topBar);
 
-const subtitle = computed(() => {
-  const current = project.value;
-
-  if (!current) {
-    return "";
+watch(projectSettingsRequest, (value, previous) => {
+  if (value !== previous) {
+    tab.value = "settings";
   }
-
-  const brief = current.brief?.trim() ?? "";
-
-  if (brief !== "") {
-    return brief;
-  }
-
-  return `Updated ${formatUpdated(current.updatedAt)}`;
 });
 
-const counts = computed(() => {
-  const assets = project.value?.assets ?? [];
+watch(
+  () => model.value?.name,
+  (value, previous) => {
+    if (!value) {
+      return;
+    }
 
-  return {
-    all: assets.length,
-    video: assets.filter((asset) => asset.kind === "video").length,
-    image: assets.filter((asset) => asset.kind === "image").length,
-    audio: assets.filter((asset) => asset.kind === "audio").length,
+    if (nameDraft.value === "" || nameDraft.value === previous) {
+      nameDraft.value = value;
+    }
+  },
+  { immediate: true },
+);
+
+onMounted(() => {
+  const media = window.matchMedia("(min-width: 768px)");
+  const apply = (): void => {
+    desktop.value = media.matches;
   };
+  apply();
+  media.addEventListener("change", apply);
+  onScopeDispose(() => media.removeEventListener("change", apply));
 });
 
-const chips = computed(() => [
-  { id: "all" as const, label: "All", icon: "i-lucide-layers", count: counts.value.all },
-  { id: "video" as const, label: "B-roll", icon: "i-lucide-clapperboard", count: counts.value.video },
-  { id: "image" as const, label: "Images", icon: "i-lucide-image", count: counts.value.image },
-  { id: "audio" as const, label: "Audio", icon: "i-lucide-audio-lines", count: counts.value.audio },
-]);
+function takeTo(id: string): string {
+  return workspaceTake(workspaceSlug.value, id);
+}
 
-const visibleAssets = computed(() => {
-  const assets = project.value?.assets ?? [];
+function setTab(next: ProjectTab): void {
+  tab.value = next;
+}
 
-  if (filter.value === "all") {
-    return assets;
+function cycleSort(): void {
+  sort.value = sort.value === "new" ? "old" : sort.value === "old" ? "name" : "new";
+}
+
+function togglePicked(id: string): void {
+  picked.value = picked.value.includes(id) ? picked.value.filter((item) => item !== id) : [...picked.value, id];
+
+  if (picked.value.length === 0) {
+    selecting.value = false;
+  }
+}
+
+function toggleSelect(): void {
+  selecting.value = !selecting.value;
+  picked.value = [];
+}
+
+function selectAllVisible(): void {
+  const ids = visibleAssets.value.map((asset) => asset.id);
+  const allOn = ids.length > 0 && ids.every((id) => picked.value.includes(id));
+  picked.value = allOn ? [] : ids;
+  selecting.value = picked.value.length > 0;
+}
+
+function openAsset(id: string): void {
+  if (desktop.value && !selecting.value) {
+    void navigateTo(takeTo(id));
+    return;
   }
 
-  return assets.filter((asset) => asset.kind === filter.value);
+  assetId.value = id;
+  assetOpen.value = true;
+}
+
+async function onUpload(files: File[]): Promise<void> {
+  const current = model.value;
+
+  if (!current?.reel) {
+    showSnackbar("This project has no reel to upload into.", "error");
+    return;
+  }
+
+  try {
+    await uploadStudioFiles({
+      trpc: useNuxtApp().$trpc,
+      target: { projectSlug: current.projectSlug, reelSlug: current.reel.slug },
+      files: files.map((file) => ({ id: crypto.randomUUID(), file })),
+    });
+    await Promise.all([
+      cache.invalidateQueries({ key: REVIEW_KEYS.root }),
+      cache.invalidateQueries({ key: STUDIO_KEYS.root }),
+    ]);
+  } catch (uploadError) {
+    showSnackbar(uploadError instanceof Error ? uploadError.message : "Upload failed.", "error");
+  }
+}
+
+async function downloadIds(ids: string[]): Promise<void> {
+  for (const takeId of ids) {
+    const result = await useNuxtApp().$trpc.studio.getOriginalUrl.query({ takeId });
+
+    if (result.url) {
+      window.open(result.url, "_blank", "noopener");
+    }
+  }
+}
+
+function askTrash(mode: "assets" | "project"): void {
+  trashMode.value = mode;
+  trashOpen.value = true;
+}
+
+async function confirmTrash(): Promise<void> {
+  try {
+    if (trashMode.value === "project") {
+      await deleteProject.mutateAsync({ projectId: projectId.value });
+      trashOpen.value = false;
+      await navigateTo(homeTo.value);
+      return;
+    }
+
+    const ids = assetOpen.value && assetId.value ? [assetId.value] : picked.value;
+    const count = ids.length;
+    await deleteTakes.mutateAsync({ projectId: projectId.value, takeIds: ids });
+    trashOpen.value = false;
+    assetOpen.value = false;
+    selecting.value = false;
+    picked.value = [];
+    showSnackbar(count === 1 ? "1 asset moved to trash" : `${count} assets moved to trash`);
+  } catch (actionError) {
+    showSnackbar(actionError instanceof Error ? actionError.message : "Could not move that to trash.", "error");
+  }
+}
+
+async function saveName(): Promise<void> {
+  const next = nameDraft.value.trim();
+
+  if (!model.value || next === "" || next === model.value.name) {
+    nameDraft.value = model.value?.name ?? next;
+    return;
+  }
+
+  try {
+    await renameProject.mutateAsync({ projectId: projectId.value, name: next });
+  } catch (actionError) {
+    nameDraft.value = model.value.name;
+    showSnackbar(actionError instanceof Error ? actionError.message : "Could not rename the project.", "error");
+  }
+}
+
+async function pickAgent(connectionId: string): Promise<void> {
+  try {
+    await setAgent.mutateAsync({ projectId: projectId.value, connectionId });
+    agentOpen.value = false;
+  } catch (actionError) {
+    showSnackbar(actionError instanceof Error ? actionError.message : "Could not switch the agent.", "error");
+  }
+}
+
+function togglePhoneType(type: AssetFilter): void {
+  if (type === "all") {
+    phoneTypes.value = [];
+    return;
+  }
+
+  phoneTypes.value = phoneTypes.value.includes(type)
+    ? phoneTypes.value.filter((item) => item !== type)
+    : [...phoneTypes.value, type];
+}
+
+function clearPhoneFilters(): void {
+  phoneTypes.value = [];
+  usedOnly.value = false;
+  sort.value = "new";
+}
+
+const trashTitle = computed(() => {
+  if (trashMode.value === "project") {
+    return `Move ${model.value?.name ?? "this project"} to trash?`;
+  }
+
+  const count = assetOpen.value ? 1 : picked.value.length;
+  return count === 1 ? "Move 1 asset to trash?" : `Move ${count} assets to trash?`;
 });
 
-function formatUpdated(value: string | Date): string {
-  const date = value instanceof Date ? value : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-function assetIcon(kind: "video" | "image" | "audio" | "file"): string {
-  if (kind === "video") {
-    return "i-lucide-film";
-  }
-
-  if (kind === "image") {
-    return "i-lucide-image";
-  }
-
-  if (kind === "audio") {
-    return "i-lucide-audio-lines";
-  }
-
-  return "i-lucide-file";
-}
-
-function assetBadge(filename: string, durationSeconds: number | null, kind: string): string {
-  return mediaBadgeLabel(filename, durationSeconds, kind === "image" ? "IMG" : "FILE");
-}
+const allVisiblePicked = computed(() => {
+  const ids = visibleAssets.value.map((asset) => asset.id);
+  return ids.length > 0 && ids.every((id) => picked.value.includes(id));
+});
 </script>
 
 <template>
-  <div class="absolute inset-0 flex flex-col overflow-y-auto bg-default md:flex-row md:overflow-hidden">
-    <p v-if="asyncStatus === 'loading' && !project" class="px-6 pt-6 text-sm text-muted">
+  <div class="absolute inset-0 flex flex-col overflow-hidden bg-[#0a0a0a]">
+    <p v-if="asyncStatus === 'loading' && !review" class="px-6 pt-6 text-sm text-[#a3a3a3]">
       Loading project
     </p>
-    <p v-else-if="error" class="px-6 pt-6 text-sm text-muted">
+    <p v-else-if="error || !model || !review" class="px-6 pt-6 text-sm text-[#a3a3a3]">
       Project was not found.
     </p>
-    <template v-else-if="project">
-      <section class="no-scrollbar flex w-full shrink-0 flex-col gap-[18px] border-default px-4 pt-4 pb-8 md:w-[440px] md:overflow-y-auto md:border-r md:px-6 md:pt-[22px] md:pb-28">
-        <div class="flex flex-col gap-0.5">
-          <h1 class="text-[26px] leading-tight font-semibold tracking-tight text-highlighted">
-            {{ project.name }}
-          </h1>
-          <p class="text-[13px] text-muted">{{ subtitle }}</p>
-        </div>
-        <div class="relative aspect-[4/5] max-h-[70vh] overflow-hidden rounded-[18px] bg-elevated">
-          <img
-            v-if="project.coverUrl"
-            :src="project.coverUrl"
-            :alt="project.name"
-            class="absolute inset-0 size-full object-cover"
-            draggable="false"
-          />
-          <div
-            v-else
-            class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-muted"
-          >
-            <IconifyIcon name="andrsrxn:play" class="size-10 text-white" />
-            <span class="text-[10px] text-dimmed">No cover yet</span>
-          </div>
-          <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.35),transparent_25%,transparent_55%,rgba(0,0,0,0.85))]" />
-          <IconifyIcon
-            v-if="project.coverUrl"
-            name="andrsrxn:play"
-            class="pointer-events-none absolute top-[45%] left-1/2 size-10 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow"
-          />
-          <div class="pointer-events-none absolute inset-x-3.5 bottom-3 flex items-end">
-            <div class="min-w-0 leading-snug">
-              <p class="text-[15px] font-semibold text-white">{{ project.name }}</p>
-              <p class="text-xs text-white/80">
-                {{ counts.all === 1 ? "1 asset" : `${counts.all} assets` }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="no-scrollbar flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-28 md:overflow-y-auto md:px-6 md:pt-[22px]">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <h2 class="me-2 text-[15px] font-semibold text-highlighted">Assets</h2>
+    <template v-else>
+      <div class="flex min-h-0 flex-1 flex-col">
+        <div class="px-3 pt-2 md:hidden">
           <UButton
-            v-for="chip in chips"
-            :key="chip.id"
-            :icon="chip.icon"
+            :to="homeTo"
+            icon="i-lucide-chevron-left"
             color="neutral"
-            :variant="filter === chip.id ? 'solid' : 'subtle'"
-            size="xs"
-            class="h-[30px] gap-1.5 rounded-full px-[11px] text-[13px] font-medium"
-            :ui="{ leadingIcon: 'size-3.5' }"
-            @click="filter = chip.id"
+            variant="solid"
+            square
+            aria-label="Projects"
+            class="size-10 rounded-xl bg-[#262626]"
+          />
+        </div>
+        <div class="flex flex-col gap-1.5 px-4 pt-2 md:px-8 md:pt-7">
+          <h1 class="text-[26px] leading-tight font-bold tracking-tight md:text-[22px] md:font-semibold">{{ model.name }}</h1>
+          <div class="flex flex-wrap items-center gap-3.5">
+            <span v-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#4ade80]">
+              <span class="size-1.5 rounded-full bg-[#4ade80]" />
+              Ready
+            </span>
+            <span v-else-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
+              <span class="size-1.5 rounded-full bg-[#facc15]" />
+              Working
+            </span>
+            <button
+              v-if="model.agent"
+              type="button"
+              class="flex items-center gap-1.5 text-[13px] text-[#a3a3a3] md:hidden"
+              @click="agentOpen = true"
+            >
+              <AgentMark :kind="model.agent.kind" size="row" />
+              <span class="font-medium text-[#d4d4d4]">{{ model.agent.name }}</span>
+              <span>{{ model.agent.detail }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="mt-3 flex gap-5 border-b border-[#1a1a1a] px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
+          <button
+            v-for="item in [
+              { id: 'overview', label: 'Overview', count: '' },
+              { id: 'versions', label: 'Versions', count: String(model.versions.length) },
+              { id: 'assets', label: 'Assets', count: String(model.assets.length) },
+              { id: 'settings', label: 'Settings', count: '' },
+            ]"
+            :key="item.id"
+            type="button"
+            role="tab"
+            class="flex h-8 items-center gap-1.5 text-sm font-medium md:h-8"
+            :class="tab === item.id ? 'text-[#fafafa] shadow-[inset_0_-2px_0_#6a78ff]' : 'text-[#737373]'"
+            :aria-selected="tab === item.id"
+            @click="setTab(item.id as ProjectTab)"
           >
-            {{ chip.label }}
-            <template #trailing>
-              <span class="text-xs opacity-60">{{ chip.count }}</span>
-            </template>
-          </UButton>
+            {{ item.label }}
+            <span v-if="item.count !== '' && item.count !== '0'" class="text-xs text-[#737373]">{{ item.count }}</span>
+          </button>
         </div>
 
-        <p v-if="project.assets.length === 0" class="text-sm text-muted">
-          No files in this project.
-        </p>
-        <p v-else-if="visibleAssets.length === 0" class="text-sm text-muted">
-          No files in this view.
-        </p>
-        <div v-else class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          <article
-            v-for="asset in visibleAssets"
-            :key="asset.id"
-            class="flex min-w-0 flex-col gap-1.5"
-          >
-            <NuxtLink
-              :to="workspaceTake(workspaceSlug, asset.id)"
-              class="group relative aspect-square overflow-hidden rounded-xl bg-elevated no-underline"
-            >
-              <img
-                v-if="asset.coverUrl"
-                :src="asset.coverUrl"
-                :alt="asset.filename"
-                class="absolute inset-0 size-full object-cover"
-                draggable="false"
-              />
-              <span v-else class="absolute inset-0 flex items-center justify-center text-dimmed">
-                <UIcon :name="assetIcon(asset.kind)" class="size-7" />
-              </span>
-              <span class="absolute bottom-1.5 left-1.5 flex h-5 items-center gap-1 rounded-md bg-black px-1.5 text-[11px] font-semibold text-white">
-                <UIcon :name="assetIcon(asset.kind)" class="size-2.5" />
-                {{ assetBadge(asset.filename, asset.durationSeconds, asset.kind) }}
-              </span>
-              <span class="pointer-events-none absolute inset-0 rounded-xl ring ring-default ring-inset transition duration-200 group-hover:ring-2 group-hover:ring-inverted" />
-            </NuxtLink>
-            <p class="truncate px-0.5 text-xs text-muted">{{ asset.filename }}</p>
-          </article>
-        </div>
-      </section>
+        <ProjectOverview
+          v-if="tab === 'overview'"
+          :latest="model.latest"
+          :notes="model.notes"
+          :note-label="model.noteLabel"
+          :earlier="model.earlier"
+          :cuts="model.cuts"
+          :duration="model.cutDuration"
+          :more-count="Math.max(0, model.assets.length - model.cuts.length)"
+          :review-to="model.latest ? takeTo(model.latest.id) : null"
+          @versions="setTab('versions')"
+          @assets="setTab('assets')"
+          @open-asset="openAsset"
+        />
+        <ProjectVersions
+          v-else-if="tab === 'versions'"
+          :versions="model.versions"
+          :review-to="takeTo"
+        />
+        <ProjectAssets
+          v-else-if="tab === 'assets'"
+          :assets="model.assets"
+          :visible="visibleAssets"
+          :filter="filter"
+          :query="query"
+          :sort="sort"
+          :selecting="selecting"
+          :picked="picked"
+          :summary="phoneSummary"
+          :filtered="phoneSummary !== 'Newest first'"
+          @update:filter="filter = $event"
+          @update:query="query = $event"
+          @cycle-sort="cycleSort"
+          @toggle-select="toggleSelect"
+          @select-all="selectAllVisible"
+          @toggle="togglePicked"
+          @open="openAsset"
+          @open-filter="filterOpen = true"
+          @upload="onUpload"
+        />
+        <ProjectSettings
+          v-else
+          :review="review"
+          :name="nameDraft"
+          :asset-count="model.assets.length"
+          :connections-to="connectionsTo"
+          :desktop="desktop"
+          @update:name="nameDraft = $event"
+          @rename="saveName"
+          @pick="pickAgent"
+          @remove="askTrash('project')"
+          @change="agentOpen = true"
+        />
+      </div>
+
+      <div
+        v-if="tab === 'assets' && selecting && picked.length > 0"
+        class="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[14px] bg-[#141414] px-4 py-2.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_16px_40px_rgba(0,0,0,0.6)] max-md:inset-x-3 max-md:bottom-7 max-md:translate-x-0 max-md:rounded-[18px] max-md:bg-[#1a1a1a]"
+      >
+        <span class="me-1 text-[13px] text-[#a3a3a3] max-md:flex-1 max-md:text-base">
+          <span class="font-semibold text-[#fafafa]">{{ picked.length }}</span> selected
+        </span>
+        <UButton type="button" color="neutral" variant="ghost" size="sm" class="hidden h-8 md:inline-flex" @click="selectAllVisible">
+          {{ allVisiblePicked ? "Deselect all" : "Select all" }}
+        </UButton>
+        <UButton type="button" icon="i-lucide-download" color="neutral" variant="solid" class="size-11 justify-center rounded-xl bg-[#262626] md:h-8 md:w-auto md:rounded-lg md:px-3" aria-label="Download" @click="downloadIds(picked)">
+          <span class="hidden md:inline">Download</span>
+        </UButton>
+        <UButton type="button" icon="i-lucide-trash-2" color="error" variant="solid" class="h-11 rounded-xl bg-[#dc2626] px-4 md:h-8 md:rounded-lg" @click="askTrash('assets')">
+          Delete
+        </UButton>
+        <UButton type="button" icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Clear selection" class="hidden size-8 md:inline-flex" @click="toggleSelect" />
+      </div>
+
+      <ProjectAssetSheet
+        v-model:open="assetOpen"
+        :asset="selectedAsset"
+        :agent-name="model.agent?.name ?? ''"
+        :duration="model.cutDuration"
+        :cut-label="cutLabel"
+        :ask-to="selectedAsset ? takeTo(selectedAsset.id) : null"
+        @download="selectedAsset && downloadIds([selectedAsset.id])"
+        @trash="askTrash('assets')"
+      />
+      <ProjectAgentSheet
+        v-model:open="agentOpen"
+        :review="review"
+        :version-label="cutLabel"
+        :connections-to="connectionsTo"
+        @pick="pickAgent"
+      />
+      <ProjectFilterSheet
+        v-model:open="filterOpen"
+        :counts="counts"
+        :selected="phoneTypes"
+        :used-only="usedOnly"
+        :sort="sort"
+        :result-count="visibleAssets.length"
+        :used-label="cutLabel"
+        @toggle-type="togglePhoneType"
+        @update:used-only="usedOnly = $event"
+        @update:sort="sort = $event"
+        @clear="clearPhoneFilters"
+      />
+      <ProjectTrashDialog
+        v-model:open="trashOpen"
+        :desktop="desktop"
+        :title="trashTitle"
+        :description="trashMode === 'project' ? 'Moves the project, its versions and its assets to trash. Trash empties after 30 days. You can restore them until then.' : 'Trash empties after 30 days. You can restore them until then.'"
+        :pending="deleteProject.isLoading.value || deleteTakes.isLoading.value"
+        @confirm="confirmTrash"
+      />
     </template>
   </div>
 </template>

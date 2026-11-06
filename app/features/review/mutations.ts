@@ -39,6 +39,14 @@ export function useSetProjectAgent() {
   const { $trpc } = useNuxtApp()
   return reviewMutation((input: Inputs['setAgent']) => $trpc.review.setAgent.mutate(input))
 }
+export function useRenameProject() {
+  const { $trpc } = useNuxtApp()
+  return reviewMutation((input: Inputs['renameProject']) => $trpc.review.renameProject.mutate(input))
+}
+export function useDeleteProject() {
+  const { $trpc } = useNuxtApp()
+  return reviewMutation((input: Inputs['deleteProject']) => $trpc.review.deleteProject.mutate(input))
+}
 export function useSetNotePreferences() {
   const { $trpc } = useNuxtApp()
   return reviewMutation((input: Inputs['setPreferences']) => $trpc.review.setPreferences.mutate(input))

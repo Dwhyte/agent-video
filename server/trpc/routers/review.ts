@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { protectedProcedure, router } from '../trpc'
 import { withTrpcError } from '../mapServiceError'
 import { createNote, editNote, deleteNote, disputeReply } from '../../services/review/reviewService'
-import { projectReview, createReviewProject, setProjectAgent, changeProjectReel, deleteProjectTakes, moveProjectTakes, trashReel } from '../../services/review/projectService'
+import { projectReview, createReviewProject, setProjectAgent, renameProject, deleteProject, changeProjectReel, deleteProjectTakes, moveProjectTakes, trashReel } from '../../services/review/projectService'
 import { sendProjectNotes, saveNotePreferences, saveWebhook } from '../../services/review/noteDeliveryService'
 import { prisma } from '../../lib/prisma'
 const id = z.string().min(1).max(128)
@@ -13,6 +13,8 @@ export const reviewRouter = router({
   project: protectedProcedure.input(z.object({ projectId: id })).query(({ ctx, input }) => withTrpcError(() => projectReview(ctx.userId, input.projectId))),
   createProject: protectedProcedure.input(z.object({ name: z.string().trim().min(1).max(255), agentConnectionId: id.nullish() })).mutation(({ ctx, input }) => withTrpcError(() => createReviewProject(ctx.userId, input.name, input.agentConnectionId))),
   setAgent: protectedProcedure.input(z.object({ projectId: id, connectionId: id })).mutation(({ ctx, input }) => withTrpcError(() => setProjectAgent(ctx.userId, input.projectId, input.connectionId))),
+  renameProject: protectedProcedure.input(z.object({ projectId: id, name: z.string().trim().min(1).max(255) })).mutation(({ ctx, input }) => withTrpcError(() => renameProject(ctx.userId, input.projectId, input.name))),
+  deleteProject: protectedProcedure.input(z.object({ projectId: id })).mutation(({ ctx, input }) => withTrpcError(() => deleteProject(ctx.userId, input.projectId))),
   createNote: protectedProcedure.input(z.object({ takeId: id, timeSeconds: z.number().finite().nonnegative(), text })).mutation(({ ctx, input }) => withTrpcError(async () => {
     const note = await createNote(ctx.userId, input)
     const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { noteSendMode: true } })

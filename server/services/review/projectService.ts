@@ -6,9 +6,21 @@ import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 import { reviewTransaction, notifyReview } from './reviewService'
 
 async function projectForUser(tx: Prisma.TransactionClient, userId: string, projectId: string) {
-  const project = await tx.project.findFirst({ where: { id: projectId, userId } })
+  const project = await tx.project.findFirst({ where: { id: projectId, userId, deletedAt: null } })
   if (!project) throw new ServiceError('NOT_FOUND', 'Project was not found.')
   return project
+}
+
+async function previewUrl(take: {
+  proxyStatus: string
+  proxyR2Key: string | null
+  originalR2Key: string
+  mediaType: string
+}): Promise<string | null> {
+  if (take.proxyStatus === 'ready' && take.proxyR2Key) return resolveMediaReadUrl(take.proxyR2Key)
+  const direct = take.mediaType.startsWith('image/') || take.mediaType.startsWith('audio/') || take.proxyStatus === 'skipped'
+  if (direct && take.originalR2Key !== '') return resolveMediaReadUrl(take.originalR2Key)
+  return null
 }
 
 export async function createReviewProject(userId: string, name: string, agentConnectionId?: string | null) {
@@ -31,14 +43,15 @@ export async function setProjectAgent(userId: string, projectId: string, connect
 }
 
 export async function projectReview(userId: string, projectId: string) {
-  const project = await prisma.project.findFirst({ where: { id: projectId, userId } })
+  const project = await prisma.project.findFirst({ where: { id: projectId, userId, deletedAt: null } })
   if (!project) throw new ServiceError('NOT_FOUND', 'Project was not found.')
-  const [takes, checks, batches, connections, user] = await Promise.all([
+  const [takes, checks, batches, connections, user, reel] = await Promise.all([
     prisma.take.findMany({ where: { deletedAt: null, proxyStatus: { not: 'uploading' }, reel: { projectId, deletedAt: null } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     prisma.check.findMany({ where: { userId, take: { deletedAt: null, reel: { projectId, deletedAt: null } } }, orderBy: [{ timeSeconds: 'asc' }, { createdAt: 'asc' }] }),
     prisma.reviewBatch.findMany({ where: { userId, projectId }, orderBy: { createdAt: 'desc' } }),
     prisma.mcpToken.findMany({ where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { id: true, name: true, kind: true } }),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { noteSendMode: true } }),
+    prisma.reel.findFirst({ where: { projectId, deletedAt: null }, orderBy: { createdAt: 'asc' }, select: { id: true, slug: true } }),
   ])
   const footage = takes.filter(take => take.role === 'footage' && take.mediaType.startsWith('video/'))
   const original = footage.find(take => take.id === project.reelTakeId) ?? footage[0]
@@ -47,18 +60,62 @@ export async function projectReview(userId: string, projectId: string) {
   const serialize = async (take: typeof takes[number]) => ({
     ...take, sizeBytes: Number(take.sizeBytes),
     coverUrl: take.posterR2Key ? await resolveMediaReadUrl(take.posterR2Key) : take.mediaType.startsWith('image/') ? await resolveMediaReadUrl(take.originalR2Key) : null,
+    mediaUrl: await previewUrl(take),
   })
-  const versions = await Promise.all([...renders.map((take, index) => ({ take, label: `V${index + 1}` })).reverse(), ...(original ? [{ take: original, label: 'Original' }] : [])].map(async ({ take, label }) => ({ ...await serialize(take), label, isLatest: take.id === latest?.id })))
-  const usages = latest?.role === 'render' ? await prisma.footageUsage.findMany({ where: { userId, renderTakeId: latest.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }) : []
+  const versionNotes = (takeId: string, label: string) => {
+    if (label === 'Original') return { noteCount: 0, fixedCount: 0, note: 'Never edited' }
+    const batch = batches.find(item => item.resultTakeId === takeId)
+    const notes = batch ? checks.filter(check => check.reviewBatchId === batch.id) : []
+    const fixedCount = notes.filter(check => check.status === 'replied' && !check.disputedAt).length
+    const note = notes.length === 0
+      ? ''
+      : takeId === latest?.id
+        ? `${fixedCount} of ${notes.length} notes fixed`
+        : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`
+    return { noteCount: notes.length, fixedCount, note }
+  }
+  const versions = await Promise.all([...renders.map((take, index) => ({ take, label: `V${index + 1}` })).reverse(), ...(original ? [{ take: original, label: 'Original' }] : [])].map(async ({ take, label }) => ({ ...await serialize(take), label, isLatest: take.id === latest?.id, ...versionNotes(take.id, label) })))
+  const usageRows = latest?.role === 'render' ? await prisma.footageUsage.findMany({ where: { userId, renderTakeId: latest.id }, orderBy: [{ timeSeconds: 'asc' }, { id: 'asc' }] }) : []
+  const playable = Boolean(latest && (latest.proxyStatus === 'ready' || latest.proxyStatus === 'skipped' || !latest.mediaType.startsWith('video/')))
+  const newestBatch = batches[0]
+  const status = newestBatch && ['queued', 'sending', 'working'].includes(newestBatch.status) ? 'working' as const : playable ? 'ready' as const : null
   return {
-    project, versions, latestTakeId: latest?.id ?? null, checks, connections, noteSendMode: user.noteSendMode,
-    assets: await Promise.all(takes.filter(take => take.role === 'footage').map(async take => ({ ...await serialize(take), usage: usages.find(usage => usage.footageTakeId === take.id) ?? null }))),
+    project, reel, versions, latestTakeId: latest?.id ?? null, status, checks, connections, noteSendMode: user.noteSendMode,
+    usages: usageRows.map(usage => ({ footageTakeId: usage.footageTakeId, timeSeconds: usage.timeSeconds })),
+    assets: await Promise.all(takes.filter(take => take.role === 'footage').map(async take => ({ ...await serialize(take), usage: usageRows.find(usage => usage.footageTakeId === take.id) ?? null }))),
     rounds: batches.map(batch => ({ ...batch,
       notes: checks.filter(check => check.reviewBatchId === batch.id),
       handoffPrompt: batch.deliveryMode === 'mcp' && ['queued','working'].includes(batch.status)
         ? `Use the Evie MCP connection to call get_review_batch with review_batch_id ${batch.id}. Process every note, report progress and replies, then upload and link the finished render.` : null,
     })),
   }
+}
+
+export async function renameProject(userId: string, projectId: string, name: string) {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > 255) throw new ServiceError('BAD_USER_INPUT', 'Enter a project name of up to 255 characters.')
+  const result = await reviewTransaction(userId, async tx => {
+    await projectForUser(tx, userId, projectId)
+    return tx.project.update({ where: { id: projectId }, data: { name: trimmed } })
+  })
+  await notifyReview(userId, projectId)
+  return result
+}
+
+export async function deleteProject(userId: string, projectId: string) {
+  const now = new Date()
+  await reviewTransaction(userId, async tx => {
+    await projectForUser(tx, userId, projectId)
+    const reels = await tx.reel.findMany({ where: { projectId, deletedAt: null }, select: { id: true } })
+    const reelIds = reels.map(reel => reel.id)
+    if (reelIds.length > 0) {
+      await tx.take.updateMany({ where: { reelId: { in: reelIds }, deletedAt: null }, data: { deletedAt: now } })
+      await tx.reel.updateMany({ where: { id: { in: reelIds } }, data: { deletedAt: now } })
+    }
+    await tx.project.update({ where: { id: projectId }, data: { deletedAt: now, coverTakeId: null, reelTakeId: null } })
+  })
+  await notifyReview(userId, projectId)
+  return { deleted: true }
 }
 
 export async function changeProjectReel(userId: string, projectId: string, takeId: string, kind: 'cover' | 'original') {
