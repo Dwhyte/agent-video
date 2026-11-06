@@ -72,6 +72,7 @@ export type AppTopBar =
       name: string;
       homeTo: string;
       agent: AppProjectAgent | null;
+      emptyAgent: string;
     }
   | {
       kind: "hidden";

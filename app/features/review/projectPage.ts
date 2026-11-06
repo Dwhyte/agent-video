@@ -9,6 +9,7 @@ export type AssetKind = "broll" | "image" | "audio" | "gif" | "file";
 export type ProjectVersionView = {
   id: string;
   label: string;
+  filename: string;
   isLatest: boolean;
   isOriginal: boolean;
   sub: string;
@@ -16,6 +17,9 @@ export type ProjectVersionView = {
   coverUrl: string | null;
   mediaUrl: string | null;
   durationSeconds: number | null;
+  sizeLabel: string;
+  canPlay: boolean;
+  previewFailed: boolean;
   createdAt: string;
 };
 
@@ -48,6 +52,7 @@ export type ProjectPageModel = {
   name: string;
   updatedLabel: string;
   status: "ready" | "working" | null;
+  needsAgent: boolean;
   agent: { id: string; name: string; kind: string; detail: string; made: string } | null;
   versions: ProjectVersionView[];
   latest: ProjectVersionView | null;
@@ -55,6 +60,8 @@ export type ProjectPageModel = {
   notes: string[];
   noteLabel: string;
   assets: ProjectAssetView[];
+  assetSummary: string;
+  attentionCount: number;
   cuts: ProjectCutRow[];
   cutDuration: number | null;
   reel: { id: string; slug: string } | null;
@@ -94,6 +101,22 @@ export function assetKind(mediaType: string, filename: string): AssetKind {
   }
 
   return "file";
+}
+
+export function connectionPlatform(kind: string): string {
+  if (kind === "chatgpt" || kind === "codex") {
+    return "ChatGPT";
+  }
+
+  if (kind === "claude") {
+    return "Claude";
+  }
+
+  if (kind === "grok" || kind === "grok_bot") {
+    return "Grok";
+  }
+
+  return "Agent";
 }
 
 export function kindLabel(kind: AssetKind): string {
@@ -165,6 +188,20 @@ export function formatBytes(bytes: number): string {
   }
 
   const megabytes = bytes / (1024 * 1024);
+
+  return megabytes >= 10 ? `${Math.round(megabytes)} MB` : `${megabytes.toFixed(1)} MB`;
+}
+
+function formatShownBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 1000) {
+    return formatBytes(bytes);
+  }
+
+  if (bytes < 1_000_000) {
+    return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  }
+
+  const megabytes = bytes / 1_000_000;
 
   return megabytes >= 10 ? `${Math.round(megabytes)} MB` : `${megabytes.toFixed(1)} MB`;
 }
@@ -306,6 +343,7 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
   const versions: ProjectVersionView[] = review.versions.map((version) => ({
     id: version.id,
     label: version.label,
+    filename: version.filename,
     isLatest: version.isLatest,
     isOriginal: version.label === "Original",
     sub: versionWhen(version.createdAt, version.label === "Original", version.durationSeconds),
@@ -313,6 +351,9 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     coverUrl: version.coverUrl,
     mediaUrl: version.mediaUrl,
     durationSeconds: version.durationSeconds,
+    sizeLabel: formatShownBytes(Number(version.sizeBytes)),
+    canPlay: version.proxyStatus !== "failed" && (version.proxyStatus === "ready" || version.proxyStatus === "skipped" || Boolean(version.mediaUrl) || Boolean(version.coverUrl)),
+    previewFailed: version.proxyStatus === "failed",
     createdAt: new Date(version.createdAt).toISOString(),
   }));
   const latest = versions.find((version) => version.isLatest) ?? null;
@@ -340,6 +381,7 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     name: review.project.name,
     updatedLabel: updated,
     status: review.status,
+    needsAgent: Boolean(latest?.isOriginal && !connection),
     agent: connection
       ? {
           id: connection.id,
@@ -355,6 +397,8 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     notes,
     noteLabel: notes.length === 0 ? "" : `${fixed} of ${notes.length} notes fixed`,
     assets,
+    assetSummary: assetSummary(assets),
+    attentionCount: review.assets.filter((asset) => asset.proxyStatus === "failed").length,
     cuts,
     cutDuration: latest?.durationSeconds && latest.durationSeconds > 0 ? latest.durationSeconds : null,
     reel: review.reel,
@@ -393,6 +437,18 @@ export function filterAssets(
 
     return sort === "old" ? delta : -delta;
   });
+}
+
+export function assetSummary(assets: ProjectAssetView[]): string {
+  const counts = assetCounts(assets);
+  const parts = [
+    counts.image === 0 ? "" : `${counts.image} ${counts.image === 1 ? "image" : "images"}`,
+    counts.gif === 0 ? "" : `${counts.gif} ${counts.gif === 1 ? "GIF" : "GIFs"}`,
+    counts.broll === 0 ? "" : `${counts.broll} ${counts.broll === 1 ? "video" : "videos"}`,
+    counts.audio === 0 ? "" : `${counts.audio} audio`,
+  ].filter((part) => part !== "");
+
+  return parts.join(" · ");
 }
 
 export function assetCounts(assets: ProjectAssetView[]): Record<AssetFilter, number> {

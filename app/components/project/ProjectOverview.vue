@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
 import type { ProjectCutRow, ProjectVersionView } from "~/features/review/projectPage";
-import { cutTicks, kindIcon } from "~/features/review/projectPage";
+import { connectionPlatform, cutTicks, kindIcon } from "~/features/review/projectPage";
 
 const props = defineProps<{
   latest: ProjectVersionView | null;
@@ -14,6 +14,13 @@ const props = defineProps<{
   reviewTo: string | null;
   connectionsTo: string;
   agent: { name: string; kind: string } | null;
+  needsAgent: boolean;
+  connections: { id: string; name: string; kind: string }[];
+  assetCount: number;
+  assetSummary: string;
+  attentionCount: number;
+  retrying: boolean;
+  pickingId: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +28,8 @@ const emit = defineEmits<{
   assets: [];
   openAsset: [id: string];
   upload: [files: File[]];
+  pick: [id: string];
+  retry: [];
 }>();
 
 const dragging = ref(false);
@@ -54,6 +63,13 @@ function marker(time: number, duration: number): string {
 }
 
 const ticks = computed(() => cutTicks(props.duration ?? 0));
+const attentionLabel = computed(() => {
+  if (props.attentionCount === 0) {
+    return "";
+  }
+
+  return `${props.attentionCount} ${props.attentionCount === 1 ? "needs" : "need"} attention`;
+});
 </script>
 
 <template>
@@ -129,14 +145,21 @@ const ticks = computed(() => cutTicks(props.duration ?? 0));
         </div>
       </div>
     </div>
-    <div v-else class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 pb-28 md:flex-row md:items-start md:gap-8 md:px-8 md:pt-7 md:pb-8">
-      <div class="group relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-2xl bg-[#141414] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] md:aspect-[9/16] md:h-auto md:w-[300px] md:self-start md:rounded-xl">
+    <div
+      v-else
+      class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 md:flex-row md:items-start md:gap-8 md:px-8 md:pt-7"
+      :class="needsAgent ? 'pb-10 md:pb-8' : 'pb-28 md:pb-8'"
+    >
+      <div
+        class="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-2xl bg-[#141414] md:aspect-[9/16] md:h-auto md:w-[300px] md:self-start md:rounded-xl"
+        :class="latest?.canPlay ? 'group shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)]' : ''"
+      >
         <img v-if="latest?.coverUrl" :src="latest.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
-        <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold md:h-6">
-          {{ latest ? `${latest.label} · Latest` : "No version yet" }}
+        <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold">
+          {{ needsAgent && latest?.isOriginal ? "Original" : latest ? `${latest.label} · Latest` : "No version yet" }}
         </span>
         <NuxtLink
-          v-if="latest && reviewTo"
+          v-if="latest?.canPlay && reviewTo"
           :to="reviewTo"
           class="absolute inset-0 outline-none"
           aria-label="Play"
@@ -146,9 +169,101 @@ const ticks = computed(() => cutTicks(props.duration ?? 0));
             class="pointer-events-none absolute top-1/2 left-1/2 size-8 origin-center -translate-x-1/2 -translate-y-1/2 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-focus-within:scale-[0.84]"
           />
         </NuxtLink>
+        <div v-else-if="latest?.previewFailed" class="absolute inset-0 flex flex-col items-center justify-center gap-1 px-7 text-center">
+          <UIcon name="i-lucide-image-off" class="mb-1 size-6 text-[#737373]" />
+          <p class="text-sm font-semibold">No preview yet</p>
+          <p class="max-w-[210px] text-xs leading-snug text-[#737373]">We couldn't read this video. Your file is safe.</p>
+          <UButton
+            type="button"
+            icon="i-lucide-refresh-cw"
+            color="neutral"
+            variant="solid"
+            size="xs"
+            class="mt-2 h-7 rounded-chrome bg-[#262626] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+            :disabled="retrying"
+            @click="emit('retry')"
+          >
+            Try again
+          </UButton>
+        </div>
+        <p v-else-if="latest && !latest.canPlay" class="absolute inset-0 flex items-center justify-center px-7 text-center text-sm text-[#a3a3a3]">
+          Preparing preview
+        </p>
       </div>
 
-      <div class="flex w-full shrink-0 flex-col gap-4 md:w-[380px]">
+      <div v-if="needsAgent && latest" class="flex w-full shrink-0 flex-col md:w-[480px]">
+        <h2 class="text-[15px] font-semibold">Pick an agent to start</h2>
+        <p class="mt-1 text-[13px] leading-snug text-[#a3a3a3]">Your original is in. Choose who makes the first cut. It shows up here as V1.</p>
+        <div class="mt-4 flex flex-col gap-2">
+          <div
+            v-for="connection in connections"
+            :key="connection.id"
+            class="flex items-center gap-3 rounded-[12px] bg-[#141414] px-3 py-2.5 shadow-[inset_0_0_0_1px_#2a2a2a]"
+          >
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-white">
+              <AgentMark :kind="connection.kind" size="header" surface="light" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-semibold">{{ connection.name }}</span>
+              <span class="block text-xs text-[#737373]">{{ connectionPlatform(connection.kind) }} · Connected</span>
+            </span>
+            <UButton
+              type="button"
+              color="neutral"
+              variant="solid"
+              size="xs"
+              class="h-8 shrink-0 rounded-chrome bg-white px-3 text-[13px] font-semibold text-[#0a0a0a] hover:bg-[#f5f5f5]"
+              :loading="pickingId === connection.id"
+              :disabled="pickingId !== null"
+              @click="emit('pick', connection.id)"
+            >
+              Use {{ connection.name }}
+            </UButton>
+          </div>
+        </div>
+        <NuxtLink :to="connectionsTo" class="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#a3a3a3] no-underline transition-colors duration-150 hover:text-[#fafafa]">
+          <UIcon name="i-lucide-plus" class="size-3.5" />
+          {{ connections.length > 0 ? "Connect another agent" : "Connect an agent" }}
+        </NuxtLink>
+        <p class="mt-6 text-xs font-semibold text-[#a3a3a3]">In this project</p>
+        <div class="mt-3 border-y border-[#262626]">
+          <div class="flex items-center gap-3 border-b border-[#262626] py-3">
+            <UIcon name="i-lucide-film" class="size-4 shrink-0 text-[#a3a3a3]" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium">{{ latest.filename }}</span>
+              <span class="block text-xs text-[#737373]">
+                Original · {{ latest.sizeLabel }}
+                <template v-if="latest.previewFailed"> · <span class="text-[#facc15]">preview failed</span></template>
+                <template v-else-if="!latest.canPlay"> · Preparing preview</template>
+              </span>
+            </span>
+            <UButton
+              v-if="latest.previewFailed"
+              type="button"
+              color="neutral"
+              variant="solid"
+              size="xs"
+              class="h-7 shrink-0 rounded-chrome bg-[#262626] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+              :disabled="retrying"
+              @click="emit('retry')"
+            >
+              Try again
+            </UButton>
+          </div>
+          <button type="button" class="flex w-full items-center gap-3 py-3 text-start" @click="emit('assets')">
+            <UIcon name="i-lucide-layers" class="size-4 shrink-0 text-[#a3a3a3]" />
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium">{{ assetCount }} {{ assetCount === 1 ? "asset" : "assets" }}</span>
+              <span v-if="assetSummary || attentionLabel" class="block text-xs text-[#737373]">
+                {{ assetSummary }}<template v-if="attentionLabel">{{ assetSummary ? ", " : "" }}<span class="text-[#facc15]">{{ attentionLabel }}</span></template>
+              </span>
+            </span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[#737373]" />
+          </button>
+        </div>
+      </div>
+
+      <div v-else class="flex w-full shrink-0 flex-col gap-4 md:w-[380px]">
         <div v-if="notes.length > 0" class="flex flex-col gap-2">
           <p class="text-xs font-semibold text-[#a3a3a3] md:text-xs">What changed · {{ noteLabel }}</p>
           <p v-for="note in notes" :key="note" class="flex items-center gap-2 text-[#d4d4d4]">
@@ -196,7 +311,7 @@ const ticks = computed(() => cutTicks(props.duration ?? 0));
         </div>
       </div>
 
-      <div v-if="cuts.length > 0 && duration" class="flex min-w-0 flex-1 flex-col gap-2">
+      <div v-if="!needsAgent && cuts.length > 0 && duration" class="flex min-w-0 flex-1 flex-col gap-2">
         <p class="text-xs font-semibold text-[#a3a3a3]">
           In this cut
           <span class="ms-1 font-normal text-[#525252]">{{ cuts.length }}</span>
@@ -266,7 +381,7 @@ const ticks = computed(() => cutTicks(props.duration ?? 0));
       </div>
     </div>
 
-    <div v-if="reviewTo" class="absolute inset-x-0 bottom-0 flex gap-2 bg-gradient-to-b from-transparent to-[#0a0a0a] px-4 pt-6 pb-8 md:hidden">
+    <div v-if="reviewTo && !needsAgent && latest?.canPlay" class="absolute inset-x-0 bottom-0 flex gap-2 bg-gradient-to-b from-transparent to-[#0a0a0a] px-4 pt-6 pb-8 md:hidden">
       <UButton
         :to="reviewTo"
         icon="i-lucide-play"

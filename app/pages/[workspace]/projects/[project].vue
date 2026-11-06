@@ -36,6 +36,8 @@ const deleteTakes = useDeleteProjectTakes();
 const setAgent = useSetProjectAgent();
 
 const desktop = ref(true);
+const retrying = ref(false);
+const pickingId = ref<string | null>(null);
 const nameDraft = ref("");
 const filter = ref<AssetFilter>("all");
 const phoneTypes = ref<AssetFilter[]>([]);
@@ -101,6 +103,7 @@ const topBar = computed<AppTopBar>(() => ({
   agent: model.value?.agent
     ? { name: model.value.agent.name, kind: model.value.agent.kind, detail: model.value.agent.detail }
     : null,
+  emptyAgent: model.value?.latest ? "No agent picked" : "No agent connected",
 }));
 
 usePageTopBar(topBar);
@@ -254,11 +257,34 @@ async function saveName(): Promise<void> {
 }
 
 async function pickAgent(connectionId: string): Promise<void> {
+  pickingId.value = connectionId;
+
   try {
     await setAgent.mutateAsync({ projectId: projectId.value, connectionId });
     agentOpen.value = false;
   } catch (actionError) {
     showSnackbar(actionError instanceof Error ? actionError.message : "Could not switch the agent.", "error");
+  } finally {
+    pickingId.value = null;
+  }
+}
+
+async function retryPreview(): Promise<void> {
+  const takeId = model.value?.latest?.id;
+
+  if (!takeId || retrying.value) {
+    return;
+  }
+
+  retrying.value = true;
+
+  try {
+    await useNuxtApp().$trpc.studio.retryShadow.mutate({ takeId });
+    await cache.invalidateQueries({ key: REVIEW_KEYS.project(projectId.value) });
+  } catch (actionError) {
+    showSnackbar(actionError instanceof Error ? actionError.message : "Could not retry the preview.", "error");
+  } finally {
+    retrying.value = false;
   }
 }
 
@@ -318,19 +344,23 @@ const allVisiblePicked = computed(() => {
         <div class="flex flex-col gap-1.5 px-4 pt-2 md:px-8 md:pt-7">
           <h1 class="text-[26px] leading-tight font-bold tracking-tight md:text-[22px] md:font-semibold">{{ model.name }}</h1>
           <div class="flex flex-wrap items-center gap-3.5">
-            <span v-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#4ade80]">
-              <span class="size-1.5 rounded-full bg-[#4ade80]" />
-              Ready
-            </span>
-            <span v-else-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
+            <span v-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
               <span class="size-1.5 rounded-full bg-[#facc15]" />
               Working
+            </span>
+            <span v-else-if="model.needsAgent" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
+              <span class="size-1.5 rounded-full bg-[#facc15]" />
+              Needs an agent
+            </span>
+            <span v-else-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#4ade80]">
+              <span class="size-1.5 rounded-full bg-[#4ade80]" />
+              Ready
             </span>
             <span v-else class="flex items-center gap-1.5 text-[13px] font-medium text-[#737373]">
               <span class="size-1.5 rounded-full bg-[#737373]" />
               Not started
             </span>
-            <span v-if="!model.agent" class="text-[13px] text-[#737373] md:hidden">No agent connected</span>
+            <span v-if="!model.agent" class="text-[13px] text-[#737373] md:hidden">{{ model.latest ? "No agent picked" : "No agent connected" }}</span>
             <button
               v-if="model.agent"
               type="button"
@@ -376,10 +406,19 @@ const allVisiblePicked = computed(() => {
           :review-to="model.latest ? takeTo(model.latest.id) : null"
           :connections-to="connectionsTo"
           :agent="model.agent ? { name: model.agent.name, kind: model.agent.kind } : null"
+          :needs-agent="model.needsAgent"
+          :connections="model.connections"
+          :asset-count="model.assets.length"
+          :asset-summary="model.assetSummary"
+          :attention-count="model.attentionCount"
+          :retrying="retrying"
+          :picking-id="pickingId"
           @versions="setTab('versions')"
           @assets="setTab('assets')"
           @open-asset="openAsset"
           @upload="onUpload"
+          @pick="pickAgent"
+          @retry="retryPreview"
         />
         <ProjectVersions
           v-else-if="tab === 'versions'"
