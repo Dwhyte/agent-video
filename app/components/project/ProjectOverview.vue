@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgentMark from "~/components/onboarding/AgentMark.vue";
 import type { ProjectCutRow, ProjectVersionView } from "~/features/review/projectPage";
 import { cutTicks, kindIcon } from "~/features/review/projectPage";
 
@@ -11,13 +12,42 @@ const props = defineProps<{
   duration: number | null;
   moreCount: number;
   reviewTo: string | null;
+  connectionsTo: string;
+  agent: { name: string; kind: string } | null;
 }>();
 
 const emit = defineEmits<{
   versions: [];
   assets: [];
   openAsset: [id: string];
+  upload: [files: File[]];
 }>();
+
+const dragging = ref(false);
+const fileInput = ref<HTMLInputElement | null>(null);
+
+function sendFiles(files: File[]): void {
+  if (files.length > 0) {
+    emit("upload", files);
+  }
+}
+
+function chooseFiles(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  sendFiles(Array.from(input.files ?? []));
+  input.value = "";
+}
+
+function onDragOver(event: DragEvent): void {
+  event.preventDefault();
+  dragging.value = true;
+}
+
+function onDrop(event: DragEvent): void {
+  event.preventDefault();
+  dragging.value = false;
+  sendFiles(Array.from(event.dataTransfer?.files ?? []));
+}
 
 function marker(time: number, duration: number): string {
   return `${Math.min(98, (time / duration) * 100)}%`;
@@ -28,19 +58,93 @@ const ticks = computed(() => cutTicks(props.duration ?? 0));
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 pb-28 md:flex-row md:gap-8 md:px-8 md:pt-7 md:pb-8">
-      <div class="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-2xl bg-[#141414] md:aspect-[9/16] md:w-[300px] md:rounded-xl">
+    <div
+      v-if="!latest"
+      class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-4 pb-10 md:flex-row md:items-start md:gap-8 md:px-8 md:pt-7"
+    >
+      <div
+        class="flex aspect-[4/5] w-full shrink-0 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#333] px-6 text-center md:aspect-[9/16] md:h-auto md:w-[300px] md:self-start md:rounded-xl"
+        :class="dragging ? 'bg-[#141414]' : undefined"
+        @dragover="onDragOver"
+        @dragleave="dragging = false"
+        @drop="onDrop"
+      >
+        <span class="flex size-11 items-center justify-center rounded-xl bg-[#262626]">
+          <UIcon name="i-lucide-upload" class="size-5" />
+        </span>
+        <p class="text-sm font-semibold">Add your original video</p>
+        <p class="max-w-[220px] text-xs leading-snug text-[#737373]">Drop a file here. This is the raw cut your agent edits from.</p>
+        <UButton
+          type="button"
+          icon="i-lucide-upload"
+          color="neutral"
+          variant="solid"
+          size="xs"
+          class="h-8 rounded-lg bg-[#fafafa] px-3 text-xs font-semibold text-[#0a0a0a] hover:bg-white"
+          @click="fileInput?.click()"
+        >
+          Upload video
+        </UButton>
+        <input ref="fileInput" type="file" accept="video/*" class="hidden" @change="chooseFiles" />
+      </div>
+      <div class="flex w-full shrink-0 flex-col md:w-[460px]">
+        <h2 class="text-[15px] font-semibold">Get your first cut</h2>
+        <p class="mt-1 text-[13px] leading-snug text-[#a3a3a3]">Two things and your agent can start. Versions and notes show up here once it does.</p>
+        <div class="mt-4 border-y border-[#1a1a1a]">
+          <div class="flex items-center gap-3 border-b border-[#1a1a1a] py-3.5">
+            <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333]">1</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium">Upload the original</span>
+              <span class="block text-[13px] text-[#737373]">MOV or MP4. You can add b-roll, music and images later.</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-3 border-b border-[#1a1a1a] py-3.5">
+            <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333]">2</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium">Connect an agent</span>
+              <span class="block text-[13px] text-[#737373]">Claude, Grok or ChatGPT makes the edits.</span>
+            </span>
+            <span v-if="agent" class="flex shrink-0 items-center gap-1.5 text-sm">
+              <AgentMark :kind="agent.kind" size="row" />
+              <span class="font-medium">{{ agent.name }}</span>
+            </span>
+            <UButton
+              v-else
+              :to="connectionsTo"
+              color="neutral"
+              variant="solid"
+              size="xs"
+              class="h-8 shrink-0 rounded-lg bg-[#262626] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+            >
+              Connect
+            </UButton>
+          </div>
+          <div class="flex items-center gap-3 py-3.5 text-[#737373]">
+            <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs shadow-[inset_0_0_0_1px_#333]">3</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium">Review V1</span>
+              <span class="block text-[13px]">Your agent's first cut lands here, with what it changed.</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div v-else class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 pb-28 md:flex-row md:items-start md:gap-8 md:px-8 md:pt-7 md:pb-8">
+      <div class="group relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-2xl bg-[#141414] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] md:aspect-[9/16] md:h-auto md:w-[300px] md:self-start md:rounded-xl">
         <img v-if="latest?.coverUrl" :src="latest.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
-        <span class="absolute top-2.5 left-2.5 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold md:h-6">
+        <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold md:h-6">
           {{ latest ? `${latest.label} · Latest` : "No version yet" }}
         </span>
         <NuxtLink
           v-if="latest && reviewTo"
           :to="reviewTo"
-          class="absolute top-1/2 left-1/2 flex size-[52px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
+          class="absolute inset-0 outline-none"
           aria-label="Play"
         >
-          <UIcon name="i-lucide-play" class="size-5 translate-x-px" />
+          <IconifyIcon
+            name="andrsrxn:play"
+            class="pointer-events-none absolute top-1/2 left-1/2 size-8 origin-center -translate-x-1/2 -translate-y-1/2 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-focus-within:scale-[0.84]"
+          />
         </NuxtLink>
       </div>
 

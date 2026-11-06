@@ -79,6 +79,7 @@ const menuItems = computed(() => [
       <span class="font-medium text-[#d4d4d4]">{{ topBar.agent.name }}</span>
       <span>{{ topBar.agent.detail }}</span>
     </UButton>
+    <span v-else class="shrink-0 text-xs text-[#737373]">No agent connected</span>
   </header>
   <header v-else class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5">
     <h1 class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-[#fafafa]">

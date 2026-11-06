@@ -326,6 +326,11 @@ const allVisiblePicked = computed(() => {
               <span class="size-1.5 rounded-full bg-[#facc15]" />
               Working
             </span>
+            <span v-else class="flex items-center gap-1.5 text-[13px] font-medium text-[#737373]">
+              <span class="size-1.5 rounded-full bg-[#737373]" />
+              Not started
+            </span>
+            <span v-if="!model.agent" class="text-[13px] text-[#737373] md:hidden">No agent connected</span>
             <button
               v-if="model.agent"
               type="button"
@@ -369,9 +374,12 @@ const allVisiblePicked = computed(() => {
           :duration="model.cutDuration"
           :more-count="Math.max(0, model.assets.length - model.cuts.length)"
           :review-to="model.latest ? takeTo(model.latest.id) : null"
+          :connections-to="connectionsTo"
+          :agent="model.agent ? { name: model.agent.name, kind: model.agent.kind } : null"
           @versions="setTab('versions')"
           @assets="setTab('assets')"
           @open-asset="openAsset"
+          @upload="onUpload"
         />
         <ProjectVersions
           v-else-if="tab === 'versions'"
