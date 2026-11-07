@@ -475,7 +475,7 @@ const allVisiblePicked = computed(() => {
         <UButton type="button" icon="i-lucide-download" color="neutral" variant="solid" class="size-11 justify-center rounded-xl bg-[#262626] md:h-8 md:w-auto md:rounded-lg md:px-3" aria-label="Download" @click="downloadIds(picked)">
           <span class="hidden md:inline">Download</span>
         </UButton>
-        <UButton type="button" icon="i-lucide-trash-2" color="error" variant="solid" class="h-11 rounded-xl bg-[#dc2626] px-4 md:h-8 md:rounded-lg" @click="askTrash('assets')">
+        <UButton type="button" icon="i-lucide-trash-2" color="error" variant="solid" class="trash-danger h-11 rounded-xl bg-[#dc2626] px-4 text-white md:h-8 md:rounded-lg" @click="askTrash('assets')">
           Delete
         </UButton>
         <UButton type="button" icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Clear selection" class="hidden size-8 md:inline-flex" @click="toggleSelect" />
@@ -515,7 +515,7 @@ const allVisiblePicked = computed(() => {
         v-model:open="trashOpen"
         :desktop="desktop"
         :title="trashTitle"
-        :description="trashMode === 'project' ? 'Moves the project, its versions and its assets to trash. Trash empties after 30 days. You can restore them until then.' : 'Trash empties after 30 days. You can restore them until then.'"
+        description="Trash empties after 30 days. You can restore them until then."
         :pending="deleteProject.isLoading.value || deleteTakes.isLoading.value"
         @confirm="confirmTrash"
       />
