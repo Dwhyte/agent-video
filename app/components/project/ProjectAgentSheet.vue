@@ -17,7 +17,16 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <UDrawer v-model:open="open" title="Agent for this project" :description="`Switching keeps all versions. The new agent picks up from ${versionLabel}.`" :ui="{ content: 'bg-[#1a1a1a]' }">
+  <UDrawer
+    v-model:open="open"
+    title="Agent for this project"
+    :description="`Switching keeps all versions. The new agent picks up from ${versionLabel}.`"
+    :ui="{
+      content: 'bg-[#1a1a1a] text-[#fafafa]',
+      title: 'text-[#fafafa]',
+      description: 'text-[#a3a3a3]',
+    }"
+  >
     <template #body>
       <div class="flex flex-col gap-0.5">
         <button
@@ -32,12 +41,12 @@ const emit = defineEmits<{
             <AgentMark :kind="connection.kind" size="row" surface="light" />
           </span>
           <span class="min-w-0 flex-1 leading-snug">
-            <span class="block font-medium">{{ connection.name }}</span>
+            <span class="block font-medium text-[#fafafa]">{{ connection.name }}</span>
             <span class="block text-[13px] text-[#737373]">{{ agentMade(review, connection.id) }}</span>
           </span>
           <span
             class="size-[22px] rounded-full"
-            :class="connection.id === review.project.agentConnectionId ? 'shadow-[inset_0_0_0_6px_#6a78ff]' : 'shadow-[inset_0_0_0_1.5px_#404040]'"
+            :class="connection.id === review.project.agentConnectionId ? 'bg-[#6a78ff] shadow-[inset_0_0_0_6px_#6a78ff]' : 'shadow-[inset_0_0_0_1.5px_#737373]'"
           />
         </button>
       </div>

@@ -23,7 +23,18 @@ Theme: [app/app.config.ts](app/app.config.ts), [app/assets/css/main.css](app/ass
 
 ## Control radius
 
-Fields, buttons, selects, menus, and selectable rows share one radius: `rounded-control` (14px). A button next to a field uses that same radius. The theme sets it on `UButton`, `UInput`, `USelect`, and `UTextarea`. Do not give one of those controls a different corner than the others, and do not switch it between mobile and desktop. The projects chrome is the exception: its 28px controls use the 8px 1a corner so they do not become pills.
+Fields, buttons, selects, menus, and selectable rows share one radius: `rounded-control` (14px). A button next to a field uses that same radius. The theme sets it on `UButton`, `UInput`, `USelect`, and `UTextarea` with `!important` in [app/app.config.ts](app/app.config.ts). Do not give one of those controls a different corner than the others, and do not switch it between mobile and desktop. Fields, onboarding, and buttons at least 44px tall keep `rounded-control`.
+
+The theme radii are not the Tailwind defaults. In [app/assets/css/main.css](app/assets/css/main.css), `--radius-lg` is 14px and `--radius-xl` is 18px (`1.125rem`). `rounded-lg` and `rounded-xl` on a control about 30–44px tall read as pills. A plain `rounded-lg` on `UButton` also loses to `rounded-control`, because that class is 14px with `!important`.
+
+Short controls use `rounded-chrome` (8px, also `!important`, and later in the stylesheet, so it wins). That includes the projects chrome (28px filter, sort, grid/list, New project) and project-page actions about 30px tall: Upload video, Connect, Use agent, Try again, toolbar Upload, Select, and sort.
+
+Match the versions upload well and the settings agent cards for the other project-page marks:
+
+- Upload icon wells are 40×40 with `rounded-[11px]`, background `#141414`, and a 1px inset `#262626`.
+- Agent cards use `rounded-[12px]`. Logo wells use `rounded-[9px]`.
+- Large frames (posters, version cards, dashed wells) keep their own radii, `rounded-[12px]` or `rounded-xl`. Those surfaces are large enough that 12–18px is not a pill.
+- Numbered step marks stay circles.
 
 ## App chrome
 

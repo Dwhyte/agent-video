@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import AgentMark from "~/components/onboarding/AgentMark.vue";
 import type { AppTopBar } from "~/composables/useAppChrome";
 import { useQueryCache } from "@pinia/colada";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
@@ -38,7 +37,13 @@ const setAgent = useSetProjectAgent();
 const desktop = ref(true);
 const retrying = ref(false);
 const pickingId = ref<string | null>(null);
+const NAME_SAVE_MS = 1200;
+
 const nameDraft = ref("");
+const savingName = ref(false);
+const acknowledgedName = ref<string | null>(null);
+let nameSaveTimer: number | null = null;
+let nameSaveRequest = 0;
 const filter = ref<AssetFilter>("all");
 const phoneTypes = ref<AssetFilter[]>([]);
 const usedOnly = ref(false);
@@ -96,9 +101,11 @@ const phoneSummary = computed(() => {
   return parts.join(" · ") || "Newest first";
 });
 
+const displayName = computed(() => nameDraft.value.trim() || model.value?.name || "Project");
+
 const topBar = computed<AppTopBar>(() => ({
   kind: "project",
-  name: model.value?.name ?? "Project",
+  name: displayName.value,
   homeTo: homeTo.value,
   agent: model.value?.agent
     ? { name: model.value.agent.name, kind: model.value.agent.kind, detail: model.value.agent.detail }
@@ -114,11 +121,19 @@ watch(projectSettingsRequest, (value, previous) => {
   }
 });
 
+watch(tab, () => {
+  assetOpen.value = false;
+});
+
 watch(
   () => model.value?.name,
   (value, previous) => {
     if (!value) {
       return;
+    }
+
+    if (acknowledgedName.value === value) {
+      acknowledgedName.value = null;
     }
 
     if (nameDraft.value === "" || nameDraft.value === previous) {
@@ -127,6 +142,19 @@ watch(
   },
   { immediate: true },
 );
+
+watch(nameDraft, () => {
+  const next = nameDraft.value.trim();
+
+  if (!model.value || next === "" || next === model.value.name || next === acknowledgedName.value) {
+    clearNameSaveTimer();
+    return;
+  }
+
+  scheduleNameSave();
+});
+
+onScopeDispose(clearNameSaveTimer);
 
 onMounted(() => {
   const media = window.matchMedia("(min-width: 768px)");
@@ -171,11 +199,6 @@ function selectAllVisible(): void {
 }
 
 function openAsset(id: string): void {
-  if (desktop.value && !selecting.value) {
-    void navigateTo(takeTo(id));
-    return;
-  }
-
   assetId.value = id;
   assetOpen.value = true;
 }
@@ -240,19 +263,71 @@ async function confirmTrash(): Promise<void> {
   }
 }
 
-async function saveName(): Promise<void> {
-  const next = nameDraft.value.trim();
-
-  if (!model.value || next === "" || next === model.value.name) {
-    nameDraft.value = model.value?.name ?? next;
+function clearNameSaveTimer(): void {
+  if (nameSaveTimer === null) {
     return;
   }
 
+  window.clearTimeout(nameSaveTimer);
+  nameSaveTimer = null;
+}
+
+function scheduleNameSave(): void {
+  clearNameSaveTimer();
+  nameSaveTimer = window.setTimeout(() => {
+    nameSaveTimer = null;
+    void saveName();
+  }, NAME_SAVE_MS);
+}
+
+async function saveName(): Promise<void> {
+  clearNameSaveTimer();
+  const next = nameDraft.value.trim();
+
+  if (!model.value || next === "" || next === model.value.name || next === acknowledgedName.value) {
+    if (model.value && nameDraft.value !== model.value.name && (next === "" || next === model.value.name)) {
+      nameDraft.value = model.value.name;
+    }
+
+    return;
+  }
+
+  if (savingName.value) {
+    scheduleNameSave();
+    return;
+  }
+
+  const request = ++nameSaveRequest;
+  savingName.value = true;
+
   try {
     await renameProject.mutateAsync({ projectId: projectId.value, name: next });
+
+    if (request !== nameSaveRequest) {
+      return;
+    }
+
+    acknowledgedName.value = next;
+
+    if (nameDraft.value.trim() === next) {
+      showSnackbar("Project renamed");
+    }
   } catch (actionError) {
+    if (request !== nameSaveRequest || !model.value) {
+      return;
+    }
+
     nameDraft.value = model.value.name;
     showSnackbar(actionError instanceof Error ? actionError.message : "Could not rename the project.", "error");
+  } finally {
+    if (request === nameSaveRequest) {
+      savingName.value = false;
+      const latest = nameDraft.value.trim();
+
+      if (latest && latest !== next && latest !== model.value?.name && latest !== acknowledgedName.value) {
+        scheduleNameSave();
+      }
+    }
   }
 }
 
@@ -330,19 +405,8 @@ const allVisiblePicked = computed(() => {
     </p>
     <template v-else>
       <div class="flex min-h-0 flex-1 flex-col">
-        <div class="px-3 pt-2 md:hidden">
-          <UButton
-            :to="homeTo"
-            icon="i-lucide-chevron-left"
-            color="neutral"
-            variant="solid"
-            square
-            aria-label="Projects"
-            class="size-10 rounded-xl bg-[#262626]"
-          />
-        </div>
-        <div class="flex flex-col gap-1.5 px-4 pt-2 md:px-8 md:pt-7">
-          <h1 class="text-[26px] leading-tight font-bold tracking-tight md:text-[22px] md:font-semibold">{{ model.name }}</h1>
+        <div class="flex flex-col gap-1.5 px-4 pt-4 md:px-8 md:pt-7">
+          <h1 class="text-[26px] leading-tight font-bold tracking-tight md:text-[22px] md:font-semibold">{{ displayName }}</h1>
           <div class="flex flex-wrap items-center gap-3.5">
             <span v-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
               <span class="size-1.5 rounded-full bg-[#facc15]" />
@@ -360,17 +424,6 @@ const allVisiblePicked = computed(() => {
               <span class="size-1.5 rounded-full bg-[#737373]" />
               Not started
             </span>
-            <span v-if="!model.agent" class="text-[13px] text-[#737373] md:hidden">{{ model.latest ? "No agent picked" : "No agent connected" }}</span>
-            <button
-              v-if="model.agent"
-              type="button"
-              class="flex items-center gap-1.5 text-[13px] text-[#a3a3a3] md:hidden"
-              @click="agentOpen = true"
-            >
-              <AgentMark :kind="model.agent.kind" size="row" />
-              <span class="font-medium text-[#d4d4d4]">{{ model.agent.name }}</span>
-              <span>{{ model.agent.detail }}</span>
-            </button>
           </div>
         </div>
         <div class="mt-3 flex gap-5 border-b border-[#1a1a1a] px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
@@ -451,6 +504,7 @@ const allVisiblePicked = computed(() => {
           v-else
           :review="review"
           :name="nameDraft"
+          :saving="savingName"
           :asset-count="model.assets.length"
           :connections-to="connectionsTo"
           :desktop="desktop"
@@ -483,11 +537,13 @@ const allVisiblePicked = computed(() => {
 
       <ProjectAssetSheet
         v-model:open="assetOpen"
+        :desktop="desktop"
         :asset="selectedAsset"
         :agent-name="model.agent?.name ?? ''"
+        :agent-kind="model.agent?.kind ?? null"
         :duration="model.cutDuration"
         :cut-label="cutLabel"
-        :ask-to="selectedAsset ? takeTo(selectedAsset.id) : null"
+        :ask-to="model.latest ? takeTo(model.latest.id) : null"
         @download="selectedAsset && downloadIds([selectedAsset.id])"
         @trash="askTrash('assets')"
       />

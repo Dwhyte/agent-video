@@ -1,6 +1,6 @@
 type SnackbarColor = "success" | "error" | "info" | "warning";
 
-const SNACKBAR_MS = 4000;
+const SNACKBAR_MS = 2500;
 
 export function useSnackbar() {
   const message = useState<string>("snackbar-message", () => "");

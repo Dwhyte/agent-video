@@ -59,8 +59,11 @@ const menuItems = computed(() => [
 <template>
   <header
     v-if="topBar.kind === 'project'"
-    class="hidden h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5 md:flex"
+    class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-3 md:px-5"
   >
+    <NuxtLink :to="topBar.homeTo" aria-label="Back to projects" class="chrome-back rounded-chrome no-underline">
+      <UIcon name="i-lucide-arrow-left" class="size-4" />
+    </NuxtLink>
     <NuxtLink :to="topBar.homeTo" class="shrink-0 text-sm font-medium text-[#a3a3a3] no-underline hover:text-[#fafafa]">
       Projects
     </NuxtLink>
@@ -72,14 +75,25 @@ const menuItems = computed(() => [
       color="neutral"
       variant="ghost"
       size="xs"
-      class="h-7 shrink-0 gap-1.5 rounded-lg px-2 text-xs text-[#a3a3a3]"
+      :aria-label="topBar.agent.name"
+      class="size-7 shrink-0 justify-center gap-1.5 rounded-lg px-0 text-xs text-[#a3a3a3] md:h-7 md:w-auto md:shrink-0 md:px-2"
       @click="requestProjectSettings"
     >
       <AgentMark :kind="topBar.agent.kind" size="row" />
-      <span class="font-medium text-[#d4d4d4]">{{ topBar.agent.name }}</span>
-      <span>{{ topBar.agent.detail }}</span>
+      <span class="hidden truncate font-medium text-[#d4d4d4] md:inline">{{ topBar.agent.name }}</span>
+      <span class="hidden md:inline">{{ topBar.agent.detail }}</span>
     </UButton>
-    <span v-else class="shrink-0 text-xs text-[#737373]">{{ topBar.emptyAgent }}</span>
+    <template v-else>
+      <button
+        type="button"
+        class="flex size-7 shrink-0 items-center justify-center rounded-chrome text-[#a3a3a3] md:hidden"
+        :aria-label="topBar.emptyAgent"
+        @click="requestProjectSettings"
+      >
+        <UIcon name="i-lucide-unplug" class="size-4" />
+      </button>
+      <span class="hidden shrink-0 text-xs text-[#737373] md:inline">{{ topBar.emptyAgent }}</span>
+    </template>
   </header>
   <header v-else class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5">
     <h1 class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-[#fafafa]">

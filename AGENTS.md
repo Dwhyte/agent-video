@@ -16,6 +16,7 @@ Nuxt 4 app for reel review and agent file handoff.
 - Realtime subscribe: `app/composables/useAppRealtime.ts`
 - Pages: `app/pages/(app)/`
 - App chrome: `app/composables/useAppChrome.ts` and `app/components/shell/`
+- Control corners: fields and buttons at least 44px tall use `rounded-control` (14px). Short controls (about 30px, including project Upload video, Connect, and the projects chrome) use `rounded-chrome` (8px). Upload icon wells are 40×40 at 11px. `--radius-lg` is 14px and `--radius-xl` is 18px here, and `UButton` forces `rounded-control`, so `rounded-lg` / `rounded-xl` turn those short controls into pills. Full rule: `.cursor/rules/frontend-ui.mdc`.
 
 ## Rules and skills
 
@@ -25,7 +26,7 @@ Nuxt 4 app for reel review and agent file handoff.
 | Realtime (Supabase) | `.cursor/rules/realtime-supabase.mdc` + `.cursor/skills/supabase-realtime/` |
 | Trigger.dev tasks | `.cursor/skills/trigger-authoring-tasks/` |
 | Trigger run UI only | `.cursor/skills/trigger-realtime-and-frontend/` (not reel/version events) |
-| UI | Official Nuxt UI skill (`npx skills add nuxt/ui`), `tailwindcss-development/` |
+| UI | `.cursor/rules/frontend-ui.mdc`, official Nuxt UI skill (`npx skills add nuxt/ui`), `tailwindcss-development/` |
 
 ## Domain
 

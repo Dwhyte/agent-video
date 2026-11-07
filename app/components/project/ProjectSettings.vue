@@ -6,6 +6,7 @@ import { agentMade } from "~/features/review/projectPage";
 const props = defineProps<{
   review: ProjectReview;
   name: string;
+  saving: boolean;
   assetCount: number;
   connectionsTo: string;
   desktop: boolean;
@@ -40,6 +41,26 @@ const agentDescription = computed(() => {
 
   return `Makes the edits and new versions in this project. You can switch any time and keep all your versions. The new agent picks up from ${latest.value.label}.`;
 });
+const phoneAgentDescription = computed(() => {
+  if (current.value) {
+    return "Makes the edits and new versions here. Switching keeps all versions.";
+  }
+
+  if (!hasConnections.value) {
+    return "Connect one to get your first cut. You can switch later and keep every version.";
+  }
+
+  return "Pick one for this project. You can switch any time and keep all versions.";
+});
+const phoneNullDetail = computed(() => {
+  const connections = props.review.connections;
+
+  if (connections.length === 1) {
+    return `${connections[0]?.name ?? "An agent"} is connected`;
+  }
+
+  return `${connections.length} agents connected`;
+});
 const deleteDescription = computed(() => {
   if (props.review.versions.length === 0 && props.assetCount === 0) {
     return "Moves the project to trash.";
@@ -49,11 +70,14 @@ const deleteDescription = computed(() => {
 
   return `Moves the project, its versions and its ${assets} to trash.`;
 });
-const fieldClass = computed(() =>
-  props.desktop
-    ? "project-settings-field h-[34px] border-0 bg-transparent px-2.5 text-sm text-[#fafafa] ring-0"
-    : "project-settings-field h-12 border-0 bg-[#141414] px-3.5 text-base text-[#fafafa] ring-0",
-);
+const fieldClass = computed(() => {
+  const padding = props.saving ? "ps-2.5 pe-8" : "px-2.5";
+  const phonePadding = props.saving ? "ps-3.5 pe-9" : "px-3.5";
+
+  return props.desktop
+    ? `project-settings-field h-[34px] border-0 bg-transparent ${padding} text-sm text-[#fafafa] ring-0`
+    : `project-settings-field h-12 border-0 bg-[#141414] ${phonePadding} text-base text-[#fafafa] ring-0`;
+});
 </script>
 
 <template>
@@ -141,7 +165,7 @@ const fieldClass = computed(() =>
         <div class="flex flex-col gap-3 md:hidden">
           <div>
             <h2 class="font-semibold">Agent</h2>
-            <p class="text-[13px] text-pretty text-[#a3a3a3]">Makes the edits and new versions here. Switching keeps all versions.</p>
+            <p class="text-[13px] text-pretty text-[#a3a3a3]">{{ phoneAgentDescription }}</p>
           </div>
           <div v-if="current" class="flex items-center gap-3">
             <AgentMark :kind="current.kind" size="header" />
@@ -159,9 +183,36 @@ const fieldClass = computed(() =>
               Change
             </UButton>
           </div>
-          <UButton v-else type="button" color="neutral" variant="solid" class="h-11 rounded-control bg-[#262626]" @click="emit('change')">
-            Choose an agent
-          </UButton>
+          <button v-else-if="hasConnections" type="button" class="flex items-center gap-3 text-start" @click="emit('change')">
+            <span class="flex shrink-0 -space-x-1.5">
+              <span
+                v-for="connection in review.connections.slice(0, 3)"
+                :key="connection.id"
+                class="flex size-8 items-center justify-center rounded-[9px] bg-[#fafafa] ring-2 ring-[#0a0a0a]"
+              >
+                <AgentMark :kind="connection.kind" size="row" surface="light" />
+              </span>
+            </span>
+            <span class="min-w-0 flex-1 leading-snug">
+              <span class="block font-medium">Choose an agent</span>
+              <span class="block text-[13px] text-[#737373]">{{ phoneNullDetail }}</span>
+            </span>
+            <span class="project-settings-change flex h-9 items-center bg-[#262626] px-3.5 text-sm font-medium text-[#fafafa]">Choose</span>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="flex items-center gap-3 rounded-[12px] border border-dashed border-[#2e2e2e] px-3.5 py-3 text-start"
+            @click="emit('change')"
+          >
+            <span class="flex size-8 items-center justify-center rounded-[9px] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333333]">
+              <UIcon name="i-lucide-plus" class="size-4" />
+            </span>
+            <span class="min-w-0 flex-1 leading-snug">
+              <span class="block font-medium">Connect an agent</span>
+              <span class="block text-[13px] text-[#737373]">None connected yet</span>
+            </span>
+          </button>
           <NuxtLink :to="connectionsTo" class="flex items-center gap-1.5 text-[13px] text-[#6a78ff] no-underline">
             <UIcon name="i-lucide-plug" class="size-3.5" />
             <span class="underline decoration-[#6a78ff]/40 underline-offset-[3px]">Manage agent connections</span>
@@ -169,15 +220,23 @@ const fieldClass = computed(() =>
         </div>
       </section>
 
-      <label class="flex flex-col gap-2 md:gap-2.5">
+      <label class="flex flex-col gap-2 border-t border-[#1a1a1a] pt-5 md:gap-2.5">
         <span class="font-semibold">{{ desktop ? "Name" : "Project name" }}</span>
         <UInput
           :model-value="name"
+          :loading="saving"
+          trailing
+          loading-icon="i-lucide-loader-circle"
           size="lg"
           color="neutral"
           variant="outline"
           class="w-full"
-          :ui="{ root: 'bg-transparent', base: fieldClass }"
+          :ui="{
+            root: 'bg-transparent',
+            base: fieldClass,
+            trailing: 'pe-2.5',
+            trailingIcon: 'size-4 animate-spin text-[#a3a3a3]',
+          }"
           @update:model-value="emit('update:name', String($event ?? ''))"
           @blur="emit('rename')"
           @keydown.enter="emit('rename')"
@@ -227,7 +286,7 @@ button.project-settings-delete {
   border-radius: 12px !important;
 }
 
-button.project-settings-change {
+.project-settings-change {
   border-radius: 10px !important;
 }
 

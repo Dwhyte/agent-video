@@ -85,8 +85,8 @@ const attentionLabel = computed(() => {
         @dragleave="dragging = false"
         @drop="onDrop"
       >
-        <span class="flex size-11 items-center justify-center rounded-xl bg-[#262626]">
-          <UIcon name="i-lucide-upload" class="size-5" />
+        <span class="flex size-10 items-center justify-center rounded-[11px] bg-[#141414] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#262626]">
+          <UIcon name="i-lucide-upload" class="size-4" />
         </span>
         <p class="text-sm font-semibold">Add your original video</p>
         <p class="max-w-[220px] text-xs leading-snug text-[#737373]">Drop a file here. This is the raw cut your agent edits from.</p>
@@ -96,7 +96,7 @@ const attentionLabel = computed(() => {
           color="neutral"
           variant="solid"
           size="xs"
-          class="h-8 rounded-lg bg-[#fafafa] px-3 text-xs font-semibold text-[#0a0a0a] hover:bg-white"
+          class="h-[30px] rounded-chrome bg-[#fafafa] px-3 text-xs font-semibold text-[#0a0a0a] hover:bg-white"
           @click="fileInput?.click()"
         >
           Upload video
@@ -130,7 +130,7 @@ const attentionLabel = computed(() => {
               color="neutral"
               variant="solid"
               size="xs"
-              class="h-8 shrink-0 rounded-lg bg-[#262626] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+              class="h-[30px] shrink-0 rounded-chrome bg-[#262626] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
             >
               Connect
             </UButton>

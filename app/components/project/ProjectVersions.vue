@@ -54,11 +54,11 @@ function onDrop(event: DragEvent): void {
         <h2 class="text-[15px] font-semibold">Every cut is saved here</h2>
         <p class="mt-1 text-[13px] leading-snug text-[#a3a3a3]">Each time your agent makes a cut, it becomes a new version. Your original never changes, so you can go back to anything.</p>
       </div>
-      <div class="flex items-start gap-4 overflow-x-auto pb-2">
-        <div class="flex w-[200px] shrink-0 flex-col gap-2.5">
+      <div class="grid grid-cols-2 items-start gap-3 md:flex md:gap-4">
+        <div class="flex min-w-0 flex-col gap-2.5 md:w-[200px] md:shrink-0">
           <div
             v-if="!original"
-            class="flex h-[356px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-[#2e2e2e] px-[18px] text-center transition-colors hover:border-[#525252] hover:bg-[#0f0f0f]"
+            class="flex aspect-[9/16] cursor-pointer flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-[#2e2e2e] px-[18px] text-center transition-colors hover:border-[#525252] hover:bg-[#0f0f0f] md:h-[356px] md:aspect-auto"
             :class="dragging ? 'border-[#525252] bg-[#0f0f0f]' : undefined"
             @dragover="onDragOver"
             @dragleave="dragging = false"
@@ -84,7 +84,7 @@ function onDrop(event: DragEvent): void {
           <NuxtLink
             v-else
             :to="reviewTo(original.id)"
-            class="relative block h-[356px] overflow-hidden rounded-[12px] bg-[#141414] no-underline shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-visible:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)]"
+            class="relative block aspect-[9/16] overflow-hidden rounded-[12px] bg-[#141414] no-underline shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-visible:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] md:h-[356px] md:aspect-auto"
           >
             <img v-if="original.coverUrl" :src="original.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
             <UIcon name="i-lucide-lock" class="absolute top-2 right-2 size-3" />
@@ -98,8 +98,8 @@ function onDrop(event: DragEvent): void {
             <span v-if="original?.note" class="text-xs text-[#a3a3a3]">{{ original.note }}</span>
           </span>
         </div>
-        <div v-for="ghost in ghosts" :key="ghost.label" class="flex w-[200px] shrink-0 flex-col gap-2.5" :class="ghost.opacity">
-          <div class="flex h-[356px] flex-col justify-end gap-2 rounded-[12px] bg-[#101010] p-3.5 shadow-[inset_0_0_0_1px_#1c1c1c]">
+        <div v-for="ghost in ghosts" :key="ghost.label" class="flex min-w-0 flex-col gap-2.5 md:w-[200px] md:shrink-0" :class="ghost.opacity">
+          <div class="flex aspect-[9/16] flex-col justify-end gap-2 rounded-[12px] bg-[#101010] p-3.5 shadow-[inset_0_0_0_1px_#1c1c1c] md:h-[356px] md:aspect-auto">
             <span class="h-2 w-[70%] rounded-[4px] bg-[#1c1c1c]" />
             <span class="h-2 w-[45%] rounded-[4px] bg-[#1c1c1c]" />
           </div>

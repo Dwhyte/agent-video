@@ -10,6 +10,10 @@
 }
 
 @layer base {
+  [data-slot="overlay"] {
+    background-color: rgb(0 0 0 / 0.4) !important;
+  }
+
   body {
     line-height: 1.6;
   }
@@ -25,13 +29,13 @@
   --ui-primary: #0011ff;
 }
 
-:root,
 .light {
   --ui-bg: var(--ui-color-neutral-50);
   --ui-bg-muted: var(--ui-color-neutral-100);
   --ui-text-inverted: var(--ui-color-neutral-50);
 }
 
+:root,
 .dark {
   --ui-primary: #0011ff;
   --ui-bg: #0a0a0a;
@@ -196,6 +200,22 @@
 .chrome-tool:hover {
   color: #fafafa !important;
   background-color: #1f1f1f !important;
+}
+
+.chrome-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: #d4d4d4;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.chrome-back:hover {
+  color: #fafafa;
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
 .chrome-segment {

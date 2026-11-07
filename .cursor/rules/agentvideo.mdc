@@ -20,6 +20,7 @@ Nuxt 4 app for Bernadette's reel review and file handoff — Nuxt UI + Tailwind 
 ## Conventions
 
 - Vue SFC order: `<script setup>` → `<template>` → `<style>`
+- Control corners: see `.cursor/rules/frontend-ui.mdc`. Short buttons and icon wells use `rounded-chrome` (8px) or the design radius (`rounded-[11px]` wells). `rounded-lg` is 14px and `rounded-xl` is 18px in this theme, and `UButton` forces the 14px `rounded-control` corner.
 - Business logic in `server/services/`
 - Background tasks in `server/trigger/`
 - Realtime: Supabase private Broadcast; subscribe via `useReelChannel` / `useAppRealtime`
