@@ -1029,6 +1029,7 @@ export async function getTakePage(userId: string, takeId: string) {
   return {
     id: take.id,
     reelId: take.reelId,
+    projectId: take.reel.projectId,
     filename: take.filename,
     mediaType: take.mediaType,
     proxyStatus: take.proxyStatus,

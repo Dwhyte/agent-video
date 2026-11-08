@@ -17,13 +17,13 @@ const draft = useProjectDraftStore();
 const titleBar = computed(() => {
   const bar = topBar.value;
 
-  if (!bar || bar.kind === "hidden") {
+  if (!bar || bar.kind === "hidden" || bar.kind === "player") {
     return null;
   }
 
   return bar;
 });
-const projectPage = computed(() => topBar.value?.kind === "project");
+const projectPage = computed(() => topBar.value?.kind === "project" || topBar.value?.kind === "player");
 
 function leaveDraft(): void {
   draft.clear();

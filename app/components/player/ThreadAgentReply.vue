@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import AgentMark from "~/components/onboarding/AgentMark.vue";
+import { versionMeta, type PlayerAgent, type PlayerVersion, type ThreadChange } from "~/features/review/player";
+import { formatTimestamp } from "~/lib/mediaPreview";
+
+defineProps<{
+  agent: PlayerAgent;
+  when: string;
+  text: string;
+  version: PlayerVersion | null;
+  changes: ThreadChange[];
+  playingId: string | null;
+  disputing: string | null;
+}>();
+
+const emit = defineEmits<{
+  play: [takeId: string];
+  seek: [seconds: number];
+  dispute: [checkId: string];
+}>();
+</script>
+
+<template>
+  <div class="flex flex-col gap-2 lg:gap-2.5">
+    <div class="flex items-center gap-2 lg:gap-2.5">
+      <AgentMark :kind="agent.kind" size="well" />
+      <span class="text-xs font-semibold">{{ agent.name }}</span>
+      <span class="text-xs text-[#737373] lg:text-[11px]">{{ when }}</span>
+    </div>
+    <div class="flex flex-col gap-2.5 pl-7 lg:gap-3">
+      <span class="text-[13px] text-[#e5e5e5]">{{ text }}</span>
+      <button
+        v-if="version"
+        type="button"
+        class="flex items-center gap-2.5 self-stretch text-left lg:min-w-[300px] lg:gap-3.5 lg:self-start"
+        @click="emit('play', version.id)"
+      >
+        <span
+          class="relative w-8 shrink-0 overflow-hidden rounded-[5px] bg-[#1f1f1f] aspect-[9/16] lg:w-11 lg:rounded-[6px]"
+          :class="playingId === version.id ? 'shadow-[0_0_0_1.5px_#fafafa]' : ''"
+        >
+          <img v-if="version.coverUrl" :src="version.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
+          <span v-if="playingId !== version.id" class="absolute inset-0 flex items-center justify-center bg-black/40">
+            <UIcon name="i-lucide-play" class="ml-0.5 size-3.5 text-white" />
+          </span>
+        </span>
+        <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
+          <span class="text-[13px] font-semibold">{{ version.label }}</span>
+          <span class="text-xs text-[#737373] lg:text-[11px]">
+            {{ versionMeta(version, changes.length) }}<template v-if="version.isLatest"> · <span class="text-[#4ade80]">Latest</span></template>
+          </span>
+        </span>
+        <span
+          class="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
+          :class="playingId === version.id ? 'text-[#fafafa]' : 'text-[#a3a3a3]'"
+        >
+          <span v-if="playingId === version.id" class="player-eq inline-flex h-[11px] items-end gap-0.5" aria-hidden="true">
+            <span /><span /><span />
+          </span>
+          {{ playingId === version.id ? "Now playing" : `Play ${version.label}` }}
+        </span>
+      </button>
+      <div v-if="changes.length" class="flex flex-col gap-2.5 pt-0.5 lg:gap-3">
+        <div v-for="change in changes" :key="change.checkId" class="group flex flex-col gap-0.5">
+          <span class="text-xs lg:text-[13px]">
+            <button
+              type="button"
+              class="mr-2 text-[#737373] tabular-nums hover:text-[#fafafa]"
+              @click="emit('seek', change.timeSeconds)"
+            >{{ formatTimestamp(change.timeSeconds) }}</button>{{ change.title }}
+          </span>
+          <span v-if="change.reply" class="text-xs text-[#a3a3a3]">{{ change.reply }}</span>
+          <span v-else class="text-xs text-[#737373]">No reply</span>
+          <span v-if="change.disputed" class="text-[11px] text-[#facc15]">Sent back · in the next batch</span>
+          <button
+            v-else-if="change.canDispute"
+            type="button"
+            class="self-start text-[11px] text-[#737373] hover:text-[#fafafa] lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+            :disabled="disputing === change.checkId"
+            @click="emit('dispute', change.checkId)"
+          >
+            Not fixed? Send it back
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.player-eq > span {
+  width: 2.5px;
+  height: 11px;
+  border-radius: 1px;
+  background: #4ade80;
+  transform-origin: bottom;
+  animation: player-eq 0.9s ease-in-out infinite;
+}
+
+.player-eq > span:nth-child(2) {
+  animation-delay: 0.25s;
+}
+
+.player-eq > span:nth-child(3) {
+  animation-delay: 0.5s;
+}
+
+@keyframes player-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-eq > span {
+    animation: none;
+  }
+}
+</style>

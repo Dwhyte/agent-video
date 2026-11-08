@@ -88,13 +88,38 @@ export async function projectReview(userId: string, projectId: string) {
   const agentActivity = activity?._min.calledAt && activity._max.calledAt
     ? { firstAt: activity._min.calledAt.toISOString(), lastAt: activity._max.calledAt.toISOString() }
     : null
+  // Live round detail for the Player. Only what the agent's own MCP calls tell us:
+  // get_review_batch marks pickup, begin_render_upload leaves an 'uploading' render take.
+  const activeBatches = batches.filter(batch => ['queued', 'sending', 'working'].includes(batch.status))
+  const [pickups, uploading] = activeBatches.length === 0
+    ? [[], []]
+    : await Promise.all([
+        Promise.all(activeBatches.map(async batch => {
+          const call = await prisma.agentCall.findFirst({
+            where: { tool: 'get_review_batch', request: { path: ['review_batch_id'], equals: batch.id } },
+            orderBy: { calledAt: 'asc' },
+            select: { calledAt: true },
+          })
+          return { batchId: batch.id, at: call?.calledAt ?? null }
+        })),
+        prisma.take.findMany({
+          where: { role: 'render', proxyStatus: 'uploading', deletedAt: null, reel: { projectId, deletedAt: null } },
+          select: { createdAt: true },
+        }),
+      ])
+  const roundLive = (batch: typeof batches[number]) => {
+    if (!activeBatches.includes(batch)) return { pickedUpAt: null, uploadStartedAt: null }
+    const pickedUpAt = pickups.find(item => item.batchId === batch.id)?.at ?? null
+    const upload = uploading.filter(take => take.createdAt >= batch.createdAt).map(take => take.createdAt).sort((a, b) => a.getTime() - b.getTime())[0] ?? null
+    return { pickedUpAt: pickedUpAt?.toISOString() ?? null, uploadStartedAt: upload?.toISOString() ?? null }
+  }
   const newestBatch = batches[0]
   const status = newestBatch && ['queued', 'sending', 'working'].includes(newestBatch.status) ? 'working' as const : playable ? 'ready' as const : null
   return {
     project, reel, versions, latestTakeId: latest?.id ?? null, status, checks, connections, noteSendMode: user.noteSendMode, agentActivity,
     usages: usageRows.map(usage => ({ footageTakeId: usage.footageTakeId, timeSeconds: usage.timeSeconds })),
     assets: await Promise.all(takes.filter(take => take.role === 'footage').map(async take => ({ ...await serialize(take), usage: usageRows.find(usage => usage.footageTakeId === take.id) ?? null }))),
-    rounds: batches.map(batch => ({ ...batch,
+    rounds: batches.map(batch => ({ ...batch, ...roundLive(batch),
       notes: checks.filter(check => check.reviewBatchId === batch.id),
       handoffPrompt: batch.deliveryMode === 'mcp' && ['queued','working'].includes(batch.status)
         ? `Use the Evie MCP connection to call get_review_batch with review_batch_id ${batch.id}. Process every note, report progress and replies, then upload and link the finished render.` : null,
@@ -185,8 +210,8 @@ export async function trashReel(userId: string, reelId: string, restore = false)
   return reel
 }
 
-// Called after each MCP tool call. Before V1 exists, agent activity flips the Overview to
-// "<agent> is making V1", so push a review refresh. Once a render exists this stays quiet.
+// Called after each MCP tool call. Push a review refresh before V1 exists and while a review
+// round is running. Otherwise this stays quiet.
 export async function notifyAgentActivity(userId: string, reelId?: string | null, takeId?: string | null) {
   if (!reelId && !takeId) return
   const reel = reelId
@@ -195,6 +220,11 @@ export async function notifyAgentActivity(userId: string, reelId?: string | null
   if (!reel) return
   const project = await prisma.project.findFirst({ where: { id: reel.projectId, userId, deletedAt: null }, select: { id: true } })
   if (!project) return
-  const renders = await prisma.take.count({ where: { role: 'render', deletedAt: null, proxyStatus: { not: 'uploading' }, reel: { projectId: project.id, deletedAt: null } } })
-  if (renders === 0) await notifyReview(userId, project.id)
+  const [renders, activeRound] = await Promise.all([
+    prisma.take.count({ where: { role: 'render', deletedAt: null, proxyStatus: { not: 'uploading' }, reel: { projectId: project.id, deletedAt: null } } }),
+    prisma.reviewBatch.count({ where: { userId, projectId: project.id, status: { in: ['queued', 'sending', 'working'] } } }),
+  ])
+  // Before V1 this drives "<agent> is making V1". During a round it lets the Player show
+  // begin_render_upload / complete_render_upload as they happen.
+  if (renders === 0 || activeRound > 0) await notifyReview(userId, project.id)
 }

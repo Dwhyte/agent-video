@@ -1,0 +1,302 @@
+import type { ProjectReview } from "~/features/review/queries";
+import { batchStatus, type BatchStatus } from "~/features/review/batchStatus";
+import { formatTimestamp } from "~/lib/mediaPreview";
+import { relativeUpdated } from "~/features/review/projectPage";
+
+type Round = ProjectReview["rounds"][number];
+type Check = ProjectReview["checks"][number];
+
+export type PlayerVersion = {
+  id: string;
+  label: string;
+  filename: string;
+  mediaUrl: string | null;
+  coverUrl: string | null;
+  durationSeconds: number | null;
+  createdAt: string;
+  isLatest: boolean;
+  isOriginal: boolean;
+  /** Shadow still encoding: no playable URL yet. */
+  preparing: boolean;
+  failed: boolean;
+  noteCount: number;
+};
+
+export type PlayerAgent = { name: string; kind: string };
+
+export type ThreadNote = { id: string; timeSeconds: number; text: string };
+
+export type ThreadChange = {
+  checkId: string;
+  timeSeconds: number;
+  title: string;
+  reply: string | null;
+  disputed: boolean;
+  canDispute: boolean;
+};
+
+export type ThreadItem =
+  | { kind: "divider"; id: string; label: string }
+  | { kind: "notes"; id: string; label: string; notes: ThreadNote[] }
+  | {
+      kind: "reply";
+      id: string;
+      agent: PlayerAgent;
+      when: string;
+      text: string;
+      version: PlayerVersion | null;
+      changes: ThreadChange[];
+    }
+  | {
+      kind: "live";
+      id: string;
+      agent: PlayerAgent;
+      status: BatchStatus;
+      targetLabel: string;
+      sourceTakeId: string;
+      handoffPrompt: string | null;
+      started: string;
+    };
+
+export type QueuedNote = { id: string; takeId: string; versionLabel: string; timeSeconds: number; text: string };
+
+export type ActiveRound = {
+  status: BatchStatus;
+  agent: PlayerAgent;
+  targetLabel: string;
+  sourceLabel: string;
+};
+
+export type ScrubberDot = { id: string; timeSeconds: number; open: boolean };
+
+export type PlayerModel = {
+  name: string;
+  /** Newest first, Original last. */
+  versions: PlayerVersion[];
+  latestId: string | null;
+  agent: PlayerAgent | null;
+  thread: ThreadItem[];
+  queue: QueuedNote[];
+  active: ActiveRound | null;
+  sendMode: "batch" | "immediate";
+  checks: Check[];
+  rounds: Round[];
+};
+
+function asDate(value: string | Date): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+export function dayLabel(value: string | Date, now = new Date()): string {
+  const date = asDate(value);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const days = Math.round((today.getTime() - start.getTime()) / 86_400_000);
+
+  if (days === 0) {
+    return "Today";
+  }
+
+  if (days === 1) {
+    return "Yesterday";
+  }
+
+  if (days < 7) {
+    return date.toLocaleDateString(undefined, { weekday: "long" });
+  }
+
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function noteCount(count: number): string {
+  return count === 1 ? "1 note" : `${count} notes`;
+}
+
+/** Where "Copy and open" sends the user. Webhook agents need no paste. */
+export function agentChatUrl(kind: string): string | null {
+  if (kind === "claude") {
+    return "https://claude.ai/new";
+  }
+
+  if (kind === "chatgpt" || kind === "codex") {
+    return "https://chatgpt.com/";
+  }
+
+  if (kind === "grok") {
+    return "https://grok.com/";
+  }
+
+  return null;
+}
+
+export function versionMeta(version: PlayerVersion, changes?: number): string {
+  const parts = [
+    version.durationSeconds ? formatTimestamp(version.durationSeconds) : null,
+    changes ? `${changes} ${changes === 1 ? "change" : "changes"}` : null,
+  ].filter(Boolean);
+
+  return parts.join(" · ");
+}
+
+export function buildPlayer(review: ProjectReview): PlayerModel {
+  const versions: PlayerVersion[] = review.versions.map((version) => ({
+    id: version.id,
+    label: version.label,
+    filename: version.filename,
+    mediaUrl: version.mediaUrl,
+    coverUrl: version.coverUrl,
+    durationSeconds: version.durationSeconds,
+    createdAt: asDate(version.createdAt).toISOString(),
+    isLatest: version.isLatest,
+    isOriginal: version.label === "Original",
+    preparing: !version.mediaUrl && version.proxyStatus !== "failed",
+    failed: version.proxyStatus === "failed" && !version.mediaUrl,
+    noteCount: version.noteCount,
+  }));
+  const byId = new Map(versions.map((version) => [version.id, version]));
+  const connection = review.connections.find((item) => item.id === review.project.agentConnectionId) ?? null;
+  const projectAgent = connection ? { name: connection.name, kind: connection.kind } : null;
+  const roundAgent = (round: Round): PlayerAgent => ({
+    name: round.agentName,
+    kind: round.agentKind ?? connection?.kind ?? "",
+  });
+  const label = (takeId: string | null): string => (takeId ? (byId.get(takeId)?.label ?? "a removed version") : "");
+  const chronological = [...review.rounds].reverse();
+  const latestRoundId = review.rounds[0]?.id ?? null;
+  const thread: ThreadItem[] = [];
+  let lastDay = "";
+
+  const divider = (at: string | Date): void => {
+    const day = dayLabel(at);
+
+    if (day !== lastDay) {
+      thread.push({ kind: "divider", id: `day-${asDate(at).toISOString()}`, label: day });
+      lastDay = day;
+    }
+  };
+
+  // The version a round will produce, before it exists: one past the renders made before it was sent.
+  const targetLabel = (round: Round): string => {
+    if (round.resultTakeId) {
+      return label(round.resultTakeId);
+    }
+
+    const before = versions.filter((version) => !version.isOriginal && asDate(version.createdAt) <= asDate(round.createdAt)).length;
+
+    return `V${before + 1}`;
+  };
+
+  for (const round of chronological) {
+    const status = batchStatus({ ...round, createdAt: asDate(round.createdAt).toISOString() });
+    const active = status.stage !== "ready";
+
+    divider(round.createdAt);
+    thread.push({
+      kind: "notes",
+      id: `notes-${round.id}`,
+      label: `${noteCount(round.notes.length)} on ${label(round.sourceTakeId)}${active ? " · sent" : ""}`,
+      notes: status.notes.map((item) => ({ id: item.id, timeSeconds: item.timeSeconds, text: item.text })),
+    });
+
+    if (active) {
+      thread.push({
+        kind: "live",
+        id: `live-${round.id}`,
+        agent: roundAgent(round),
+        status,
+        targetLabel: targetLabel(round),
+        sourceTakeId: round.sourceTakeId,
+        handoffPrompt: round.handoffPrompt,
+        started: status.pickedUpAt ? relativeUpdated(status.pickedUpAt) : "",
+      });
+      continue;
+    }
+
+    const repliedAt = round.notes
+      .map((item) => (item.repliedAt ? asDate(item.repliedAt).getTime() : 0))
+      .reduce((max, value) => Math.max(max, value), asDate(round.updatedAt).getTime());
+    divider(new Date(repliedAt));
+    const version = round.resultTakeId ? (byId.get(round.resultTakeId) ?? null) : null;
+    const fixed = round.notes.filter((item) => item.status === "replied" && !item.disputedAt).length;
+    const total = round.notes.length;
+
+    thread.push({
+      kind: "reply",
+      id: `reply-${round.id}`,
+      agent: roundAgent(round),
+      when: relativeUpdated(new Date(repliedAt)),
+      text: version
+        ? `${version.label} is ready. ${fixed === total ? (total === 1 ? "The note is fixed." : `All ${total} notes are fixed.`) : `${fixed} of ${total} notes fixed.`}`
+        : `${fixed} of ${total} notes fixed.`,
+      version,
+      changes: status.notes.map((item) => {
+        const check = round.notes.find((row) => row.id === item.id);
+
+        return {
+          checkId: item.id,
+          timeSeconds: item.timeSeconds,
+          title: item.text,
+          reply: item.reply,
+          disputed: Boolean(check?.disputedAt),
+          canDispute: round.id === latestRoundId && item.step === "done" && !check?.disputedAt,
+        };
+      }),
+    });
+  }
+
+  const queue = review.checks
+    .filter((check) => check.status === "open" && !check.reviewBatchId)
+    .map((check) => ({
+      id: check.id,
+      takeId: check.takeId,
+      versionLabel: label(check.takeId),
+      timeSeconds: check.timeSeconds,
+      text: check.body,
+    }))
+    .sort((left, right) => left.timeSeconds - right.timeSeconds);
+  const live = review.rounds[0];
+  const liveStatus = live ? batchStatus({ ...live, createdAt: asDate(live.createdAt).toISOString() }) : null;
+
+  return {
+    name: review.project.name,
+    versions,
+    latestId: review.latestTakeId,
+    agent: projectAgent,
+    thread,
+    queue,
+    active:
+      live && liveStatus && liveStatus.stage !== "ready"
+        ? { status: liveStatus, agent: roundAgent(live), targetLabel: targetLabel(live), sourceLabel: label(live.sourceTakeId) }
+        : null,
+    sendMode: review.noteSendMode,
+    checks: review.checks,
+    rounds: review.rounds,
+  };
+}
+
+/** Note marks for one version: notes written on it (open = ring) and notes it fixed (filled). */
+export function scrubberDots(model: PlayerModel, takeId: string): ScrubberDot[] {
+  const dots = new Map<string, ScrubberDot>();
+
+  for (const check of model.checks) {
+    if (check.takeId === takeId) {
+      dots.set(check.id, { id: check.id, timeSeconds: check.timeSeconds, open: check.status !== "replied" });
+    }
+  }
+
+  for (const round of model.rounds) {
+    if (round.resultTakeId !== takeId) {
+      continue;
+    }
+
+    for (const check of round.notes) {
+      if (check.status === "replied" && !dots.has(check.id)) {
+        dots.set(check.id, { id: check.id, timeSeconds: check.timeSeconds, open: false });
+      }
+    }
+  }
+
+  return [...dots.values()].sort((left, right) => left.timeSeconds - right.timeSeconds);
+}

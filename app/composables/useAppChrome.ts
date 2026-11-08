@@ -81,6 +81,10 @@ export type AppTopBar =
     }
   | {
       kind: "hidden";
+    }
+  | {
+      /** The review Player draws its own 40px bar and has no bottom tabs. */
+      kind: "player";
     };
 
 const PROJECT_VIEW_KEY = "evie-project-view";
