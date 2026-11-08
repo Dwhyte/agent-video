@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UDrawer, UModal } from "#components";
 import AgentMark from "~/components/onboarding/AgentMark.vue";
 import type { ProjectAssetView } from "~/features/review/projectPage";
 import { formatTimestamp } from "~/lib/mediaPreview";
@@ -13,6 +14,7 @@ const props = defineProps<{
   askTo: string | null;
   canChangeMain: boolean;
   makingMain: boolean;
+  desktop: boolean;
 }>();
 
 const open = defineModel<boolean>("open", { required: true });
@@ -71,6 +73,13 @@ const askLabel = computed(() => {
 
 const playable = computed(() => Boolean(props.asset && props.asset.kind !== "image" && props.asset.mediaUrl));
 
+const modalClose = { color: "neutral" as const, variant: "ghost" as const, class: "text-[#a3a3a3] hover:bg-[#262626]" };
+const drawerClose = {
+  color: "neutral" as const,
+  variant: "solid" as const,
+  class: "size-8 justify-center rounded-chrome bg-[#2a2a2a] text-[#d4d4d4] hover:bg-[#333] hover:text-[#fafafa]",
+};
+
 const modalUi = {
   overlay: "bg-black/70",
   content:
@@ -82,6 +91,19 @@ const modalUi = {
   close: "static! top-auto! end-auto! text-[#a3a3a3] hover:bg-[#262626]",
   body: "min-h-0 flex-1 overflow-y-auto p-0! sm:p-0!",
   footer: "justify-end! gap-2 border-0! p-4! sm:p-4!",
+};
+
+const drawerUi = {
+  overlay: "bg-black/70",
+  content: "overflow-hidden bg-[#1a1a1a]! text-[#fafafa] ring-0! rounded-t-[20px]!",
+  handle: "mt-3 !bg-[#525252]",
+  container: "gap-0! p-0!",
+  header: "min-h-0! items-start! gap-3! px-4! pt-1! pb-3!",
+  wrapper: "min-w-0 flex-1",
+  title: "truncate text-[17px]! font-semibold! text-[#fafafa]!",
+  description: "mt-0.5 text-[13px]! text-[#737373]!",
+  body: "min-h-0 p-0!",
+  footer: "flex-row! items-center! gap-2! px-4! pt-3! pb-[max(1rem,env(safe-area-inset-bottom))]!",
 };
 
 function stop(): void {
@@ -115,22 +137,23 @@ watch(open, (value) => {
 </script>
 
 <template>
-  <UModal
+  <component
+    :is="desktop ? UModal : UDrawer"
     v-model:open="open"
     :title="asset?.filename ?? 'Asset'"
     :description="asset?.meta"
-    :close="{ color: 'neutral', variant: 'ghost', class: 'text-[#a3a3a3] hover:bg-[#262626]' }"
-    :ui="modalUi"
+    :close="desktop ? modalClose : drawerClose"
+    :ui="desktop ? modalUi : drawerUi"
   >
     <template #body>
       <div v-if="asset" class="flex flex-col">
-        <div class="relative flex min-h-48 items-center justify-center bg-black">
+        <div class="relative flex min-h-[42dvh] items-center justify-center bg-black md:min-h-48">
           <video
             v-if="playable && asset.kind !== 'audio'"
             ref="media"
             :src="asset.mediaUrl ?? undefined"
             :poster="asset.coverUrl ?? undefined"
-            class="block max-h-[min(68vh,720px)] w-full object-contain"
+            class="block max-h-[min(46dvh,480px)] w-full object-contain md:max-h-[min(68vh,720px)]"
             playsinline
             @ended="playing = false"
           />
@@ -138,7 +161,7 @@ watch(open, (value) => {
             v-else-if="asset.coverUrl"
             :src="asset.coverUrl"
             :alt="asset.filename"
-            class="block max-h-[min(68vh,720px)] w-full object-contain"
+            class="block max-h-[min(46dvh,480px)] w-full object-contain md:max-h-[min(68vh,720px)]"
           />
           <UIcon v-else :name="kindIcon(asset.kind)" class="size-11 text-[#3a3a3a]" />
           <button
@@ -210,5 +233,5 @@ watch(open, (value) => {
         @click="emit('trash')"
       />
     </template>
-  </UModal>
+  </component>
 </template>

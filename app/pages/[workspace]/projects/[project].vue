@@ -753,6 +753,7 @@ const allVisiblePicked = computed(() => {
 
       <ProjectAssetSheet
         v-model:open="assetOpen"
+        :desktop="desktop"
         :asset="selectedAsset"
         :agent-name="model.agent?.name ?? ''"
         :agent-kind="model.agent?.kind ?? null"
