@@ -82,7 +82,44 @@ export type ProjectPageModel = {
   reel: { id: string; slug: string } | null;
   projectSlug: string;
   connections: ProjectReview["connections"];
+  /** Agent picked, no V1 yet. Null in every other state. */
+  firstCut: ProjectFirstCut | null;
 };
+
+export type ProjectFirstCut = {
+  /** First/last MCP call the agent made on this project (ms), if any. */
+  agentFirstAt: number | null;
+  agentLastAt: number | null;
+  /** The one line shown on the card. */
+  prompt: string;
+  /** What Copy prompt puts on the clipboard: the line plus a handoff block with exact ids. */
+  clipboard: string;
+};
+
+function firstCutPrompt(review: ProjectReview, latest: ProjectVersionView): ProjectFirstCut {
+  const name = review.project.name;
+  const long = (latest.durationSeconds ?? 0) > 40;
+  const prompt = long
+    ? `Make a first cut of ${name} from the original. Keep it under 40 seconds and use anything in Assets.`
+    : `Make a first cut of ${name} from the original. Use anything in Assets.`;
+  const handoff = [
+    "--- agentvideo-handoff v1 ---",
+    `take_id: ${latest.id}`,
+    review.reel ? `reel_id: ${review.reel.id}` : null,
+    review.reel ? `reel_slug: ${review.reel.slug}` : null,
+    `project_name: ${name}`,
+    `filename: ${latest.filename}`,
+    "--- end ---",
+  ].filter((line): line is string => line !== null);
+  const activity = review.agentActivity;
+
+  return {
+    agentFirstAt: activity ? Date.parse(activity.firstAt) : null,
+    agentLastAt: activity ? Date.parse(activity.lastAt) : null,
+    prompt,
+    clipboard: `${prompt}\n\n${handoff.join("\n")}`,
+  };
+}
 
 const FILTERS: { id: AssetFilter; label: string; icon: string }[] = [
   { id: "all", label: "All", icon: "i-lucide-layers" },
@@ -426,6 +463,7 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     reel: review.reel,
     projectSlug: review.project.slug,
     connections: review.connections,
+    firstCut: latest?.isOriginal && connection ? firstCutPrompt(review, latest) : null,
   };
 }
 

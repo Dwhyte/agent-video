@@ -1,6 +1,6 @@
 import { tasks, idempotencyKeys } from '@trigger.dev/sdk'
 import { publishTakeUpdated } from '../review/takeUpdates'
-import type { ReelKeyword, ReelStatus, TakeProxyStatus } from '@prisma/client'
+import type { ReelKeyword, ReelStatus, TakeProxyStatus, TakeRole } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { slugifySegment, slugifyTitle } from '../../lib/slugify'
@@ -274,6 +274,45 @@ function coverStorageKey(take: {
   return take.mediaType.startsWith('image/') ? take.originalR2Key : null
 }
 
+type VersionCoverTake = {
+  id: string
+  role: TakeRole
+  mediaType: string
+  posterR2Key: string | null
+  originalR2Key: string
+  deletedAt: Date | null
+  createdAt: Date
+  proxyStatus: TakeProxyStatus
+}
+
+// Same take as review versions[0]: newest render, otherwise the original footage.
+function currentVersionTake(takes: VersionCoverTake[], reelTakeId: string | null): VersionCoverTake | null {
+  const ordered = takes
+    .filter((take) => take.deletedAt === null && take.proxyStatus !== 'uploading')
+    .sort((left, right) => {
+      const byTime = left.createdAt.getTime() - right.createdAt.getTime()
+
+      if (byTime !== 0) {
+        return byTime
+      }
+
+      if (left.id < right.id) {
+        return -1
+      }
+
+      if (left.id > right.id) {
+        return 1
+      }
+
+      return 0
+    })
+  const footage = ordered.filter((take) => take.role === 'footage' && take.mediaType.startsWith('video/'))
+  const original = footage.find((take) => take.id === reelTakeId) ?? footage[0] ?? null
+  const latestRender = ordered.filter((take) => take.role === 'render').at(-1)
+
+  return latestRender ?? original
+}
+
 function assetKind(mediaType: string): 'video' | 'image' | 'audio' | 'file' {
   if (mediaType.startsWith('video/')) {
     return 'video'
@@ -295,20 +334,31 @@ export async function listProjects(userId: string) {
     where: { userId, deletedAt: null },
     orderBy: { updatedAt: 'desc' },
     include: {
-      coverTake: {
+      reels: {
+        where: { deletedAt: null },
         select: {
-          posterR2Key: true,
-          originalR2Key: true,
-          mediaType: true,
-          deletedAt: true,
+          takes: {
+            where: { deletedAt: null, proxyStatus: { not: 'uploading' } },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: {
+              id: true,
+              role: true,
+              mediaType: true,
+              posterR2Key: true,
+              originalR2Key: true,
+              deletedAt: true,
+              createdAt: true,
+              proxyStatus: true,
+            },
+          },
         },
       },
     },
   })
 
   return Promise.all(
-    projects.map(async ({ coverTake, ...project }) => {
-      const coverKey = coverStorageKey(coverTake)
+    projects.map(async ({ reels, ...project }) => {
+      const coverKey = coverStorageKey(currentVersionTake(reels.flatMap((reel) => reel.takes), project.reelTakeId))
 
       return {
         ...project,
@@ -322,14 +372,6 @@ export async function getProject(userId: string, projectId: string) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, userId, deletedAt: null },
     include: {
-      coverTake: {
-        select: {
-          posterR2Key: true,
-          originalR2Key: true,
-          mediaType: true,
-          deletedAt: true,
-        },
-      },
       reels: {
         where: { deletedAt: null },
         orderBy: { createdAt: 'asc' },
@@ -340,12 +382,14 @@ export async function getProject(userId: string, projectId: string) {
             select: {
               id: true,
               filename: true,
+              role: true,
               mediaType: true,
               posterR2Key: true,
               originalR2Key: true,
               durationSeconds: true,
               deletedAt: true,
               createdAt: true,
+              proxyStatus: true,
             },
           },
         },
@@ -360,7 +404,7 @@ export async function getProject(userId: string, projectId: string) {
   const brief = project.reels
     .map((reel) => reel.prompt?.trim() ?? '')
     .find((prompt) => prompt !== '') ?? null
-  const coverKey = coverStorageKey(project.coverTake)
+  const coverKey = coverStorageKey(currentVersionTake(project.reels.flatMap((reel) => reel.takes), project.reelTakeId))
   const takes = project.reels.flatMap((reel) => reel.takes)
 
   return {

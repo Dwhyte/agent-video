@@ -67,6 +67,29 @@ const trashMode = ref<"assets" | "project">("assets");
 const trashIds = ref<string[] | null>(null);
 
 const model = computed(() => (review.value ? buildProjectPage(review.value) : null));
+const {
+  phase: firstCutPhase,
+  elapsed: firstCutElapsed,
+  markCopied,
+} = useFirstCut(projectId, computed(() => model.value?.firstCut ?? null));
+
+async function copyFirstCutPrompt(): Promise<void> {
+  const cut = model.value?.firstCut;
+
+  if (!cut) {
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(cut.clipboard);
+  } catch {
+    showSnackbar("Couldn't copy. Select the prompt and copy it yourself.", "error");
+    return;
+  }
+
+  markCopied();
+  showSnackbar(`Prompt copied. Paste it in ${model.value?.agent?.name ?? "your agent"}.`, "success");
+}
 const homeTo = computed(() => workspaceHome(workspaceSlug.value));
 const connectionsTo = computed(() => workspaceConnections(workspaceSlug.value));
 
@@ -128,7 +151,11 @@ const topBar = computed<AppTopBar>(() => {
     name: displayName.value,
     homeTo: homeTo.value,
     agent: model.value?.agent
-      ? { name: model.value.agent.name, kind: model.value.agent.kind, detail: model.value.agent.detail }
+      ? {
+          name: model.value.agent.name,
+          kind: model.value.agent.kind,
+          detail: firstCutPhase.value === "making" ? `· working on V1 · ${firstCutElapsed.value}` : model.value.agent.detail,
+        }
       : null,
     emptyAgent: model.value?.latest ? "No agent picked" : "No agent connected",
   };
@@ -588,6 +615,14 @@ const allVisiblePicked = computed(() => {
               <span class="size-1.5 rounded-full bg-[#facc15]" />
               Needs an agent
             </span>
+            <span v-else-if="firstCutPhase === 'making'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#6a78ff]">
+              <span class="size-1.5 rounded-full bg-[#6a78ff]" />
+              {{ model.agent?.name ?? "Your agent" }} is making V1
+            </span>
+            <span v-else-if="firstCutPhase === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#6a78ff]">
+              <span class="size-1.5 rounded-full bg-[#6a78ff]" />
+              Ready for a first cut
+            </span>
             <span v-else-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#4ade80]">
               <span class="size-1.5 rounded-full bg-[#4ade80]" />
               Ready
@@ -638,6 +673,10 @@ const allVisiblePicked = computed(() => {
           :attention-count="model.attentionCount"
           :retrying="retrying"
           :picking-id="pickingId"
+          :first-cut="model.firstCut"
+          :first-cut-phase="firstCutPhase"
+          :first-cut-elapsed="firstCutElapsed"
+          @copy-prompt="copyFirstCutPrompt"
           @versions="setTab('versions')"
           @assets="setTab('assets')"
           @open-asset="openAsset"

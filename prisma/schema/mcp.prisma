@@ -36,6 +36,9 @@ model AgentCall {
   calledAt DateTime @default(now()) @map("called_at")
 
   @@index([tool, calledAt(sort: Desc)])
+  // Project Overview looks up an agent's first/last call per reel and per take before V1.
+  @@index([reelId, calledAt])
+  @@index([takeId, calledAt])
   @@map("agent_calls")
 }
 

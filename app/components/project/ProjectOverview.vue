@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
 import ProjectPreviewProgress from "~/components/project/ProjectPreviewProgress.vue";
-import type { ProjectCutRow, ProjectVersionView } from "~/features/review/projectPage";
+import type { ProjectCutRow, ProjectFirstCut, ProjectVersionView } from "~/features/review/projectPage";
 import { connectionPlatform, cutTicks, kindIcon } from "~/features/review/projectPage";
 
 const props = defineProps<{
@@ -22,7 +22,24 @@ const props = defineProps<{
   attentionCount: number;
   retrying: boolean;
   pickingId: string | null;
+  firstCut: ProjectFirstCut | null;
+  firstCutPhase: "ready" | "making" | null;
+  firstCutElapsed: string;
 }>();
+
+// Agent picked, no V1 yet: every section is a quiet outline saying what will fill it.
+const agentName = computed(() => props.agent?.name ?? "Your agent");
+const making = computed(() => props.firstCutPhase === "making");
+const outlineTone = computed(() => (making.value ? "border-[#3a3a3a]" : "border-[#2a2a2a]"));
+const fillTone = computed(() => (making.value ? "bg-[#202020]" : "bg-[#181818]"));
+const trackTone = computed(() => (making.value ? "shadow-[inset_0_0_0_1px_#262626]" : "shadow-[inset_0_0_0_1px_#1c1c1c]"));
+const changeBars = ["62%", "50%", "56%"];
+const skeletonRows = [
+  { icon: "i-lucide-film", bar: "120px", block: { left: "1%", width: "18%" } },
+  { icon: "i-lucide-film", bar: "92px", block: { left: "16%", width: "22%" } },
+  { icon: "i-lucide-image", bar: "108px", block: { left: "86%", width: "12%" } },
+  { icon: "i-lucide-audio-lines", bar: "136px", block: { left: "0%", width: "100%" } },
+];
 
 const emit = defineEmits<{
   versions: [];
@@ -31,6 +48,7 @@ const emit = defineEmits<{
   upload: [files: File[]];
   pick: [id: string];
   retry: [];
+  copyPrompt: [];
 }>();
 
 const dragging = ref(false);
@@ -242,7 +260,7 @@ const attentionLabel = computed(() => {
           aria-hidden="true"
         />
         <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold">
-          {{ needsAgent && latest?.isOriginal ? "Original" : latest ? `${latest.label} · Latest` : "No version yet" }}
+          {{ (needsAgent || firstCutPhase) && latest?.isOriginal ? "Original" : latest ? `${latest.label} · Latest` : "No version yet" }}
         </span>
         <NuxtLink
           v-if="latest?.canPlay && reviewTo && !previewWorking"
@@ -360,6 +378,102 @@ const attentionLabel = computed(() => {
         </div>
       </div>
 
+      <div v-else-if="firstCutPhase && firstCut && latest" class="flex w-full shrink-0 flex-col md:w-[380px]">
+        <template v-if="firstCutPhase === 'ready'">
+          <h2 class="text-[15px] font-semibold">Ask {{ agentName }} for the first cut</h2>
+          <p class="mt-1 text-[13px] leading-snug text-[#a3a3a3]">
+            {{ agentName }} is connected to this project. Tell it what you want in your {{ agentName }} chat, or start with this:
+          </p>
+          <div class="mt-4 rounded-[12px] bg-[#141414] p-3.5 shadow-[inset_0_0_0_1px_#2a2a2a]">
+            <p class="text-[13px] leading-snug text-[#e5e5e5]">{{ firstCut.prompt }}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <UButton
+                type="button"
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="solid"
+                size="xs"
+                class="h-[30px] rounded-chrome bg-[#fafafa] px-3 text-xs font-semibold text-[#0a0a0a] hover:bg-white"
+                @click="emit('copyPrompt')"
+              >
+                Copy prompt
+              </UButton>
+              <UButton
+                v-if="reviewTo"
+                :to="reviewTo"
+                icon="i-lucide-play"
+                color="neutral"
+                variant="solid"
+                size="xs"
+                class="h-[30px] rounded-chrome bg-[#262626] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+              >
+                Review Original
+              </UButton>
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <h2 class="text-[15px] font-semibold">{{ agentName }} is making V1</h2>
+          <p class="mt-1 text-[13px] leading-snug text-[#a3a3a3]">
+            Keep chatting with {{ agentName }} while it works. V1 shows up here the moment it's done.
+          </p>
+          <div v-if="reviewTo" class="mt-4 flex flex-wrap gap-2">
+            <UButton
+              :to="reviewTo"
+              icon="i-lucide-play"
+              color="neutral"
+              variant="solid"
+              size="xs"
+              class="h-[30px] rounded-chrome bg-[#262626] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+            >
+              Review Original
+            </UButton>
+            <UButton
+              :to="reviewTo"
+              icon="i-lucide-message-square"
+              color="neutral"
+              variant="solid"
+              size="xs"
+              class="h-[30px] rounded-chrome bg-[#262626] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
+            >
+              Add notes
+            </UButton>
+          </div>
+        </template>
+
+        <div class="mt-5 border-t border-[#1a1a1a] pt-4">
+          <p class="text-xs font-semibold text-[#a3a3a3]">What changed</p>
+          <div class="mt-3 flex flex-col gap-3" aria-hidden="true">
+            <span v-for="width in changeBars" :key="width" class="flex items-center gap-2.5">
+              <span class="size-3 shrink-0 rounded-full border border-dashed transition-colors duration-500" :class="outlineTone" />
+              <span class="h-1.5 rounded-full transition-colors duration-500" :class="[fillTone, making ? 'animate-pulse' : undefined]" :style="{ width }" />
+            </span>
+          </div>
+          <p class="mt-3 text-xs text-[#737373]">
+            {{ making ? `Fills in as ${agentName} finishes each change.` : `What ${agentName} changes in V1 is listed here.` }}
+          </p>
+        </div>
+
+        <div class="mt-4 border-t border-[#1a1a1a] pt-4">
+          <p class="text-xs font-semibold text-[#a3a3a3]">Versions</p>
+          <div class="mt-2 flex flex-col">
+            <div class="flex h-8 items-center gap-2.5">
+              <UIcon v-if="making" name="i-lucide-loader-circle" class="size-3.5 shrink-0 animate-spin text-[#6a78ff]" />
+              <span v-else class="size-3.5 shrink-0 rounded-full border border-dashed border-[#404040]" />
+              <span class="flex-1 text-[13px]" :class="making ? 'text-[#fafafa]' : 'text-[#a3a3a3]'">V1</span>
+              <span class="text-xs tabular-nums" :class="making ? 'text-[#6a78ff]' : 'text-[#525252]'">
+                {{ making ? `In progress · ${firstCutElapsed}` : `Waiting on ${agentName}` }}
+              </span>
+            </div>
+            <button type="button" class="flex h-8 items-center gap-2.5 text-start" @click="emit('versions')">
+              <UIcon name="i-lucide-lock" class="size-3.5 shrink-0 text-[#737373]" />
+              <span class="flex-1 text-[13px]">Original</span>
+              <span class="text-xs text-[#737373]">{{ latest.sub }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div v-else class="flex w-full shrink-0 flex-col gap-4 md:w-[380px]">
         <div v-if="notes.length > 0" class="flex flex-col gap-2">
           <p class="text-xs font-semibold text-[#a3a3a3] md:text-xs">What changed · {{ noteLabel }}</p>
@@ -474,6 +588,51 @@ const attentionLabel = computed(() => {
           @click="emit('assets')"
         >
           {{ moreCount }} more in Assets
+        </UButton>
+      </div>
+      <div v-else-if="firstCutPhase" class="hidden min-w-0 flex-1 flex-col gap-2 md:flex">
+        <p class="text-xs font-semibold text-[#a3a3a3]">In this cut</p>
+        <div class="flex flex-col gap-1" aria-hidden="true">
+          <div v-for="(row, index) in skeletonRows" :key="index" class="flex h-[52px] items-center gap-3">
+            <span class="flex w-[200px] shrink-0 items-center gap-3">
+              <UIcon :name="row.icon" class="size-3.5 shrink-0" :class="making ? 'text-[#404040]' : 'text-[#2e2e2e]'" />
+              <span class="h-1.5 rounded-full transition-colors duration-500" :class="fillTone" :style="{ width: row.bar }" />
+            </span>
+            <span class="relative h-8 flex-1 rounded-lg transition-shadow duration-500" :class="trackTone">
+              <span
+                v-for="tick in ['25%', '50%', '75%']"
+                :key="tick"
+                class="absolute top-0 bottom-0 w-px"
+                :class="making ? 'bg-[#1f1f1f]' : 'bg-[#171717]'"
+                :style="{ left: tick }"
+              />
+              <span
+                class="absolute top-1 bottom-1 rounded-md border border-dashed transition-colors duration-500"
+                :class="[outlineTone, making ? 'animate-pulse' : undefined]"
+                :style="row.block"
+              />
+            </span>
+          </div>
+        </div>
+        <p class="mt-3 flex items-center gap-2 text-xs text-[#a3a3a3]">
+          <span class="size-1.5 shrink-0 rounded-full bg-[#6a78ff]" />
+          {{
+            making
+              ? `${agentName} is picking clips. They line up here when V1 is ready.`
+              : `Every clip, image and sound ${agentName} puts in V1 lines up here on its timeline.`
+          }}
+        </p>
+        <UButton
+          v-if="assetCount > 0"
+          type="button"
+          color="neutral"
+          variant="solid"
+          size="xs"
+          trailing-icon="i-lucide-arrow-right"
+          class="mt-1.5 h-[26px] self-start rounded-chrome bg-transparent px-2.5 text-xs font-medium text-[#d4d4d4] shadow-[inset_0_0_0_1px_#262626] hover:bg-[#141414]"
+          @click="emit('assets')"
+        >
+          {{ assetCount }} in Assets
         </UButton>
       </div>
     </div>

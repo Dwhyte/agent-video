@@ -1,3 +1,4 @@
+import { notifyAgentActivity } from '../review/projectService'
 import { recordAgentCall } from './agentCallService'
 import { currentMcpActor } from './actor'
 import type { McpActor } from './mcpIdentity'
@@ -23,6 +24,9 @@ export async function runMcpTool<T extends Record<string, unknown>>(
     reelId: outcome.reelId,
     takeId: outcome.takeId,
   })
+
+  // Best effort: a failed broadcast must never fail the agent's tool call.
+  await notifyAgentActivity(actor.userId, outcome.reelId, outcome.takeId).catch(() => undefined)
 
   return outcome.result
 }

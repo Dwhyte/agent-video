@@ -77,10 +77,21 @@ export async function projectReview(userId: string, projectId: string) {
   const versions = await Promise.all([...renders.map((take, index) => ({ take, label: `V${index + 1}` })).reverse(), ...(original ? [{ take: original, label: 'Original' }] : [])].map(async ({ take, label }) => ({ ...await serialize(take), label, isLatest: take.id === latest?.id, ...versionNotes(take.id, label) })))
   const usageRows = latest?.role === 'render' ? await prisma.footageUsage.findMany({ where: { userId, renderTakeId: latest.id }, orderBy: [{ timeSeconds: 'asc' }, { id: 'asc' }] }) : []
   const playable = Boolean(latest && (latest.proxyStatus === 'ready' || latest.proxyStatus === 'skipped' || !latest.mediaType.startsWith('video/')))
+  // Before V1: has the picked agent touched this project over MCP yet? Drives "Codex is making V1".
+  const activity = renders.length === 0 && project.agentConnectionId
+    ? await prisma.agentCall.aggregate({
+        where: { OR: [...(reel ? [{ reelId: reel.id }] : []), { takeId: { in: takes.map(take => take.id) } }] },
+        _min: { calledAt: true },
+        _max: { calledAt: true },
+      })
+    : null
+  const agentActivity = activity?._min.calledAt && activity._max.calledAt
+    ? { firstAt: activity._min.calledAt.toISOString(), lastAt: activity._max.calledAt.toISOString() }
+    : null
   const newestBatch = batches[0]
   const status = newestBatch && ['queued', 'sending', 'working'].includes(newestBatch.status) ? 'working' as const : playable ? 'ready' as const : null
   return {
-    project, reel, versions, latestTakeId: latest?.id ?? null, status, checks, connections, noteSendMode: user.noteSendMode,
+    project, reel, versions, latestTakeId: latest?.id ?? null, status, checks, connections, noteSendMode: user.noteSendMode, agentActivity,
     usages: usageRows.map(usage => ({ footageTakeId: usage.footageTakeId, timeSeconds: usage.timeSeconds })),
     assets: await Promise.all(takes.filter(take => take.role === 'footage').map(async take => ({ ...await serialize(take), usage: usageRows.find(usage => usage.footageTakeId === take.id) ?? null }))),
     rounds: batches.map(batch => ({ ...batch,
@@ -172,4 +183,18 @@ export async function trashReel(userId: string, reelId: string, restore = false)
   })
   await notifyReview(userId, reel.projectId)
   return reel
+}
+
+// Called after each MCP tool call. Before V1 exists, agent activity flips the Overview to
+// "<agent> is making V1", so push a review refresh. Once a render exists this stays quiet.
+export async function notifyAgentActivity(userId: string, reelId?: string | null, takeId?: string | null) {
+  if (!reelId && !takeId) return
+  const reel = reelId
+    ? await prisma.reel.findUnique({ where: { id: reelId }, select: { projectId: true } })
+    : (await prisma.take.findUnique({ where: { id: takeId! }, select: { reel: { select: { projectId: true } } } }))?.reel ?? null
+  if (!reel) return
+  const project = await prisma.project.findFirst({ where: { id: reel.projectId, userId, deletedAt: null }, select: { id: true } })
+  if (!project) return
+  const renders = await prisma.take.count({ where: { role: 'render', deletedAt: null, proxyStatus: { not: 'uploading' }, reel: { projectId: project.id, deletedAt: null } } })
+  if (renders === 0) await notifyReview(userId, project.id)
 }
