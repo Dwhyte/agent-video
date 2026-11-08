@@ -77,21 +77,24 @@ const secret = computed(() => {
     ?? null;
 });
 const steps = computed(() => {
+  const allow = props.desktop ? "click" : "tap";
+
   if (props.tokenKind === "grok_bot") {
     return ["Replace the Grok Bot connector with the key below."];
   }
 
   if (shownKind.value === "codex" || shownKind.value === "chatgpt") {
-    return [
-      "Add this to ~/.codex/config.toml, or in Codex go to Settings → MCP servers → Add → Streamable HTTP.",
-      "Restart Codex. It shows as connected after its first call.",
-    ];
+    const file = props.desktop
+      ? "Add this to ~/.codex/config.toml, or in Codex go to Settings → MCP servers → Add → Streamable HTTP."
+      : "Add this to ~/.codex/config.toml on your computer, or in Codex go to Settings → MCP servers → Add → Streamable HTTP.";
+
+    return [file, "Restart Codex. It shows as connected after its first call."];
   }
 
   if (filterForKind(shownKind.value) === "grok") {
     return [
       "Go to grok.com/connectors → New Connector → Custom, and paste the server URL.",
-      "Sign in to Evie and click Allow. There are no keys to copy.",
+      `Sign in to Evie and ${allow} Allow. There are no keys to copy.`,
       "Custom connectors need a paid Grok plan.",
     ];
   }
@@ -99,7 +102,7 @@ const steps = computed(() => {
   return [
     "In Claude, open Settings → Connectors → Add custom connector, and paste the server URL.",
     "Choose “Sign in now” and “Use Claude’s published identity”. Leave request headers empty.",
-    "Sign in to Evie and click Allow. There are no keys to copy.",
+    `Sign in to Evie and ${allow} Allow. There are no keys to copy.`,
   ];
 });
 const infoNote = computed(() => {
@@ -212,14 +215,14 @@ onScopeDispose(() => {
     v-model:open="open"
     :direction="desktop ? 'right' : 'bottom'"
     :inset="desktop"
-    :handle="!desktop"
+    :handle="false"
     :title="heading"
     :description="subtitle"
     :ui="{
       overlay: 'bg-black/55',
       content: desktop
         ? 'settings-drawer bg-[#111111]! ring-0 shadow-[inset_0_0_0_1px_#222222,-24px_0_60px_rgba(0,0,0,0.5)]'
-        : 'bg-[#141414]! ring-0',
+        : 'settings-tall-sheet bg-[#141414]! ring-0',
       container: 'flex h-full min-h-0 w-full flex-col gap-0 overflow-hidden p-0',
       header: 'shrink-0 items-center gap-3 border-0 px-4 pt-1 pb-0 md:border-b md:border-[#1c1c1c] md:px-5 md:pt-5 md:pb-4',
       body: 'flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-4 [scrollbar-width:none] md:gap-6 md:px-5 md:py-5',
@@ -370,6 +373,30 @@ onScopeDispose(() => {
 .settings-drawer {
   width: 440px !important;
   max-width: calc(100vw - 2rem) !important;
+}
+
+.settings-tall-sheet {
+  top: 54px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  margin-top: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  border-radius: 24px 24px 0 0 !important;
+  background: #141414 !important;
+  box-shadow: 0 -1px 0 #2e2e2e !important;
+}
+
+.settings-tall-sheet::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: #404040;
+  flex: none;
 }
 
 .settings-panel-field {

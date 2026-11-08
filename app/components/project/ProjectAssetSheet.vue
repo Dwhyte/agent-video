@@ -11,7 +11,6 @@ const props = defineProps<{
   duration: number | null;
   cutLabel: string;
   askTo: string | null;
-  desktop: boolean;
 }>();
 
 const open = defineModel<boolean>("open", { required: true });
@@ -67,6 +66,19 @@ const askLabel = computed(() => {
 
 const playable = computed(() => Boolean(props.asset && props.asset.kind !== "image" && props.asset.mediaUrl));
 
+const modalUi = {
+  overlay: "bg-black/70",
+  content:
+    "w-[min(760px,calc(100vw-2rem))]! max-w-none! max-h-[calc(100dvh-2rem)]! divide-y-0 gap-0 overflow-hidden rounded-[16px]! bg-[#141414]! p-0! shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
+  header: "min-h-0! items-start gap-3 border-0! p-4! sm:p-4!",
+  wrapper: "min-w-0 flex-1",
+  title: "truncate text-[15px]! font-semibold! text-[#fafafa]!",
+  description: "mt-0.5 text-xs! text-[#737373]!",
+  close: "static! top-auto! end-auto! text-[#a3a3a3] hover:bg-[#262626]",
+  body: "min-h-0 flex-1 overflow-y-auto p-0! sm:p-0!",
+  footer: "justify-end! gap-2 border-0! p-4! sm:p-4!",
+};
+
 function stop(): void {
   media.value?.pause();
   playing.value = false;
@@ -95,65 +107,34 @@ watch(open, (value) => {
     stop();
   }
 });
-
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!open.value || !props.desktop) {
-    return;
-  }
-
-  const target = event.target;
-
-  if (!(target instanceof Element) || target.closest(".asset-panel")) {
-    return;
-  }
-
-  open.value = false;
-}
-
-onMounted(() => {
-  document.addEventListener("pointerdown", onDocumentPointerDown);
-});
-
-onBeforeUnmount(() => {
-  document.removeEventListener("pointerdown", onDocumentPointerDown);
-});
 </script>
 
 <template>
-  <UDrawer
+  <UModal
     v-model:open="open"
-    :direction="desktop ? 'right' : 'bottom'"
-    :inset="desktop"
-    :handle="!desktop"
-    :overlay="!desktop"
-    :modal="!desktop"
-    :dismissible="true"
     :title="asset?.filename ?? 'Asset'"
     :description="asset?.meta"
     :close="{ color: 'neutral', variant: 'ghost', class: 'text-[#a3a3a3] hover:bg-[#262626]' }"
-    :ui="{
-      content: desktop ? 'asset-panel bg-[#141414] ring-0' : 'bg-[#141414]',
-      container: 'flex min-h-0 flex-col gap-4 p-4',
-      header: 'items-start p-0',
-      title: 'text-[15px] font-semibold text-[#fafafa]',
-      description: 'text-xs text-[#737373]',
-      body: 'flex flex-col gap-4 p-0',
-      footer: 'p-0',
-    }"
+    :ui="modalUi"
   >
     <template #body>
-      <div v-if="asset" class="flex flex-col gap-4">
-        <div class="relative flex min-h-36 items-center justify-center overflow-hidden rounded-xl bg-[#1c1c1c]">
+      <div v-if="asset" class="flex flex-col">
+        <div class="relative flex min-h-48 items-center justify-center bg-black">
           <video
             v-if="playable && asset.kind !== 'audio'"
             ref="media"
             :src="asset.mediaUrl ?? undefined"
             :poster="asset.coverUrl ?? undefined"
-            class="block max-h-60 w-full object-contain"
+            class="block max-h-[min(68vh,720px)] w-full object-contain"
             playsinline
             @ended="playing = false"
           />
-          <img v-else-if="asset.coverUrl" :src="asset.coverUrl" :alt="asset.filename" class="block max-h-60 w-full object-contain" />
+          <img
+            v-else-if="asset.coverUrl"
+            :src="asset.coverUrl"
+            :alt="asset.filename"
+            class="block max-h-[min(68vh,720px)] w-full object-contain"
+          />
           <UIcon v-else :name="kindIcon(asset.kind)" class="size-11 text-[#3a3a3a]" />
           <button
             v-if="playable"
@@ -167,7 +148,7 @@ onBeforeUnmount(() => {
           <audio v-if="playable && asset.kind === 'audio'" ref="media" :src="asset.mediaUrl ?? undefined" class="hidden" @ended="playing = false" />
           <span class="absolute bottom-3 left-3 flex h-6 items-center rounded-md bg-black/65 px-2 text-xs font-semibold">{{ asset.badge }}</span>
         </div>
-        <div class="flex flex-col gap-2">
+        <div class="flex flex-col gap-2 px-4 pt-3">
           <div class="flex items-baseline gap-2">
             <span class="text-[13px] font-semibold text-[#a3a3a3]">In {{ cutLabel }}</span>
             <span class="flex-1" />
@@ -180,49 +161,36 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <template #footer>
-      <div v-if="asset" class="flex gap-2">
-        <UButton
-          v-if="askTo"
-          :to="askTo"
-          color="neutral"
-          variant="solid"
-          class="h-11 flex-1 justify-center bg-[#fafafa] text-sm font-semibold text-[#0a0a0a] hover:bg-white active:bg-white"
-        >
-          <AgentMark v-if="agentKind" :kind="agentKind" size="row" surface="light" />
-          {{ askLabel }}
-        </UButton>
-        <UButton
-          type="button"
-          icon="i-lucide-download"
-          color="neutral"
-          variant="solid"
-          square
-          aria-label="Download"
-          class="size-11 justify-center bg-[#262626] text-[#fafafa] hover:bg-[#2e2e2e] active:bg-[#2e2e2e]"
-          @click="emit('download')"
-        />
-        <UButton
-          type="button"
-          icon="i-lucide-trash-2"
-          color="error"
-          variant="solid"
-          square
-          aria-label="Move to trash"
-          class="trash-danger size-11 justify-center bg-[#dc2626] hover:bg-[#ef4444]"
-          @click="emit('trash')"
-        />
-      </div>
+      <UButton
+        v-if="askTo"
+        :to="askTo"
+        color="neutral"
+        variant="solid"
+        class="h-11 justify-center bg-[#fafafa] text-sm font-semibold text-[#0a0a0a] hover:bg-white active:bg-white max-md:min-w-0 max-md:flex-1"
+      >
+        <AgentMark v-if="agentKind" :kind="agentKind" size="row" surface="light" />
+        {{ askLabel }}
+      </UButton>
+      <UButton
+        type="button"
+        icon="i-lucide-download"
+        color="neutral"
+        variant="solid"
+        square
+        aria-label="Download"
+        class="size-11 shrink-0 justify-center bg-[#262626] text-[#fafafa] hover:bg-[#2e2e2e] active:bg-[#2e2e2e]"
+        @click="emit('download')"
+      />
+      <UButton
+        type="button"
+        icon="i-lucide-trash-2"
+        color="error"
+        variant="solid"
+        square
+        aria-label="Move to trash"
+        class="trash-danger size-11 shrink-0 justify-center bg-[#dc2626] hover:bg-[#ef4444]"
+        @click="emit('trash')"
+      />
     </template>
-  </UDrawer>
+  </UModal>
 </template>
-
-<style>
-.asset-panel {
-  width: 380px !important;
-  max-width: calc(100vw - 2rem) !important;
-  height: auto !important;
-  max-height: calc(100dvh - 2rem) !important;
-  bottom: auto !important;
-  border-radius: 16px !important;
-}
-</style>

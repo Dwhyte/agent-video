@@ -100,7 +100,7 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
           <article
             v-for="connection in visible"
             :key="connection.id"
-            class="border-t border-[#1a1a1a] py-3.5"
+            class="border-b border-[#1a1a1a] py-3.5 md:border-t md:border-b-0"
           >
             <button type="button" class="flex w-full items-center gap-3 text-left md:hidden" @click="openMenu(connection)">
               <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#fafafa]">
@@ -156,11 +156,11 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
               </div>
             </div>
           </article>
-          <div v-if="!loading && visible.length === 0" class="flex flex-col gap-0.5 border-t border-[#1a1a1a] py-6 md:py-7">
+          <div v-if="!loading && visible.length === 0" class="flex flex-col gap-0.5 border-b border-[#1a1a1a] py-6 md:border-t md:border-b-0 md:py-7">
             <span class="font-medium">{{ emptyLabel }}</span>
             <span class="text-[13px] text-[#737373] md:text-xs">Add one with New connection.</span>
           </div>
-          <div v-if="!loading" class="border-t border-[#1a1a1a]" />
+          <div v-if="!loading" class="hidden border-t border-[#1a1a1a] md:block" />
         </div>
         <p class="text-[13px] text-pretty text-[#737373] md:text-xs">
           If an agent stops picking up notes, reconnect it. Claude and Grok sign in again; Codex gets a new key.
@@ -168,7 +168,7 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
       </div>
     </div>
 
-    <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent from-0% to-[#0a0a0a] to-40% px-4 pt-6 pb-4 md:hidden">
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent from-0% to-[#0a0a0a] to-40% pt-6 pr-20 pb-4 pl-4 md:hidden">
       <button type="button" class="settings-new pointer-events-auto inline-flex h-12 w-full items-center justify-center gap-2 text-[15px] font-semibold" @click="emit('new')">
         <UIcon name="i-lucide-plus" class="size-[17px]" />
         New connection

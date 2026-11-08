@@ -116,7 +116,7 @@ const menuItems = computed(() => [
   </header>
   <header
     v-else-if="topBar.kind === 'settings'"
-    class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-3 md:px-5"
+    class="hidden h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5 md:flex"
   >
     <span class="shrink-0 text-sm font-medium text-[#a3a3a3]">Settings</span>
     <span class="text-sm text-[#525252]">/</span>

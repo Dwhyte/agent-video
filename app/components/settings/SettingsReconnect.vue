@@ -145,7 +145,23 @@ onScopeDispose(() => {
       </UButton>
     </template>
   </UModal>
-  <UDrawer v-else v-model:open="open" :dismissible="!pending" :title="title" :description="description" :ui="{ content: 'bg-[#1a1a1a]' }">
+  <UDrawer
+    v-else
+    v-model:open="open"
+    :handle="false"
+    :dismissible="!pending"
+    :title="title"
+    :description="description"
+    :ui="{
+      overlay: 'bg-black/55',
+      content: 'settings-sheet bg-[#1a1a1a]! ring-0',
+      container: 'gap-[18px] overflow-y-auto px-4 pt-3.5 pb-[34px]',
+      header: 'min-h-0 gap-1 border-0 p-0 px-1',
+      title: 'text-[17px] font-semibold text-[#fafafa]',
+      description: 'mt-0 text-sm leading-snug text-pretty text-[#a3a3a3]',
+      body: 'p-0',
+    }"
+  >
     <template #body>
       <div v-if="phase === 'ready' && keyAgent" class="mb-3 flex flex-col gap-3">
         <p class="flex gap-2 text-[13px] leading-normal text-[#facc15]">

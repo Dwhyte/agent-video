@@ -1,6 +1,50 @@
 <script setup lang="ts">
+import type { TableColumn, TableRow } from "@nuxt/ui/components/Table.vue";
 import type { AssetFilter, AssetSort, ProjectAssetView } from "~/features/review/projectPage";
-import { assetCounts, kindIcon, projectTabs } from "~/features/review/projectPage";
+import { assetCounts, kindIcon, kindLabel, projectTabs } from "~/features/review/projectPage";
+import { formatTimestamp } from "~/lib/mediaPreview";
+
+type AssetRow = {
+  id: string;
+  filename: string;
+  kindLabel: string;
+  coverUrl: string | null;
+  icon: string;
+  modified: string;
+};
+
+const columns: TableColumn<AssetRow>[] = [
+  {
+    id: "mark",
+    header: "",
+    meta: { class: { th: "w-10 pe-0", td: "w-10 pe-0" } },
+  },
+  { accessorKey: "filename", header: "Name" },
+  {
+    accessorKey: "kindLabel",
+    header: "Kind",
+    meta: { class: { th: "w-40", td: "w-40 whitespace-nowrap" } },
+  },
+  {
+    accessorKey: "modified",
+    header: "Modified",
+    meta: { class: { th: "w-32", td: "w-32 whitespace-nowrap" } },
+  },
+  {
+    id: "remove",
+    header: "",
+    meta: { class: { th: "w-28", td: "w-28 text-end" } },
+  },
+];
+
+const tableUi = {
+  base: "w-full min-w-[640px] table-fixed",
+  th: "px-2 py-2 text-start text-[13px] font-medium text-[#737373]",
+  td: "px-2 py-2.5 text-[13px] text-[#a3a3a3]",
+  thead: "[&_tr]:cursor-default",
+  tr: "cursor-pointer hover:bg-[#141414]",
+  separator: "bg-[#262626]",
+};
 
 const props = defineProps<{
   assets: ProjectAssetView[];
@@ -12,6 +56,7 @@ const props = defineProps<{
   picked: string[];
   summary: string;
   filtered: boolean;
+  projectId: string;
 }>();
 
 const emit = defineEmits<{
@@ -24,6 +69,7 @@ const emit = defineEmits<{
   toggle: [id: string];
   open: [id: string];
   openFilter: [];
+  remove: [id: string];
 }>();
 
 const ghostIcons = [
@@ -50,6 +96,35 @@ const allOn = computed(() => props.visible.length > 0 && props.visible.every((as
 const rowOpen = ref(false);
 const dragging = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
+const pageViews = usePageViewStore();
+const layout = ref<"grid" | "list">("grid");
+
+function assetViewKey(): string {
+  return `project-assets:${props.projectId}`;
+}
+
+function readLayout(): void {
+  layout.value = pageViews.viewFor(assetViewKey(), "grid");
+}
+
+function setLayout(mode: "grid" | "list"): void {
+  layout.value = mode;
+  pageViews.setView(assetViewKey(), mode);
+}
+
+onMounted(readLayout);
+watch(() => props.projectId, readLayout);
+
+const rows = computed<AssetRow[]>(() =>
+  props.visible.map((asset) => ({
+    id: asset.id,
+    filename: asset.filename,
+    kindLabel: rowKind(asset),
+    coverUrl: asset.coverUrl,
+    icon: kindIcon(asset.kind),
+    modified: modifiedLabel(asset.createdAt),
+  })),
+);
 
 const sortLabel = computed(() => {
   if (props.sort === "old") {
@@ -87,6 +162,58 @@ function pickFiles(event: Event): void {
 function onDrop(event: DragEvent): void {
   dragging.value = false;
   sendFiles(Array.from(event.dataTransfer?.files ?? []));
+}
+
+function rowKind(asset: ProjectAssetView): string {
+  const label = kindLabel(asset.kind);
+
+  if ((asset.kind === "broll" || asset.kind === "audio") && asset.durationSeconds != null) {
+    return `${label} · ${formatTimestamp(asset.durationSeconds)}`;
+  }
+
+  return label;
+}
+
+function modifiedLabel(iso: string): string {
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const now = new Date();
+  const elapsedMinutes = Math.floor((now.getTime() - date.getTime()) / 60000);
+
+  if (elapsedMinutes < 1) {
+    return "Now";
+  }
+
+  if (elapsedMinutes < 60) {
+    return `${elapsedMinutes} min ago`;
+  }
+
+  if (date.toDateString() === now.toDateString()) {
+    return `${Math.floor(elapsedMinutes / 60)}h ago`;
+  }
+
+  const start = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const daySpan = Math.floor((start(now) - start(date)) / 86_400_000);
+
+  if (daySpan > 0 && daySpan < 7) {
+    return date.toLocaleDateString(undefined, { weekday: "short" });
+  }
+
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
+  const target = event.target;
+
+  if (target instanceof Element && (target.closest("[data-asset-remove]") || target.closest("[data-asset-select]"))) {
+    return;
+  }
+
+  emit("open", row.original.id);
 }
 </script>
 
@@ -144,6 +271,41 @@ function onDrop(event: DragEvent): void {
         class="size-7 rounded-chrome text-[#a3a3a3]"
         @click="emit('cycleSort')"
       />
+      <div
+        v-if="assets.length > 0"
+        class="flex h-8 items-center gap-0.5 rounded-chrome bg-[#141414] p-0.5"
+        role="group"
+        aria-label="Layout"
+      >
+        <UButton
+          type="button"
+          icon="i-lucide-layout-grid"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="Grid view"
+          :aria-pressed="layout === 'grid'"
+          class="chrome-segment rounded-chrome-xs"
+          :class="layout === 'grid' ? 'chrome-segment-on' : undefined"
+          :ui="{ leadingIcon: 'chrome-icon-13' }"
+          @click="setLayout('grid')"
+        />
+        <UButton
+          type="button"
+          icon="i-lucide-list"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="List view"
+          :aria-pressed="layout === 'list'"
+          class="chrome-segment rounded-chrome-xs"
+          :class="layout === 'list' ? 'chrome-segment-on' : undefined"
+          :ui="{ leadingIcon: 'chrome-icon-13' }"
+          @click="setLayout('list')"
+        />
+      </div>
       <UButton
         v-if="assets.length > 0"
         type="button"
@@ -175,6 +337,41 @@ function onDrop(event: DragEvent): void {
       <div class="min-w-0 flex-1 leading-snug">
         <p class="font-medium">{{ filtered ? `${visible.length} of ${assets.length} assets` : `${assets.length} assets` }}</p>
         <p class="text-xs text-[#737373]">{{ summary }}</p>
+      </div>
+      <div
+        v-if="assets.length > 0"
+        class="flex h-8 items-center gap-0.5 rounded-chrome bg-[#141414] p-0.5"
+        role="group"
+        aria-label="Layout"
+      >
+        <UButton
+          type="button"
+          icon="i-lucide-layout-grid"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="Grid view"
+          :aria-pressed="layout === 'grid'"
+          class="chrome-segment rounded-chrome-xs"
+          :class="layout === 'grid' ? 'chrome-segment-on' : undefined"
+          :ui="{ leadingIcon: 'chrome-icon-13' }"
+          @click="setLayout('grid')"
+        />
+        <UButton
+          type="button"
+          icon="i-lucide-list"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          square
+          aria-label="List view"
+          :aria-pressed="layout === 'list'"
+          class="chrome-segment rounded-chrome-xs"
+          :class="layout === 'list' ? 'chrome-segment-on' : undefined"
+          :ui="{ leadingIcon: 'chrome-icon-13' }"
+          @click="setLayout('list')"
+        />
       </div>
       <UButton
         type="button"
@@ -233,8 +430,60 @@ function onDrop(event: DragEvent): void {
 
     <p v-if="assets.length > 0 && visible.length === 0" class="text-sm text-[#a3a3a3]">No files in this view.</p>
     <div class="min-h-0 flex-1 overflow-y-auto pb-28">
-      <div class="grid grid-cols-3 gap-x-1.5 gap-y-3 md:grid-cols-10 md:gap-x-2 md:gap-y-3">
-        <div class="flex min-w-0 flex-col gap-1">
+      <div
+        v-if="layout === 'list'"
+        class="overflow-x-auto"
+        :class="dragging ? 'rounded-[10px] shadow-[inset_0_0_0_1px_#737373]' : undefined"
+        @dragover.prevent="dragging = true"
+        @dragleave="dragging = false"
+        @drop.prevent="onDrop"
+      >
+        <UTable v-if="rows.length > 0" :data="rows" :columns="columns" :ui="tableUi" class="asset-table" @select="onRowSelect">
+          <template #mark-cell="{ row }">
+            <span class="flex size-4 items-center justify-center" data-asset-select @click.stop>
+              <UCheckbox
+                :model-value="picked.includes(row.original.id)"
+                color="neutral"
+                size="sm"
+                :aria-label="`Select ${row.original.filename}`"
+                :ui="{ base: 'size-4! rounded-[3px]!' }"
+                @update:model-value="emit('toggle', row.original.id)"
+              />
+            </span>
+          </template>
+          <template #filename-cell="{ row }">
+            <div class="flex min-w-0 items-center">
+              <span class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#1c1c1c]">
+                <img v-if="row.original.coverUrl" :src="row.original.coverUrl" alt="" class="size-full object-cover" />
+                <UIcon v-else :name="row.original.icon" class="size-3.5 text-[#737373]" />
+              </span>
+              <span class="ms-2.5 truncate font-medium text-[#fafafa]">{{ row.original.filename }}</span>
+            </div>
+          </template>
+          <template #kindLabel-cell="{ row }">
+            {{ row.original.kindLabel }}
+          </template>
+          <template #modified-cell="{ row }">
+            {{ row.original.modified }}
+          </template>
+          <template #remove-cell="{ row }">
+            <UButton
+              type="button"
+              icon="i-lucide-trash-2"
+              label="Remove"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              data-asset-remove
+              class="h-7 rounded-chrome px-2 text-[13px] text-[#a3a3a3] hover:bg-[#3a1515] hover:text-[#f87171]"
+              :ui="{ leadingIcon: 'size-3.5' }"
+              @click.stop="emit('remove', row.original.id)"
+            />
+          </template>
+        </UTable>
+      </div>
+      <TransitionGroup v-else tag="div" name="asset-in" class="grid grid-cols-3 gap-x-1.5 gap-y-3 md:grid-cols-10 md:gap-x-2 md:gap-y-3">
+        <div key="drop" class="flex min-w-0 flex-col gap-1">
           <button
             type="button"
             class="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[7px] border border-dashed text-[11px] font-medium transition-colors"
@@ -251,7 +500,7 @@ function onDrop(event: DragEvent): void {
         </div>
         <div
           v-for="(ghost, index) in assets.length === 0 ? ghosts : []"
-          :key="index"
+          :key="`ghost-${index}`"
           class="hidden min-w-0 flex-col gap-1 md:flex"
           :style="{ opacity: ghost.opacity }"
         >
@@ -286,7 +535,44 @@ function onDrop(event: DragEvent): void {
           </span>
           <span class="truncate px-0.5 text-[11px] text-[#a3a3a3] md:text-[11px]">{{ asset.filename }}</span>
         </button>
-      </div>
+      </TransitionGroup>
     </div>
   </div>
 </template>
+
+<style>
+.asset-table tbody tr {
+  animation: upload-row-in 320ms ease;
+}
+
+@keyframes upload-row-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.asset-in-enter-active,
+.asset-in-move {
+  transition:
+    opacity 280ms ease,
+    transform 280ms ease;
+}
+
+.asset-in-enter-from {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asset-table tbody tr,
+  .asset-in-enter-active,
+  .asset-in-move {
+    animation: none;
+    transition: none;
+  }
+}
+</style>

@@ -19,6 +19,7 @@ import {
   type ListedConnection,
 } from "~/features/connections/presentation";
 import { useConnections } from "~/features/connections/queries";
+import { workspaceHome } from "#shared/workspacePaths";
 
 definePageMeta({
   layout: "app",
@@ -79,6 +80,7 @@ const reconnect = ref<{
 const drawer = ref<DrawerState | null>(null);
 
 const tab = computed<SettingsTab>(() => (route.query.tab === "connections" ? "connections" : "account"));
+const homeTo = computed(() => (user.value?.workspaceSlug ? workspaceHome(user.value.workspaceSlug) : "/"));
 const endpointUrl = computed(() => resolveMcpUrl(String(config.public.siteUrl ?? ""), String(config.public.mcpUrl ?? "")));
 const listed = computed(() => connections.value ?? []);
 const revokeTarget = computed(() => listed.value.find((connection) => connection.id === revokeId.value) ?? null);
@@ -221,6 +223,19 @@ function openReconnect(connection: ListedConnection): void {
   };
 }
 
+function openReconnectResult(current: { id: string; name: string; kind: string }, instructions: string | null): void {
+  reconnect.value = null;
+  drawer.value = blankDrawer({
+    purpose: "reconnect",
+    phase: "instructions",
+    connectionId: current.id,
+    tokenKind: current.kind,
+    name: current.name,
+    instructions,
+    reconnecting: true,
+  });
+}
+
 async function confirmReconnect(): Promise<void> {
   const current = reconnect.value;
 
@@ -229,6 +244,11 @@ async function confirmReconnect(): Promise<void> {
   }
 
   if (!usesKey(current.kind)) {
+    if (!desktop.value) {
+      openReconnectResult(current, null);
+      return;
+    }
+
     reconnect.value = { ...current, phase: "ready", error: "" };
     return;
   }
@@ -243,6 +263,11 @@ async function confirmReconnect(): Promise<void> {
     });
 
     if (!reconnect.value) {
+      return;
+    }
+
+    if (!desktop.value) {
+      openReconnectResult({ ...reconnect.value, id: result.id }, result.instructions);
       return;
     }
 
@@ -460,7 +485,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="absolute inset-0 flex flex-col overflow-hidden bg-[#0a0a0a] text-[#fafafa]">
+  <div class="absolute inset-x-0 top-0 bottom-[calc(44px+env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-[#0a0a0a] text-[#fafafa] md:inset-0">
+    <div class="flex h-11 shrink-0 items-center px-3 md:hidden">
+      <NuxtLink :to="homeTo" aria-label="Back" class="flex size-10 items-center justify-center rounded-[12px] bg-[#262626] text-[#fafafa] no-underline">
+        <UIcon name="i-lucide-chevron-left" class="size-5" />
+      </NuxtLink>
+    </div>
     <div class="flex flex-col gap-1 px-4 pt-2 md:gap-1.5 md:px-8 md:pt-14">
       <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[22px] md:font-semibold">Settings</h1>
       <p class="text-[13px] text-[#a3a3a3] md:hidden">{{ user?.email }}</p>

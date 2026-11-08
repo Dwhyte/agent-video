@@ -77,8 +77,24 @@ watch(open, (value) => {
       </UButton>
     </template>
   </UModal>
-  <UDrawer v-else v-model:open="open" :title="title" :description="description" :ui="{ content: 'bg-[#1a1a1a]' }">
+  <UDrawer
+    v-else
+    v-model:open="open"
+    :handle="false"
+    :title="title"
+    :description="description"
+    :ui="{
+      overlay: 'bg-black/55',
+      content: 'settings-sheet bg-[#1a1a1a]! ring-0',
+      container: 'gap-[18px] overflow-y-auto px-4 pt-3.5 pb-[34px]',
+      header: 'min-h-0 gap-1 border-0 p-0 px-1',
+      title: 'text-[17px] font-semibold text-[#fafafa]',
+      description: 'mt-0 text-sm leading-snug text-pretty text-[#a3a3a3]',
+      body: 'p-0',
+    }"
+  >
     <template #body>
+      <div class="flex flex-col gap-[18px]">
       <input
         v-if="phrase"
         v-model="typed"
@@ -88,9 +104,9 @@ watch(open, (value) => {
         autocapitalize="characters"
         placeholder="Type DELETE to confirm"
         aria-label="Type DELETE to confirm"
-        class="settings-confirm-field mb-3 h-12 w-full px-3.5 text-base text-[#fafafa]"
+        class="settings-confirm-field h-11 w-full px-3 text-[15px] text-[#fafafa]"
       />
-      <p v-if="error" class="mb-3 text-[13px] text-[#f87171]">{{ error }}</p>
+      <p v-if="error" class="text-[13px] text-[#f87171]">{{ error }}</p>
       <div class="flex flex-col gap-2">
         <UButton
           type="button"
@@ -108,6 +124,7 @@ watch(open, (value) => {
           Cancel
         </UButton>
       </div>
+      </div>
     </template>
   </UDrawer>
 </template>
@@ -115,6 +132,23 @@ watch(open, (value) => {
 <style>
 .settings-confirm {
   border-radius: 16px !important;
+}
+
+.settings-sheet {
+  border-radius: 22px 22px 0 0 !important;
+  background: #1a1a1a !important;
+  box-shadow: 0 -1px 0 #2e2e2e !important;
+}
+
+.settings-sheet::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: #404040;
+  flex: none;
 }
 
 input.settings-confirm-field {
@@ -131,6 +165,16 @@ input.settings-confirm-field:focus-visible {
 
 button.settings-confirm-btn {
   border-radius: 10px !important;
+}
+
+@media (max-width: 767px) {
+  button.settings-confirm-btn {
+    border-radius: 12px !important;
+  }
+
+  input.settings-confirm-field {
+    border-radius: 10px !important;
+  }
 }
 
 button.settings-confirm-cancel,

@@ -59,6 +59,7 @@ const agentOpen = ref(false);
 const filterOpen = ref(false);
 const trashOpen = ref(false);
 const trashMode = ref<"assets" | "project">("assets");
+const trashIds = ref<string[] | null>(null);
 
 const model = computed(() => (review.value ? buildProjectPage(review.value) : null));
 const homeTo = computed(() => workspaceHome(workspaceSlug.value));
@@ -195,10 +196,7 @@ function cycleSort(): void {
 
 function togglePicked(id: string): void {
   picked.value = picked.value.includes(id) ? picked.value.filter((item) => item !== id) : [...picked.value, id];
-
-  if (picked.value.length === 0) {
-    selecting.value = false;
-  }
+  selecting.value = picked.value.length > 0;
 }
 
 function toggleSelect(): void {
@@ -251,10 +249,17 @@ async function downloadIds(ids: string[]): Promise<void> {
   }
 }
 
-function askTrash(mode: "assets" | "project"): void {
+function askTrash(mode: "assets" | "project", ids?: string[]): void {
   trashMode.value = mode;
+  trashIds.value = ids ?? null;
   trashOpen.value = true;
 }
+
+watch(trashOpen, (open) => {
+  if (!open) {
+    trashIds.value = null;
+  }
+});
 
 async function confirmTrash(): Promise<void> {
   if (trashMode.value === "project") {
@@ -277,14 +282,15 @@ async function confirmTrash(): Promise<void> {
   }
 
   try {
-    const ids = assetOpen.value && assetId.value ? [assetId.value] : picked.value;
+    const ids = trashIds.value ?? (assetOpen.value && assetId.value ? [assetId.value] : picked.value);
     const count = ids.length;
     await deleteTakes.mutateAsync({ projectId: projectId.value, takeIds: ids });
     trashOpen.value = false;
     assetOpen.value = false;
     selecting.value = false;
     picked.value = [];
-    showSnackbar(count === 1 ? "1 asset moved to trash" : `${count} assets moved to trash`);
+    await nextTick();
+    showSnackbar(count === 1 ? "Deleted 1 asset" : `Deleted ${count} assets`);
   } catch (actionError) {
     showSnackbar(actionError instanceof Error ? actionError.message : "Could not move that to trash.", "error");
   }
@@ -532,6 +538,7 @@ const allVisiblePicked = computed(() => {
           :picked="picked"
           :summary="phoneSummary"
           :filtered="phoneSummary !== 'Newest first'"
+          :project-id="projectId"
           @update:filter="filter = $event"
           @update:query="query = $event"
           @cycle-sort="cycleSort"
@@ -540,6 +547,7 @@ const allVisiblePicked = computed(() => {
           @toggle="togglePicked"
           @open="openAsset"
           @open-filter="filterOpen = true"
+          @remove="askTrash('assets', [$event])"
           @upload="onUpload"
         />
         <ProjectSettings
@@ -558,28 +566,29 @@ const allVisiblePicked = computed(() => {
         />
       </div>
 
-      <div
-        v-if="tab === 'assets' && selecting && picked.length > 0"
-        class="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[14px] bg-[#141414] px-4 py-2.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_16px_40px_rgba(0,0,0,0.6)] max-md:inset-x-3 max-md:bottom-7 max-md:translate-x-0 max-md:rounded-[18px] max-md:bg-[#1a1a1a]"
-      >
-        <span class="me-1 text-[13px] text-[#a3a3a3] max-md:flex-1 max-md:text-base">
-          <span class="font-semibold text-[#fafafa]">{{ picked.length }}</span> selected
-        </span>
-        <UButton type="button" color="neutral" variant="ghost" size="sm" class="hidden h-8 md:inline-flex" @click="selectAllVisible">
-          {{ allVisiblePicked ? "Deselect all" : "Select all" }}
-        </UButton>
-        <UButton type="button" icon="i-lucide-download" color="neutral" variant="solid" class="size-11 justify-center rounded-xl bg-[#262626] md:h-8 md:w-auto md:rounded-lg md:px-3" aria-label="Download" @click="downloadIds(picked)">
-          <span class="hidden md:inline">Download</span>
-        </UButton>
-        <UButton type="button" icon="i-lucide-trash-2" color="error" variant="solid" class="trash-danger h-11 rounded-xl bg-[#dc2626] px-4 text-white md:h-8 md:rounded-lg" @click="askTrash('assets')">
-          Delete
-        </UButton>
-        <UButton type="button" icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Clear selection" class="hidden size-8 md:inline-flex" @click="toggleSelect" />
-      </div>
+      <Transition name="selection-bar">
+        <div
+          v-if="tab === 'assets' && selecting && picked.length > 0"
+          class="selection-bar absolute bottom-10 left-1/2 z-20 flex items-center gap-2 rounded-[14px] bg-[#141414] px-4 py-2.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_16px_40px_rgba(0,0,0,0.6)] max-md:inset-x-3 max-md:bottom-8 max-md:rounded-[18px] max-md:bg-[#1a1a1a]"
+        >
+          <span class="me-1 text-[13px] text-[#a3a3a3] max-md:flex-1 max-md:text-base">
+            <span class="font-semibold text-[#fafafa]">{{ picked.length }}</span> selected
+          </span>
+          <UButton type="button" color="neutral" variant="ghost" size="sm" class="selection-action hidden h-8 md:inline-flex" @click="selectAllVisible">
+            {{ allVisiblePicked ? "Deselect all" : "Select all" }}
+          </UButton>
+          <UButton type="button" icon="i-lucide-download" color="neutral" variant="solid" class="selection-action size-11 justify-center bg-[#262626] md:h-8 md:w-auto md:px-3" aria-label="Download" @click="downloadIds(picked)">
+            <span class="hidden md:inline">Download</span>
+          </UButton>
+          <UButton type="button" icon="i-lucide-trash-2" color="error" variant="solid" class="selection-action trash-danger h-11 bg-[#dc2626] px-4 text-white md:h-8" @click="askTrash('assets')">
+            Delete
+          </UButton>
+          <UButton type="button" icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Clear selection" class="selection-action hidden size-8 md:inline-flex" @click="toggleSelect" />
+        </div>
+      </Transition>
 
       <ProjectAssetSheet
         v-model:open="assetOpen"
-        :desktop="desktop"
         :asset="selectedAsset"
         :agent-name="model.agent?.name ?? ''"
         :agent-kind="model.agent?.kind ?? null"
@@ -620,3 +629,46 @@ const allVisiblePicked = computed(() => {
     </template>
   </div>
 </template>
+
+<style>
+.selection-bar {
+  translate: -50% 0;
+}
+
+.selection-bar-enter-active,
+.selection-bar-leave-active {
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.selection-bar-enter-from,
+.selection-bar-leave-to {
+  opacity: 0;
+  translate: -50% 16px;
+}
+
+@media (max-width: 767px) {
+  .selection-bar {
+    translate: 0 0;
+  }
+
+  .selection-bar-enter-from,
+  .selection-bar-leave-to {
+    translate: 0 16px;
+  }
+}
+
+@media (min-width: 768px) {
+  .selection-bar .selection-action {
+    border-radius: 8px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-bar-enter-active,
+  .selection-bar-leave-active {
+    transition: none;
+  }
+}
+</style>

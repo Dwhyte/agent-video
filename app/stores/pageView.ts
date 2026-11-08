@@ -34,8 +34,8 @@ function writeViews(views: Record<string, PageViewMode>): void {
 export const usePageViewStore = defineStore('pageView', () => {
   const views = ref<Record<string, PageViewMode>>(readViews())
 
-  function viewFor(page: string): PageViewMode {
-    return views.value[page] ?? DEFAULT_VIEW
+  function viewFor(page: string, fallback: PageViewMode = DEFAULT_VIEW): PageViewMode {
+    return views.value[page] ?? fallback
   }
 
   function setView(page: string, view: PageViewMode): void {
