@@ -2,6 +2,7 @@
 import type { AppTopBar } from "~/composables/useAppChrome";
 import { useQueryCache } from "@pinia/colada";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
+import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
 import { useProjectReview } from "~/features/review/queries";
 import { REVIEW_KEYS } from "~/features/review/queries";
 import { STUDIO_KEYS } from "~/features/studio/queries";
@@ -25,7 +26,8 @@ const route = useRoute();
 const router = useRouter();
 const projectId = computed(() => String(route.params.project ?? ""));
 const workspaceSlug = computed(() => String(route.params.workspace ?? ""));
-const { data: review, error, asyncStatus } = useProjectReview(projectId);
+const leaving = ref(false);
+const { data: review, error, refetch } = useProjectReview(projectId, () => !leaving.value);
 const { projectSettingsRequest } = useAppChrome();
 const { showSnackbar } = useSnackbar();
 const cache = useQueryCache();
@@ -102,16 +104,29 @@ const phoneSummary = computed(() => {
 });
 
 const displayName = computed(() => nameDraft.value.trim() || model.value?.name || "Project");
+const missing = computed(() => !leaving.value && isNotFoundError(error.value));
+const loadFailed = computed(() => !leaving.value && !missing.value && Boolean(error.value) && !review.value);
+const loadErrorMessage = computed(() => toUserMessage(error.value, "Something went wrong loading this project."));
 
-const topBar = computed<AppTopBar>(() => ({
-  kind: "project",
-  name: displayName.value,
-  homeTo: homeTo.value,
-  agent: model.value?.agent
-    ? { name: model.value.agent.name, kind: model.value.agent.kind, detail: model.value.agent.detail }
-    : null,
-  emptyAgent: model.value?.latest ? "No agent picked" : "No agent connected",
-}));
+const topBar = computed<AppTopBar>(() => {
+  if (missing.value) {
+    return { kind: "project", name: "Not found", homeTo: homeTo.value, agent: null, emptyAgent: "" };
+  }
+
+  if (loadFailed.value) {
+    return { kind: "project", name: "Project", homeTo: homeTo.value, agent: null, emptyAgent: "" };
+  }
+
+  return {
+    kind: "project",
+    name: displayName.value,
+    homeTo: homeTo.value,
+    agent: model.value?.agent
+      ? { name: model.value.agent.name, kind: model.value.agent.kind, detail: model.value.agent.detail }
+      : null,
+    emptyAgent: model.value?.latest ? "No agent picked" : "No agent connected",
+  };
+});
 
 usePageTopBar(topBar);
 
@@ -242,14 +257,26 @@ function askTrash(mode: "assets" | "project"): void {
 }
 
 async function confirmTrash(): Promise<void> {
-  try {
-    if (trashMode.value === "project") {
+  if (trashMode.value === "project") {
+    leaving.value = true;
+    await nextTick();
+
+    try {
       await deleteProject.mutateAsync({ projectId: projectId.value });
-      trashOpen.value = false;
-      await navigateTo(homeTo.value);
-      return;
+    } catch (actionError) {
+      if (!isNotFoundError(actionError)) {
+        leaving.value = false;
+        showSnackbar(actionError instanceof Error ? actionError.message : "Could not move that to trash.", "error");
+        return;
+      }
     }
 
+    trashOpen.value = false;
+    await navigateTo(homeTo.value, { replace: true });
+    return;
+  }
+
+  try {
     const ids = assetOpen.value && assetId.value ? [assetId.value] : picked.value;
     const count = ids.length;
     await deleteTakes.mutateAsync({ projectId: projectId.value, takeIds: ids });
@@ -261,6 +288,10 @@ async function confirmTrash(): Promise<void> {
   } catch (actionError) {
     showSnackbar(actionError instanceof Error ? actionError.message : "Could not move that to trash.", "error");
   }
+}
+
+async function retryProject(): Promise<void> {
+  await refetch();
 }
 
 function clearNameSaveTimer(): void {
@@ -397,11 +428,22 @@ const allVisiblePicked = computed(() => {
 
 <template>
   <div class="absolute inset-0 flex flex-col overflow-hidden bg-[#0a0a0a]">
-    <p v-if="asyncStatus === 'loading' && !review" class="px-6 pt-6 text-sm text-[#a3a3a3]">
+    <div v-if="missing" class="flex flex-1 flex-col px-4 pt-16 md:px-8">
+      <h1 class="text-[22px] font-semibold tracking-tight">Project was not found</h1>
+      <p class="mt-2 max-w-sm text-sm text-[#a3a3a3]">It may have been deleted, or this link is out of date.</p>
+      <UButton :to="homeTo" color="primary" variant="solid" class="mt-6 h-11 self-start px-4">
+        Back to projects
+      </UButton>
+    </div>
+    <div v-else-if="loadFailed" class="flex flex-1 flex-col px-4 pt-16 md:px-8">
+      <h1 class="text-[22px] font-semibold tracking-tight">Could not load this project</h1>
+      <p class="mt-2 max-w-sm text-sm text-[#a3a3a3]">{{ loadErrorMessage }}</p>
+      <UButton type="button" color="primary" variant="solid" class="mt-6 h-11 self-start px-4" @click="retryProject">
+        Try again
+      </UButton>
+    </div>
+    <p v-else-if="!model || !review" class="px-6 pt-6 text-sm text-[#a3a3a3]">
       Loading project
-    </p>
-    <p v-else-if="error || !model || !review" class="px-6 pt-6 text-sm text-[#a3a3a3]">
-      Project was not found.
     </p>
     <template v-else>
       <div class="flex min-h-0 flex-1 flex-col">
