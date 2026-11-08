@@ -8,24 +8,16 @@ const props = defineProps<{
   agentCount: number;
   saving: boolean;
   loggingOut: boolean;
-  nameError: string;
 }>();
 
 const emit = defineEmits<{
-  saveName: [name: string];
+  "update:name": [name: string];
+  rename: [];
   logout: [];
   delete: [];
 }>();
 
-const draft = ref(props.name);
 const photoFailed = ref(false);
-
-watch(
-  () => props.name,
-  (value) => {
-    draft.value = value;
-  },
-);
 
 watch(
   () => props.avatarUrl,
@@ -45,15 +37,12 @@ const bar = computed(() => {
   return Math.min(100, Math.round((props.projectsThisMonth / props.projectCap) * 100));
 });
 
-function commitName(): void {
-  const next = draft.value.trim();
+function onNameInput(event: Event): void {
+  const target = event.target;
 
-  if (next === "" || next === props.name || props.saving) {
-    draft.value = props.name;
-    return;
+  if (target instanceof HTMLInputElement) {
+    emit("update:name", target.value);
   }
-
-  emit("saveName", next);
 }
 </script>
 
@@ -101,16 +90,24 @@ function commitName(): void {
         <div class="flex flex-col gap-3 md:grid md:grid-cols-2">
           <label class="flex flex-col gap-1.5">
             <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Name</span>
-            <input
-              v-model="draft"
-              type="text"
-              name="name"
-              autocomplete="name"
-              class="settings-field h-11 px-3 text-[15px] text-[#fafafa] md:h-[34px] md:px-2.5 md:text-[13px]"
-              @blur="commitName"
-              @keydown.enter.prevent="commitName"
-            />
-            <span v-if="nameError" class="text-[13px] text-[#f87171]">{{ nameError }}</span>
+            <span class="relative">
+              <input
+                :value="name"
+                type="text"
+                name="name"
+                autocomplete="name"
+                class="settings-field h-11 w-full px-3 text-[15px] text-[#fafafa] md:h-[34px] md:text-[13px]"
+                :class="saving ? 'pe-9 md:pe-8' : 'md:px-2.5'"
+                @input="onNameInput"
+                @blur="emit('rename')"
+                @keydown.enter.prevent="emit('rename')"
+              />
+              <UIcon
+                v-if="saving"
+                name="i-lucide-loader-circle"
+                class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 animate-spin text-[#a3a3a3]"
+              />
+            </span>
           </label>
           <div class="flex flex-col gap-1.5">
             <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Email</span>

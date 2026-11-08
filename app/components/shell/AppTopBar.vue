@@ -100,7 +100,7 @@ const menuItems = computed(() => [
       }}</span>
       <span class="hidden md:inline">{{ topBar.agent.detail }}</span>
     </UButton>
-    <template v-else>
+    <template v-else-if="topBar.emptyAgent">
       <button
         type="button"
         class="flex size-7 shrink-0 items-center justify-center rounded-chrome text-[#a3a3a3] md:hidden"

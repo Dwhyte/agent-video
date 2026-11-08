@@ -22,8 +22,8 @@ export function useAppRealtime(): void {
   const supabase = useSupabaseClient()
   const queryCache = useQueryCache()
   const refreshReview = () => {
-    void queryCache.invalidateQueries({ key: REVIEW_KEYS.root })
-    void queryCache.invalidateQueries({ key: STUDIO_KEYS.root })
+    void queryCache.invalidateQueries({ key: REVIEW_KEYS.root }).catch(() => undefined)
+    void queryCache.invalidateQueries({ key: STUDIO_KEYS.root }).catch(() => undefined)
   }
   const { data: user } = useMe()
   const realtime = useRealtimeStore()

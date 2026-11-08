@@ -46,6 +46,7 @@ const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();
 const { data: user } = useMe();
+const { showSnackbar } = useSnackbar();
 const { data: summary } = useAccountSummary();
 const { data: connections, asyncStatus, refetch: refreshConnections } = useConnections();
 const { mutateAsync: logout, isPending: loggingOut } = useLogout();
@@ -56,7 +57,12 @@ const updateConnection = useUpdateConnection();
 const revoke = useRevokeConnection();
 
 const desktop = ref(true);
-const nameError = ref("");
+const NAME_SAVE_MS = 1200;
+const nameDraft = ref("");
+const savingName = ref(false);
+const acknowledgedName = ref<string | null>(null);
+let nameSaveTimer: number | null = null;
+let nameSaveRequest = 0;
 const deleteOpen = ref(false);
 const deleteError = ref("");
 const revokeId = ref<string | null>(null);
@@ -101,6 +107,39 @@ const revokeDescription = computed(() => {
 });
 
 usePageTopBar(topBar);
+
+const savedName = computed(() => user.value?.name ?? "");
+
+watch(
+  savedName,
+  (value, previous) => {
+    if (!user.value) {
+      return;
+    }
+
+    if (acknowledgedName.value === value) {
+      acknowledgedName.value = null;
+    }
+
+    if (nameDraft.value === "" || nameDraft.value === previous) {
+      nameDraft.value = value;
+    }
+  },
+  { immediate: true },
+);
+
+watch(nameDraft, () => {
+  const next = nameDraft.value.trim();
+
+  if (!user.value || next === "" || next === savedName.value || next === acknowledgedName.value) {
+    clearNameSaveTimer();
+    return;
+  }
+
+  scheduleNameSave();
+});
+
+onScopeDispose(clearNameSaveTimer);
 
 function countPhrase(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
@@ -279,13 +318,71 @@ async function onSave(draft: { name: string; note: string }): Promise<void> {
   }
 }
 
-async function saveName(name: string): Promise<void> {
-  nameError.value = "";
+function clearNameSaveTimer(): void {
+  if (nameSaveTimer === null) {
+    return;
+  }
+
+  window.clearTimeout(nameSaveTimer);
+  nameSaveTimer = null;
+}
+
+function scheduleNameSave(): void {
+  clearNameSaveTimer();
+  nameSaveTimer = window.setTimeout(() => {
+    nameSaveTimer = null;
+    void saveName();
+  }, NAME_SAVE_MS);
+}
+
+async function saveName(): Promise<void> {
+  clearNameSaveTimer();
+  const next = nameDraft.value.trim();
+
+  if (!user.value || next === "" || next === savedName.value || next === acknowledgedName.value) {
+    if (user.value && nameDraft.value !== savedName.value && (next === "" || next === savedName.value)) {
+      nameDraft.value = savedName.value;
+    }
+
+    return;
+  }
+
+  if (savingName.value) {
+    scheduleNameSave();
+    return;
+  }
+
+  const request = ++nameSaveRequest;
+  savingName.value = true;
 
   try {
-    await updateName.mutateAsync(name);
+    await updateName.mutateAsync(next);
+
+    if (request !== nameSaveRequest) {
+      return;
+    }
+
+    acknowledgedName.value = next;
+
+    if (nameDraft.value.trim() === next) {
+      showSnackbar("Name saved");
+    }
   } catch (error) {
-    nameError.value = message(error, "Could not save your name.");
+    if (request !== nameSaveRequest || !user.value) {
+      return;
+    }
+
+    nameDraft.value = savedName.value;
+    showSnackbar(message(error, "Could not save your name."), "error");
+  } finally {
+    if (request === nameSaveRequest) {
+      savingName.value = false;
+      const latest = nameDraft.value.trim();
+
+      if (latest && latest !== next && latest !== savedName.value && latest !== acknowledgedName.value) {
+        scheduleNameSave();
+      }
+    }
   }
 }
 
@@ -366,16 +463,16 @@ onMounted(() => {
     </div>
     <SettingsAccount
       v-if="tab === 'account'"
-      :name="user?.name ?? ''"
+      :name="nameDraft"
       :email="user?.email ?? ''"
       :avatar-url="user?.avatarUrl ?? null"
       :projects-this-month="summary?.projectsThisMonth ?? 0"
       :project-cap="summary?.projectCap ?? 5"
       :agent-count="summary?.agentCount ?? 0"
-      :saving="updateName.isLoading.value"
+      :saving="savingName"
       :logging-out="loggingOut"
-      :name-error="nameError"
-      @save-name="saveName"
+      @update:name="nameDraft = $event"
+      @rename="saveName"
       @logout="logout()"
       @delete="deleteOpen = true"
     />

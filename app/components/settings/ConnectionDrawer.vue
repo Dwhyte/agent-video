@@ -164,17 +164,6 @@ watch(
   { immediate: true },
 );
 
-if (import.meta.client) {
-  watch(open, (value) => {
-    if (value) {
-      window.addEventListener("keydown", onKeydown);
-      return;
-    }
-
-    window.removeEventListener("keydown", onKeydown);
-  }, { immediate: true });
-}
-
 function selectKind(next: AgentChoice): void {
   if (locked.value) {
     return;
@@ -213,30 +202,32 @@ async function copy(): Promise<void> {
   }
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") {
-    open.value = false;
-  }
-}
-
 onScopeDispose(() => {
-  window.removeEventListener("keydown", onKeydown);
   clearTimeout(copyTimer);
 });
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-[80]">
-      <button type="button" class="absolute inset-0 bg-black/55" aria-label="Close" @click="open = false" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        :aria-label="heading"
-        class="absolute inset-x-0 top-14 bottom-0 flex flex-col gap-4 overflow-hidden rounded-t-[24px] bg-[#141414] px-4 pt-2 pb-[34px] shadow-[0_-1px_0_#2e2e2e] md:inset-auto md:top-2 md:right-2 md:bottom-2 md:w-[440px] md:gap-0 md:rounded-[14px] md:bg-[#111111] md:p-0 md:shadow-[inset_0_0_0_1px_#222222,-24px_0_60px_rgba(0,0,0,0.5)]"
-      >
-        <div class="mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[#404040] md:hidden" />
-        <header class="flex shrink-0 items-center gap-3 md:border-b md:border-[#1c1c1c] md:px-5 md:pt-5 md:pb-4">
+  <UDrawer
+    v-model:open="open"
+    :direction="desktop ? 'right' : 'bottom'"
+    :inset="desktop"
+    :handle="!desktop"
+    :title="heading"
+    :description="subtitle"
+    :ui="{
+      overlay: 'bg-black/55',
+      content: desktop
+        ? 'settings-drawer bg-[#111111]! ring-0 shadow-[inset_0_0_0_1px_#222222,-24px_0_60px_rgba(0,0,0,0.5)]'
+        : 'bg-[#141414]! ring-0',
+      container: 'flex h-full min-h-0 w-full flex-col gap-0 overflow-hidden p-0',
+      header: 'shrink-0 items-center gap-3 border-0 px-4 pt-1 pb-0 md:border-b md:border-[#1c1c1c] md:px-5 md:pt-5 md:pb-4',
+      body: 'flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-4 [scrollbar-width:none] md:gap-6 md:px-5 md:py-5',
+      footer: 'flex-row! shrink-0 items-center gap-2 border-0 px-4 pt-4 pb-[34px] md:border-t md:border-[#1c1c1c] md:px-5 md:py-4',
+    }"
+  >
+    <template #header>
+        <header class="flex min-w-0 flex-1 items-center gap-3">
           <span
             v-if="phase !== 'form'"
             class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#fafafa] md:size-8 md:rounded-[9px]"
@@ -256,8 +247,8 @@ onScopeDispose(() => {
             <UIcon name="i-lucide-x" class="size-[18px] md:size-3.5" />
           </button>
         </header>
-
-        <div class="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto [scrollbar-width:none] md:gap-6 md:px-5 md:py-5">
+    </template>
+    <template #body>
           <template v-if="phase === 'form'">
             <div class="flex flex-col gap-2">
               <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Agent</span>
@@ -348,9 +339,8 @@ onScopeDispose(() => {
             </div>
           </template>
           <p v-if="error" class="text-[13px] text-[#f87171]">{{ error }}</p>
-        </div>
-
-        <footer class="shrink-0 md:flex md:gap-2 md:border-t md:border-[#1c1c1c] md:px-5 md:py-4">
+    </template>
+    <template #footer>
           <button
             v-if="phase === 'form'"
             type="button"
@@ -372,13 +362,16 @@ onScopeDispose(() => {
           <button type="button" class="settings-panel-quiet hidden h-9 px-4 text-[13px] font-medium md:inline-flex md:items-center" @click="open = false">
             {{ phase === "form" ? "Cancel" : "Done" }}
           </button>
-        </footer>
-      </div>
-    </div>
-  </Teleport>
+    </template>
+  </UDrawer>
 </template>
 
 <style>
+.settings-drawer {
+  width: 440px !important;
+  max-width: calc(100vw - 2rem) !important;
+}
+
 .settings-panel-field {
   width: 100%;
   box-sizing: border-box;

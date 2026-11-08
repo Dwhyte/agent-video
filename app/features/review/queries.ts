@@ -13,6 +13,13 @@ export const projectReviewQuery = defineQueryOptions((projectId: string) => ({
   query: () => useNuxtApp().$trpc.review.project.query({ projectId }),
   enabled: Boolean(projectId),
 }))
-export function useProjectReview(projectId: MaybeRefOrGetter<string>) {
-  return useQuery(() => projectReviewQuery(toValue(projectId)))
+export function useProjectReview(projectId: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery(() => {
+    const id = toValue(projectId)
+
+    return {
+      ...projectReviewQuery(id),
+      enabled: Boolean(id) && toValue(enabled),
+    }
+  })
 }

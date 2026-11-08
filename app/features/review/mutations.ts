@@ -45,7 +45,26 @@ export function useRenameProject() {
 }
 export function useDeleteProject() {
   const { $trpc } = useNuxtApp()
-  return reviewMutation((input: Inputs['deleteProject']) => $trpc.review.deleteProject.mutate(input))
+  const cache = useQueryCache()
+  return useMutation({
+    mutation: (input: Inputs['deleteProject']) => $trpc.review.deleteProject.mutate(input),
+    onSuccess: async (_result, input) => {
+      for (const key of [REVIEW_KEYS.project(input.projectId), STUDIO_KEYS.project(input.projectId)]) {
+        cache.cancelQueries({ key, exact: true })
+        for (const entry of cache.getEntries({ key, exact: true })) {
+          cache.remove(entry)
+        }
+      }
+
+      await Promise.all([
+        cache.invalidateQueries({ key: STUDIO_KEYS.root }),
+        cache.invalidateQueries({
+          key: REVIEW_KEYS.root,
+          predicate: (entry) => entry.key[1] !== 'project' || entry.key[2] !== input.projectId,
+        }),
+      ]).catch(() => undefined)
+    },
+  })
 }
 export function useSetNotePreferences() {
   const { $trpc } = useNuxtApp()

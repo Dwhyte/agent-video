@@ -27,6 +27,10 @@ function firstFlattenedMessage(flattened: ZodFlattened | undefined): string | nu
   return flattened.formErrors.find((value) => value.length > 0) ?? null
 }
 
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof TRPCClientError && error.data?.code === 'NOT_FOUND'
+}
+
 export function toUserMessage(
   error: unknown,
   fallback = 'Something went wrong. Try again.',
