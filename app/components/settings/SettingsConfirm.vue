@@ -159,4 +159,17 @@ button.settings-confirm-danger * {
 button.settings-confirm-danger {
   background: #dc2626 !important;
 }
+
+button.settings-confirm-primary,
+button.settings-confirm-primary * {
+  color: #0a0a0a !important;
+}
+
+button.settings-confirm-primary {
+  background: #fafafa !important;
+}
+
+button.settings-confirm-primary:hover {
+  background: #ffffff !important;
+}
 </style>

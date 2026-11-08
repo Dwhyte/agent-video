@@ -3,6 +3,7 @@ import type { AppTopBar } from "~/composables/useAppChrome";
 import ConnectionDrawer from "~/components/settings/ConnectionDrawer.vue";
 import SettingsAccount from "~/components/settings/SettingsAccount.vue";
 import SettingsConfirm from "~/components/settings/SettingsConfirm.vue";
+import SettingsReconnect from "~/components/settings/SettingsReconnect.vue";
 import SettingsConnections from "~/components/settings/SettingsConnections.vue";
 import { useDeleteAccount, useUpdateAccountName } from "~/features/account/mutations";
 import { useAccountSummary } from "~/features/account/queries";
@@ -67,6 +68,14 @@ const deleteOpen = ref(false);
 const deleteError = ref("");
 const revokeId = ref<string | null>(null);
 const revokeError = ref("");
+const reconnect = ref<{
+  id: string;
+  name: string;
+  kind: string;
+  phase: "confirm" | "ready";
+  instructions: string | null;
+  error: string;
+} | null>(null);
 const drawer = ref<DrawerState | null>(null);
 
 const tab = computed<SettingsTab>(() => (route.query.tab === "connections" ? "connections" : "account"));
@@ -92,6 +101,14 @@ const revokeOpen = computed({
     if (!value) {
       revokeId.value = null;
       revokeError.value = "";
+    }
+  },
+});
+const reconnectOpen = computed({
+  get: () => reconnect.value !== null,
+  set: (value: boolean) => {
+    if (!value && !issue.isLoading.value) {
+      reconnect.value = null;
     }
   },
 });
@@ -193,47 +210,53 @@ function openInstructions(connection: ListedConnection): void {
   drawer.value = fromConnection(connection, "instructions", "instructions");
 }
 
-async function issueReplacement(connection: ListedConnection): Promise<void> {
-  if (!drawer.value) {
+function openReconnect(connection: ListedConnection): void {
+  reconnect.value = {
+    id: connection.id,
+    name: connection.name,
+    kind: connection.kind,
+    phase: "confirm",
+    instructions: null,
+    error: "",
+  };
+}
+
+async function confirmReconnect(): Promise<void> {
+  const current = reconnect.value;
+
+  if (!current || issue.isLoading.value) {
     return;
   }
 
-  drawer.value.busy = true;
-  drawer.value.error = "";
-  drawer.value.instructions = null;
-  drawer.value.reconnecting = true;
+  if (!usesKey(current.kind)) {
+    reconnect.value = { ...current, phase: "ready", error: "" };
+    return;
+  }
+
+  reconnect.value = { ...current, error: "" };
 
   try {
     const result = await issue.mutateAsync({
-      name: connection.name,
-      kind: apiKind(connection.kind),
-      note: connection.note ?? undefined,
-      replaces: connection.id,
+      name: current.name,
+      kind: apiKind(current.kind),
+      replaces: current.id,
     });
 
-    if (!drawer.value) {
+    if (!reconnect.value) {
       return;
     }
 
-    drawer.value.connectionId = result.id;
-    drawer.value.instructions = result.instructions;
-    drawer.value.reconnecting = true;
+    reconnect.value = {
+      ...reconnect.value,
+      id: result.id,
+      phase: "ready",
+      instructions: result.instructions,
+      error: "",
+    };
   } catch (error) {
-    if (drawer.value) {
-      drawer.value.error = message(error, "Could not reconnect.");
+    if (reconnect.value) {
+      reconnect.value.error = message(error, "Could not reconnect.");
     }
-  } finally {
-    if (drawer.value) {
-      drawer.value.busy = false;
-    }
-  }
-}
-
-function openReconnect(connection: ListedConnection): void {
-  drawer.value = fromConnection(connection, "reconnect", "instructions");
-
-  if (usesKey(connection.kind)) {
-    void issueReplacement(connection);
   }
 }
 
@@ -513,6 +536,19 @@ onMounted(() => {
       :pending="removeAccount.isLoading.value"
       :error="deleteError"
       @confirm="confirmDelete"
+    />
+    <SettingsReconnect
+      v-if="reconnect"
+      v-model:open="reconnectOpen"
+      :desktop="desktop"
+      :name="reconnect.name"
+      :kind="reconnect.kind"
+      :phase="reconnect.phase"
+      :instructions="reconnect.instructions"
+      :endpoint-url="endpointUrl"
+      :pending="issue.isLoading.value"
+      :error="reconnect.error"
+      @confirm="confirmReconnect"
     />
     <SettingsConfirm
       v-model:open="revokeOpen"
