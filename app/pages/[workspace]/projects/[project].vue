@@ -7,14 +7,16 @@ import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
 import { useProjectReview } from "~/features/review/queries";
 import { REVIEW_KEYS } from "~/features/review/queries";
 import { STUDIO_KEYS } from "~/features/studio/queries";
-import { useDeleteProject, useDeleteProjectTakes, useRenameProject, useSetProjectAgent } from "~/features/review/mutations";
+import { useDeleteProject, useDeleteProjectTakes, useRenameProject, useSetProjectAgent, useSetProjectOriginal } from "~/features/review/mutations";
 import {
   assetCounts,
+  assetKind,
   buildProjectPage,
   filterAssets,
   type AssetFilter,
   type AssetSort,
   type ProjectTab,
+  type ProjectUploadTile,
 } from "~/features/review/projectPage";
 import { workspaceHome, workspaceConnections, workspaceTake } from "#shared/workspacePaths";
 
@@ -30,12 +32,14 @@ const workspaceSlug = computed(() => String(route.params.workspace ?? ""));
 const leaving = ref(false);
 const { data: review, error, refetch } = useProjectReview(projectId, () => !leaving.value);
 const { projectSettingsRequest } = useAppChrome();
-const { showSnackbar, hideSnackbar } = useSnackbar();
+const { showSnackbar } = useSnackbar();
 const cache = useQueryCache();
 const renameProject = useRenameProject();
 const deleteProject = useDeleteProject();
 const deleteTakes = useDeleteProjectTakes();
 const setAgent = useSetProjectAgent();
+const setOriginal = useSetProjectOriginal();
+const makingMain = ref(false);
 
 const desktop = ref(true);
 const retrying = ref(false);
@@ -225,28 +229,118 @@ async function onUpload(files: File[]): Promise<void> {
     return;
   }
 
-  showSnackbar("Uploading — keep this tab open");
+  const before = new Set(uploadRowIds());
+  const entries = files.map((file) => ({ id: crypto.randomUUID(), file }));
+
+  uploadTiles.value = [
+    ...uploadTiles.value,
+    ...entries.map(({ id, file }) => ({
+      id,
+      filename: file.name,
+      kind: assetKind(file.type, file.name),
+      percent: 0,
+      takeId: null,
+    })),
+  ];
 
   try {
     await uploadStudioFiles({
       trpc: useNuxtApp().$trpc,
       target: { projectSlug: current.projectSlug, reelSlug: current.reel.slug },
-      files: files.map((file) => ({ id: crypto.randomUUID(), file })),
+      files: entries,
+      onFileProgress: (id, percent) => {
+        patchUploadTile(id, { percent: Math.min(100, Math.round(percent)) });
+      },
+      onFileComplete: (id, takeId) => {
+        // The tile hands over to the real asset once the refetch brings this take in.
+        patchUploadTile(id, { percent: 100, takeId });
+        void cache.invalidateQueries({ key: REVIEW_KEYS.project(projectId.value) });
+      },
+      onFileFailed: (id) => {
+        dropUploadTiles([id]);
+      },
     });
+    awaitingUpload.value = { before, count: files.length };
     await Promise.all([
       cache.invalidateQueries({ key: REVIEW_KEYS.root }),
       cache.invalidateQueries({ key: STUDIO_KEYS.root }),
     ]);
-    showSnackbar("Upload complete", "success");
   } catch (uploadError) {
-    if (uploadError instanceof UploadCancelledError) {
-      hideSnackbar();
+    if (!(uploadError instanceof UploadCancelledError)) {
+      showSnackbar(toUserMessage(uploadError), "error");
+    }
+  } finally {
+    // Anything that never became a take (failed or cancelled) leaves the grid now.
+    dropUploadTiles(entries.filter(({ id }) => !uploadTiles.value.find((tile) => tile.id === id)?.takeId).map(({ id }) => id));
+  }
+}
+
+// Placeholder tiles for files still sending from this tab.
+const uploadTiles = ref<ProjectUploadTile[]>([]);
+
+function patchUploadTile(id: string, patch: Partial<ProjectUploadTile>): void {
+  uploadTiles.value = uploadTiles.value.map((tile) => (tile.id === id ? { ...tile, ...patch } : tile));
+}
+
+function dropUploadTiles(ids: string[]): void {
+  if (ids.length > 0) {
+    uploadTiles.value = uploadTiles.value.filter((tile) => !ids.includes(tile.id));
+  }
+}
+
+watch(model, (page) => {
+  const present = new Set(page?.assets.map((asset) => asset.id) ?? []);
+  const arrived = uploadTiles.value.filter((tile) => tile.takeId && present.has(tile.takeId)).map((tile) => tile.id);
+  dropUploadTiles(arrived);
+});
+
+// "Upload complete" waits until the new rows actually show their image.
+// TakeUpdated refetches the page as each preview finishes, so this re-runs on its own.
+const awaitingUpload = ref<{ before: Set<string>; count: number } | null>(null);
+
+function uploadRowIds(): string[] {
+  const page = model.value;
+  return page ? [...page.versions.map((row) => `v:${row.id}`), ...page.assets.map((row) => `a:${row.id}`)] : [];
+}
+
+watch(
+  [awaitingUpload, model],
+  () => {
+    const pending = awaitingUpload.value;
+    const page = model.value;
+
+    if (!pending || !page) {
       return;
     }
 
-    showSnackbar(toUserMessage(uploadError), "error");
-  }
-}
+    const rows = [
+      ...page.versions
+        .filter((row) => !pending.before.has(`v:${row.id}`))
+        .map((row) => ({
+          shown: Boolean(row.coverUrl),
+          gaveUp: row.previewState === "failed" || row.previewState === "skipped",
+        })),
+      ...page.assets
+        .filter((row) => !pending.before.has(`a:${row.id}`))
+        .map((row) => ({
+          shown: Boolean(row.coverUrl) || row.kind === "audio" || row.kind === "file",
+          gaveUp: false,
+        })),
+    ];
+
+    if (rows.length === 0 || !rows.every((row) => row.shown || row.gaveUp)) {
+      return;
+    }
+
+    awaitingUpload.value = null;
+
+    // A preview that failed shows its own message on the card; no success toast for that.
+    if (rows.some((row) => row.shown)) {
+      showSnackbar("Upload complete", "success");
+    }
+  },
+  { deep: false },
+);
 
 async function downloadIds(ids: string[]): Promise<void> {
   for (const takeId of ids) {
@@ -387,6 +481,27 @@ async function pickAgent(connectionId: string): Promise<void> {
     showSnackbar(actionError instanceof Error ? actionError.message : "Could not switch the agent.", "error");
   } finally {
     pickingId.value = null;
+  }
+}
+
+// Before V1 only (model.canChangeMain). Switching after cuts exist needs version lineage first.
+async function makeMain(): Promise<void> {
+  const takeId = selectedAsset.value?.id;
+
+  if (!takeId || makingMain.value || !model.value?.canChangeMain) {
+    return;
+  }
+
+  makingMain.value = true;
+
+  try {
+    await setOriginal.mutateAsync({ projectId: projectId.value, takeId });
+    await cache.invalidateQueries({ key: REVIEW_KEYS.project(projectId.value) });
+    showSnackbar("Main video changed", "success");
+  } catch (actionError) {
+    showSnackbar(toUserMessage(actionError), "error");
+  } finally {
+    makingMain.value = false;
   }
 }
 
@@ -548,6 +663,7 @@ const allVisiblePicked = computed(() => {
           :summary="phoneSummary"
           :filtered="phoneSummary !== 'Newest first'"
           :project-id="projectId"
+          :uploads="uploadTiles"
           @update:filter="filter = $event"
           @update:query="query = $event"
           @cycle-sort="cycleSort"
@@ -604,8 +720,11 @@ const allVisiblePicked = computed(() => {
         :duration="model.cutDuration"
         :cut-label="cutLabel"
         :ask-to="model.latest ? takeTo(model.latest.id) : null"
+        :can-change-main="model.canChangeMain"
+        :making-main="makingMain"
         @download="selectedAsset && downloadIds([selectedAsset.id])"
         @trash="askTrash('assets')"
+        @make-main="makeMain"
       />
       <ProjectAgentSheet
         v-model:open="agentOpen"

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PreviewRing from "~/components/project/PreviewRing.vue";
+
 const props = defineProps<{
   state: "pending" | "processing";
   startedAt: number;
@@ -33,9 +35,7 @@ const steps = computed(() => [
 
 <template>
   <div class="absolute inset-0" role="status" aria-live="polite">
-    <span class="preview-ring" :class="state === 'pending' ? 'opacity-50' : undefined" aria-hidden="true">
-      <span class="preview-ring-spin" />
-    </span>
+    <PreviewRing :dim="state === 'pending'" />
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-[18px]">
       <span class="text-[34px] font-semibold tracking-[-0.03em] tabular-nums">{{ elapsed }}</span>
       <div class="flex flex-col gap-2">
@@ -56,40 +56,3 @@ const steps = computed(() => [
     </div>
   </div>
 </template>
-
-<style scoped>
-.preview-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  overflow: hidden;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  transition: opacity 0.3s;
-}
-
-.preview-ring-spin {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 250%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, #6a78ff 340deg, #c7cdff 360deg);
-  animation: preview-spin 1.8s linear infinite;
-}
-
-@keyframes preview-spin {
-  to {
-    rotate: 360deg;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .preview-ring-spin {
-    animation-duration: 6s;
-  }
-}
-</style>

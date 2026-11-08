@@ -37,6 +37,18 @@ export type ProjectAssetView = {
   sizeBytes: number;
   used: boolean;
   points: number[];
+  /** The project's main video (the "Original" every cut starts from). */
+  isMain: boolean;
+  previewState: ProjectVersionView["previewState"];
+};
+
+/** A file still sending from this tab; it becomes a real asset once its take shows up. */
+export type ProjectUploadTile = {
+  id: string;
+  filename: string;
+  kind: AssetKind;
+  percent: number;
+  takeId: string | null;
 };
 
 export type ProjectCutRow = {
@@ -63,6 +75,8 @@ export type ProjectPageModel = {
   assets: ProjectAssetView[];
   assetSummary: string;
   attentionCount: number;
+  /** Switching the main video is only safe before V1 and while no round is running. */
+  canChangeMain: boolean;
   cuts: ProjectCutRow[];
   cutDuration: number | null;
   reel: { id: string; slug: string } | null;
@@ -319,6 +333,9 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     points.set(usage.footageTakeId, current);
   }
 
+  const mainId = review.versions.find((version) => version.label === "Original")?.id ?? null;
+  const hasCuts = review.versions.some((version) => version.label !== "Original");
+
   const assets: ProjectAssetView[] = review.assets.map((asset) => {
     const kind = assetKind(asset.mediaType, asset.filename);
     const assetPoints = points.get(asset.id) ?? [];
@@ -338,6 +355,8 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
       sizeBytes: asset.sizeBytes,
       used: assetPoints.length > 0,
       points: assetPoints,
+      isMain: asset.id === mainId,
+      previewState: (asset.proxyStatus ?? null) as ProjectAssetView["previewState"],
     };
   });
 
@@ -401,6 +420,7 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     assets,
     assetSummary: assetSummary(assets),
     attentionCount: review.assets.filter((asset) => asset.proxyStatus === "failed").length,
+    canChangeMain: !hasCuts && review.status !== "working",
     cuts,
     cutDuration: latest?.durationSeconds && latest.durationSeconds > 0 ? latest.durationSeconds : null,
     reel: review.reel,

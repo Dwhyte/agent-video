@@ -11,6 +11,8 @@ const props = defineProps<{
   duration: number | null;
   cutLabel: string;
   askTo: string | null;
+  canChangeMain: boolean;
+  makingMain: boolean;
 }>();
 
 const open = defineModel<boolean>("open", { required: true });
@@ -18,7 +20,10 @@ const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{
   download: [];
   trash: [];
+  makeMain: [];
 }>();
+
+const showMakeMain = computed(() => Boolean(props.asset && props.asset.kind === "broll" && !props.asset.isMain && props.canChangeMain));
 
 const playing = ref(false);
 const media = ref<HTMLMediaElement | null>(null);
@@ -147,6 +152,7 @@ watch(open, (value) => {
           </button>
           <audio v-if="playable && asset.kind === 'audio'" ref="media" :src="asset.mediaUrl ?? undefined" class="hidden" @ended="playing = false" />
           <span class="absolute bottom-3 left-3 flex h-6 items-center rounded-md bg-black/65 px-2 text-xs font-semibold">{{ asset.badge }}</span>
+          <span v-if="asset.isMain" class="absolute top-3 left-3 flex h-6 items-center rounded-md bg-[#fafafa] px-2 text-xs font-semibold text-[#0a0a0a]">Main video</span>
         </div>
         <div class="flex flex-col gap-2 px-4 pt-3">
           <div class="flex items-baseline gap-2">
@@ -170,6 +176,18 @@ watch(open, (value) => {
       >
         <AgentMark v-if="agentKind" :kind="agentKind" size="row" surface="light" />
         {{ askLabel }}
+      </UButton>
+      <UButton
+        v-if="showMakeMain"
+        type="button"
+        icon="i-lucide-clapperboard"
+        color="neutral"
+        variant="solid"
+        :loading="makingMain"
+        class="h-11 justify-center bg-[#262626] text-sm font-semibold text-[#fafafa] hover:bg-[#2e2e2e] active:bg-[#2e2e2e] max-md:min-w-0 max-md:flex-1"
+        @click="emit('makeMain')"
+      >
+        Make main video
       </UButton>
       <UButton
         type="button"

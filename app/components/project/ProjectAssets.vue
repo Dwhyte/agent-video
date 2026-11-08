@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from "@nuxt/ui/components/Table.vue";
-import type { AssetFilter, AssetSort, ProjectAssetView } from "~/features/review/projectPage";
+import PreviewRing from "~/components/project/PreviewRing.vue";
+import type { AssetFilter, AssetSort, ProjectAssetView, ProjectUploadTile } from "~/features/review/projectPage";
 import { assetCounts, kindIcon, kindLabel, projectTabs } from "~/features/review/projectPage";
 import { formatTimestamp } from "~/lib/mediaPreview";
 
@@ -11,6 +12,9 @@ type AssetRow = {
   coverUrl: string | null;
   icon: string;
   modified: string;
+  isMain: boolean;
+  /** "upload" = still sending from this tab; "pending"/"processing" = preview being made. */
+  working: "upload" | "pending" | "processing" | null;
 };
 
 const columns: TableColumn<AssetRow>[] = [
@@ -57,7 +61,13 @@ const props = defineProps<{
   summary: string;
   filtered: boolean;
   projectId: string;
+  uploads?: ProjectUploadTile[];
 }>();
+
+// Bytes are done but the preview/cover is still being made (create-shadow).
+function previewWorking(asset: ProjectAssetView): boolean {
+  return !asset.coverUrl && (asset.previewState === "pending" || asset.previewState === "processing");
+}
 
 const emit = defineEmits<{
   "update:filter": [AssetFilter];
@@ -115,16 +125,28 @@ function setLayout(mode: "grid" | "list"): void {
 onMounted(readLayout);
 watch(() => props.projectId, readLayout);
 
-const rows = computed<AssetRow[]>(() =>
-  props.visible.map((asset) => ({
+const rows = computed<AssetRow[]>(() => [
+  ...(props.uploads ?? []).map((upload) => ({
+    id: `upload-${upload.id}`,
+    filename: upload.filename,
+    kindLabel: `${kindLabel(upload.kind)} · ${upload.percent >= 100 ? "finishing" : `uploading ${upload.percent}%`}`,
+    coverUrl: null,
+    icon: kindIcon(upload.kind),
+    modified: "Just now",
+    isMain: false,
+    working: "upload" as const,
+  })),
+  ...props.visible.map((asset) => ({
     id: asset.id,
     filename: asset.filename,
     kindLabel: rowKind(asset),
     coverUrl: asset.coverUrl,
     icon: kindIcon(asset.kind),
     modified: modifiedLabel(asset.createdAt),
+    isMain: asset.isMain,
+    working: previewWorking(asset) ? (asset.previewState === "processing" ? ("processing" as const) : ("pending" as const)) : null,
   })),
-);
+]);
 
 const sortLabel = computed(() => {
   if (props.sort === "old") {
@@ -167,6 +189,10 @@ function onDrop(event: DragEvent): void {
 function rowKind(asset: ProjectAssetView): string {
   const label = kindLabel(asset.kind);
 
+  if (previewWorking(asset)) {
+    return `${label} · ${asset.previewState === "processing" ? "making preview" : "queued"}`;
+  }
+
   if ((asset.kind === "broll" || asset.kind === "audio") && asset.durationSeconds != null) {
     return `${label} · ${formatTimestamp(asset.durationSeconds)}`;
   }
@@ -208,6 +234,10 @@ function modifiedLabel(iso: string): string {
 
 function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
   const target = event.target;
+
+  if (row.original.working === "upload") {
+    return;
+  }
 
   if (target instanceof Element && (target.closest("[data-asset-remove]") || target.closest("[data-asset-select]"))) {
     return;
@@ -442,6 +472,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           <template #mark-cell="{ row }">
             <span class="flex size-4 items-center justify-center" data-asset-select @click.stop>
               <UCheckbox
+                v-if="row.original.working !== 'upload'"
                 :model-value="picked.includes(row.original.id)"
                 color="neutral"
                 size="sm"
@@ -452,12 +483,13 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
             </span>
           </template>
           <template #filename-cell="{ row }">
-            <div class="flex min-w-0 items-center">
-              <span class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#1c1c1c]">
+            <div class="flex min-w-0 items-center" :data-row-working="row.original.working ?? undefined">
+              <span class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[#1c1c1c]">
                 <img v-if="row.original.coverUrl" :src="row.original.coverUrl" alt="" class="size-full object-cover" />
                 <UIcon v-else :name="row.original.icon" class="size-3.5 text-[#737373]" />
               </span>
               <span class="ms-2.5 truncate font-medium text-[#fafafa]">{{ row.original.filename }}</span>
+              <span v-if="row.original.isMain" class="ms-2 flex h-4 shrink-0 items-center rounded bg-[#fafafa] px-1 text-[10px] font-semibold text-[#0a0a0a]">Main</span>
             </div>
           </template>
           <template #kindLabel-cell="{ row }">
@@ -468,6 +500,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           </template>
           <template #remove-cell="{ row }">
             <UButton
+              v-if="row.original.working !== 'upload'"
               type="button"
               icon="i-lucide-trash-2"
               label="Remove"
@@ -499,7 +532,23 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           <span class="text-xs text-[#737373]">Clips, music, logos</span>
         </div>
         <div
-          v-for="(ghost, index) in assets.length === 0 ? ghosts : []"
+          v-for="upload in uploads ?? []"
+          :key="`upload-${upload.id}`"
+          class="flex min-w-0 flex-col gap-1"
+          role="status"
+          :aria-label="`Uploading ${upload.filename}, ${upload.percent}%`"
+        >
+          <span class="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] bg-[#1c1c1c]">
+            <PreviewRing />
+            <UIcon :name="kindIcon(upload.kind)" class="size-4 text-[#525252]" />
+            <span class="text-[11px] font-medium text-[#a3a3a3] tabular-nums">
+              {{ upload.percent >= 100 ? "Finishing" : `${upload.percent}%` }}
+            </span>
+          </span>
+          <span class="truncate px-0.5 text-[11px] text-[#737373]">{{ upload.filename }}</span>
+        </div>
+        <div
+          v-for="(ghost, index) in assets.length === 0 && !(uploads?.length) ? ghosts : []"
           :key="`ghost-${index}`"
           class="hidden min-w-0 flex-col gap-1 md:flex"
           :style="{ opacity: ghost.opacity }"
@@ -521,9 +570,16 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
             class="relative flex aspect-square items-center justify-center overflow-hidden rounded-[10px] bg-[#1c1c1c]"
             :class="picked.includes(asset.id) ? 'shadow-[0_0_0_2px_#6a78ff]' : undefined"
           >
-            <img v-if="asset.coverUrl" :src="asset.coverUrl" :alt="asset.filename" class="absolute inset-0 size-full object-cover" />
-            <UIcon v-else :name="kindIcon(asset.kind)" class="size-4 text-[#404040]" />
+            <img v-if="asset.coverUrl" :src="asset.coverUrl" :alt="asset.filename" class="tile-cover absolute inset-0 size-full object-cover" />
+            <span v-else class="flex flex-col items-center gap-1">
+              <UIcon :name="kindIcon(asset.kind)" class="size-4" :class="previewWorking(asset) ? 'text-[#525252]' : 'text-[#404040]'" />
+              <span v-if="previewWorking(asset)" class="text-[11px] font-medium text-[#a3a3a3]">
+                {{ asset.previewState === "processing" ? "Making preview" : "Queued" }}
+              </span>
+            </span>
+            <PreviewRing v-if="previewWorking(asset)" :dim="asset.previewState === 'pending'" />
             <span class="absolute bottom-1 left-1 flex h-4 items-center rounded bg-black/65 px-1 text-[10px] font-semibold">{{ asset.badge }}</span>
+            <span v-if="asset.isMain" class="absolute top-1 left-1 flex h-4 items-center rounded bg-[#fafafa] px-1 text-[10px] font-semibold text-[#0a0a0a]">Main</span>
             <span v-if="asset.used && !selecting" class="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#6a78ff]" />
             <span
               v-if="selecting"
@@ -541,6 +597,46 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
 </template>
 
 <style>
+/* Cover fades in when the preview lands (tile was showing the edge trace). */
+.tile-cover {
+  animation: tile-cover-in 0.5s ease-out;
+}
+
+@keyframes tile-cover-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* List mode: a bright segment runs along the bottom edge of rows still uploading or processing. */
+.asset-table tbody tr:has([data-row-working]) {
+  background-image: linear-gradient(90deg, transparent, #6a78ff 45%, #c7cdff 55%, transparent);
+  background-size: 40% 1.5px;
+  background-repeat: no-repeat;
+  background-position: -100% 100%;
+  animation:
+    upload-row-in 320ms ease,
+    row-trace 1.6s linear infinite;
+}
+
+.asset-table tbody tr:has([data-row-working="pending"]) {
+  animation:
+    upload-row-in 320ms ease,
+    row-trace 2.6s linear infinite;
+}
+
+@keyframes row-trace {
+  to {
+    background-position: 200% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asset-table tbody tr:has([data-row-working]) {
+    animation: row-trace 6s linear infinite;
+  }
+}
+
 .asset-table tbody tr {
   animation: upload-row-in 320ms ease;
 }
