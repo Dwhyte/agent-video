@@ -6,7 +6,11 @@ import type { ActiveRound } from "~/features/review/player";
 const props = defineProps<{
   active: ActiveRound | null;
   variant: "inline" | "chip";
+  /** No agent picked for this project. Shown only while nothing is in flight. */
+  noAgent?: boolean;
 }>();
+
+const emit = defineEmits<{ pick: [] }>();
 
 const chip = computed(() => batchChip(props.active?.status ?? null));
 
@@ -71,4 +75,14 @@ const line = computed(() => {
       <span class="tabular-nums" :class="chip.tone === 'working' ? 'text-[#facc15]' : chip.tone === 'failed' ? 'text-[#f87171]' : 'text-[#a3a3a3]'">{{ chip.text }}</span>
     </div>
   </template>
+  <button
+    v-else-if="noAgent"
+    type="button"
+    class="flex shrink-0 items-center gap-[7px] text-xs"
+    :class="variant === 'chip' ? 'h-[26px] rounded-full bg-[#141414] pr-2.5 pl-2' : 'h-7 rounded-chrome px-2 text-[#a3a3a3] hover:bg-[#141414] hover:text-[#fafafa]'"
+    @click="emit('pick')"
+  >
+    <span class="size-[7px] rounded-full bg-[#facc15]" />
+    No agent
+  </button>
 </template>

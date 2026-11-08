@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import IconifyIcon from "~/components/IconifyIcon.vue";
 import Composer, { type ComposerScope } from "~/components/player/Composer.vue";
 import NextBatchTray from "~/components/player/NextBatchTray.vue";
+import PlayerAgentPicker from "~/components/player/PlayerAgentPicker.vue";
+import PlayerSetup from "~/components/player/PlayerSetup.vue";
+import PlayerThreadSheet from "~/components/player/PlayerThreadSheet.vue";
 import PlayerScrubber from "~/components/player/PlayerScrubber.vue";
 import PlayerStatus from "~/components/player/PlayerStatus.vue";
 import PlayerVideo from "~/components/player/PlayerVideo.vue";
@@ -11,13 +15,14 @@ import {
   useDisputeReviewReply,
   useSendReviewNotes,
   useSetNotePreferences,
+  useSetProjectAgent,
 } from "~/features/review/mutations";
 import { agentChatUrl, buildPlayer, scrubberDots, type PlayerVersion } from "~/features/review/player";
 import { relativeUpdated } from "~/features/review/projectPage";
 import { useProjectReview } from "~/features/review/queries";
 import { formatTimestamp } from "~/lib/mediaPreview";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
-import { workspaceHome, workspaceProject } from "#shared/workspacePaths";
+import { workspaceConnections, workspaceHome, workspaceProject } from "#shared/workspacePaths";
 
 const props = defineProps<{
   projectId: string;
@@ -32,10 +37,12 @@ const deleteNote = useDeleteReviewNote();
 const sendNotes = useSendReviewNotes();
 const setPreferences = useSetNotePreferences();
 const dispute = useDisputeReviewReply();
+const setAgent = useSetProjectAgent();
 
 const model = computed(() => (review.value ? buildPlayer(review.value) : null));
 const homeTo = computed(() => workspaceHome(props.workspace));
 const projectTo = computed(() => workspaceProject(props.workspace, props.projectId));
+const connectionsTo = computed(() => workspaceConnections(props.workspace));
 
 // ---- Layout -------------------------------------------------------------------------------
 const desktop = ref(true);
@@ -51,8 +58,24 @@ onMounted(() => {
 });
 onBeforeUnmount(() => media?.removeEventListener("change", syncDesktop));
 
-/** Phone: the thread sheet can drop to a one-line peek so the video gets the screen. */
+/** Phone: the thread sheet (a Nuxt UI Drawer) can drop to a one-line peek so the video gets the screen. */
 const sheetDown = ref(false);
+const sheetHeight = ref(0);
+const viewportHeight = ref(844);
+const PHONE_BAR_PX = 42;
+const syncViewport = (): void => {
+  viewportHeight.value = window.innerHeight;
+};
+
+onMounted(() => {
+  syncViewport();
+  window.addEventListener("resize", syncViewport);
+});
+onBeforeUnmount(() => window.removeEventListener("resize", syncViewport));
+
+/** With the sheet up, the player keeps 380px (or about half a short screen). */
+const sheetUpHeight = computed(() => viewportHeight.value - PHONE_BAR_PX - Math.min(380, viewportHeight.value * 0.48));
+const phonePlayerHeight = computed(() => Math.max(160, viewportHeight.value - PHONE_BAR_PX - sheetHeight.value));
 
 // ---- Which version is playing -------------------------------------------------------------
 const playingId = ref<string | null>(props.takeId);
@@ -138,25 +161,87 @@ const versionLine = computed(() => {
   return `${version.label} · ${relativeUpdated(version.createdAt)}`;
 });
 
-const peek = computed(() => {
+const peek = computed<{ icon: string; title: string; sub: string; pick: boolean }>(() => {
   const round = active.value;
+  const waiting = queue.value.length;
+
+  if (needsAgent.value) {
+    return waiting
+      ? { icon: "i-lucide-message-square-plus", title: `${waiting === 1 ? "1 note" : `${waiting} notes`} waiting`, sub: "Pick who edits them.", pick: true }
+      : { icon: "i-lucide-message-square-plus", title: "No notes yet", sub: "Add notes now, pick who edits after.", pick: true };
+  }
 
   if (round?.status.stage === "working") {
-    return `Working on ${round.status.notesTotal} ${round.status.notesTotal === 1 ? "note" : "notes"} · ${round.status.stepsDone} of ${round.status.stepsTotal} done`;
+    return { icon: "", title: `Working on ${round.status.notesTotal} ${round.status.notesTotal === 1 ? "note" : "notes"} · ${round.status.stepsDone} of ${round.status.stepsTotal} done`, sub: "", pick: false };
   }
 
   if (round?.status.stage === "waiting") {
-    return `Waiting for ${round.agent.name} to pick up`;
+    return { icon: "", title: `Waiting for ${round.agent.name} to pick up`, sub: "", pick: false };
   }
 
   if (round?.status.stage === "failed") {
-    return `Couldn't reach ${round.agent.name}`;
+    return { icon: "", title: `Couldn't reach ${round.agent.name}`, sub: "", pick: false };
   }
 
   const reply = [...(model.value?.thread ?? [])].reverse().find((item) => item.kind === "reply");
 
-  return reply?.kind === "reply" ? reply.text : "No notes yet";
+  if (reply?.kind === "reply") {
+    return { icon: "", title: reply.text, sub: "", pick: false };
+  }
+
+  return waiting
+    ? { icon: "i-lucide-message-square-plus", title: `${waiting === 1 ? "1 note" : `${waiting} notes`} in the first batch`, sub: "Send them when you're ready.", pick: false }
+    : { icon: "i-lucide-message-square-plus", title: "No notes yet", sub: `Add notes, then send them to ${agentName.value}.`, pick: false };
 });
+
+// ---- Agent pick (notes never need one; sending does) ---------------------------------------
+const needsAgent = computed(() => Boolean(model.value && !model.value.agent));
+const thread = ref<InstanceType<typeof ThreadList> | null>(null);
+const picking = ref<string | null>(null);
+const firstRound = computed(() => (model.value?.rounds.length ?? 0) === 0);
+const showSetup = computed(() => needsAgent.value || (firstRound.value && queue.value.length === 0));
+const onLabel = computed(() => (playing.value?.isOriginal ? "the original" : (playing.value?.label ?? "this version")));
+const nextLabel = computed(() => `V${(model.value?.versions.filter((version) => !version.isOriginal).length ?? 0) + 1}`);
+
+const pickerOpen = ref(false);
+
+function showPicker(): void {
+  pickerOpen.value = true;
+}
+
+/**
+ * Sets the project's agent. From the Pick agent drawer, notes already waiting go out with it,
+ * since that drawer says "Send N notes to…".
+ */
+async function chooseAgent(connectionId: string, sendWaiting = false): Promise<void> {
+  picking.value = connectionId;
+  const waiting = queue.value.map((note) => note.takeId);
+  const name = model.value?.connections.find((item) => item.id === connectionId)?.name ?? "Your agent";
+
+  try {
+    await setAgent.mutateAsync({ projectId: props.projectId, connectionId });
+  } catch (caught) {
+    picking.value = null;
+    fail(caught, "Couldn't pick that agent. Try again.");
+    return;
+  }
+
+  try {
+    if (sendWaiting && waiting.length > 0) {
+      await sendTakes(waiting);
+      showSnackbar(`Sent to ${name}.`, "success");
+    } else {
+      showSnackbar(waiting.length ? `${name} gets your notes. Send them when you're ready.` : `${name} gets your notes.`, "success");
+    }
+
+    pickerOpen.value = false;
+  } catch (caught) {
+    pickerOpen.value = false;
+    fail(caught, `${name} is set, but the notes didn't send. Try again.`);
+  } finally {
+    picking.value = null;
+  }
+}
 
 // ---- Notes --------------------------------------------------------------------------------
 const draft = ref("");
@@ -203,7 +288,7 @@ async function submit(payload: { text: string; scope: ComposerScope; now: boolea
     draft.value = "";
 
     // Immediate mode already sent it on the server.
-    if (payload.now && sendMode.value === "batch") {
+    if (payload.now && sendMode.value === "batch" && !needsAgent.value) {
       await sendTakes([takeId]);
     }
   } catch (caught) {
@@ -327,7 +412,7 @@ const missing = computed(() => isNotFoundError(error.value));
         <NuxtLink :to="projectTo" class="truncate font-semibold text-[#fafafa] no-underline">{{ model?.name ?? "Project" }}</NuxtLink>
       </nav>
       <div class="flex-1" />
-      <PlayerStatus :active="active" variant="inline" />
+      <PlayerStatus :active="active" variant="inline" :no-agent="needsAgent" @pick="showPicker" />
     </header>
 
     <!-- Phone bar (4b / 4c) -->
@@ -339,7 +424,7 @@ const missing = computed(() => isNotFoundError(error.value));
         <span class="truncate text-sm font-semibold">{{ model?.name ?? "Project" }}</span>
         <span class="truncate text-xs text-[#a3a3a3]">{{ versionLine }}</span>
       </div>
-      <PlayerStatus :active="active" variant="chip" />
+      <PlayerStatus :active="active" variant="chip" :no-agent="needsAgent" @pick="showPicker" />
     </header>
     <div class="relative mx-4 h-0.5 shrink-0 rounded-[1px] lg:hidden" :class="working ? 'bg-[#1f1f1f]' : 'bg-transparent'">
       <span v-if="working" class="absolute inset-y-0 left-0 rounded-[1px] bg-[#facc15] transition-[width] duration-500" :style="{ width: `${(active?.status.progress ?? 0) * 100}%` }" />
@@ -352,8 +437,8 @@ const missing = computed(() => isNotFoundError(error.value));
     <div v-else class="flex min-h-0 flex-1 flex-col lg:flex-row">
       <!-- Player -->
       <section
-        class="flex min-h-0 flex-col items-center gap-2 px-4 pt-1 lg:w-[560px] lg:flex-none lg:items-stretch lg:gap-2.5 lg:bg-[#050505] lg:px-5 lg:pt-3 lg:pb-2.5"
-        :class="sheetDown || desktop ? 'flex-1' : 'h-[min(380px,48svh)] flex-none'"
+        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:w-[560px] lg:items-stretch lg:gap-2.5 lg:bg-[#050505] lg:px-5 lg:pt-3 lg:pb-2.5"
+        :style="desktop ? undefined : { height: `${phonePlayerHeight}px` }"
       >
         <div class="hidden items-center gap-2 lg:flex">
           <span class="flex h-[26px] items-center rounded-[7px] bg-[#fafafa] px-2.5 text-xs font-bold text-[#0a0a0a]">{{ playing?.label }}</span>
@@ -386,7 +471,8 @@ const missing = computed(() => isNotFoundError(error.value));
           <PlayerScrubber :current-time="currentTime" :duration="duration" :dots="dots" @seek="seek" />
           <div class="flex items-center gap-3.5 text-xs text-[#a3a3a3]">
             <button type="button" :aria-label="isPlaying ? 'Pause' : 'Play'" class="text-[#fafafa]" @click="video?.toggle()">
-              <UIcon :name="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'" class="size-[17px]" />
+              <UIcon v-if="isPlaying" name="i-lucide-pause" class="size-[17px]" />
+              <IconifyIcon v-else name="andrsrxn:play" class="size-[18px]" />
             </button>
             <span class="tabular-nums"><span class="text-[#fafafa]">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
             <div class="flex-1" />
@@ -408,54 +494,80 @@ const missing = computed(() => isNotFoundError(error.value));
         </div>
       </section>
 
-      <!-- Thread: a column on desktop, a sheet on the phone -->
-      <section
-        class="flex min-h-0 flex-col rounded-t-[16px] bg-[#111111] shadow-[inset_0_1px_0_#262626] lg:flex-1 lg:rounded-none lg:border-l lg:border-[#1c1c1c] lg:bg-transparent lg:shadow-none"
-        :class="sheetDown && !desktop ? 'flex-none' : 'flex-1'"
+      <!-- Thread: a column on desktop, a Nuxt UI Drawer on the phone -->
+      <PlayerThreadSheet
+        v-model:down="sheetDown"
+        :desktop="desktop"
+        :up-height="sheetUpHeight"
+        @height="sheetHeight = $event"
       >
-        <button
-          type="button"
-          class="flex w-full justify-center pt-2 pb-1.5 lg:hidden"
-          :aria-label="sheetDown ? 'Show the thread' : 'Hide the thread'"
-          @click="sheetDown = !sheetDown"
-        >
-          <span class="h-1 w-9 rounded-[2px] bg-[#404040]" />
-        </button>
-        <button
-          v-if="sheetDown && !desktop"
-          type="button"
-          class="mx-3 mb-2.5 flex min-h-11 items-center gap-2.5 text-left"
-          @click="sheetDown = false"
-        >
-          <span class="min-w-0 flex-1 truncate text-[13px] text-[#d4d4d4]">{{ peek }}</span>
-          <UIcon name="i-lucide-chevron-up" class="size-[15px] text-[#737373]" />
-        </button>
+        <template #peek>
+          <div class="mx-3 flex h-full items-center gap-2.5">
+            <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left" @click="sheetDown = false">
+              <UIcon v-if="peek.icon" :name="peek.icon" class="size-4 shrink-0 text-[#a3a3a3]" />
+              <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
+                <span class="truncate text-[13px]" :class="peek.sub ? 'font-medium text-[#fafafa]' : 'text-[#d4d4d4]'">{{ peek.title }}</span>
+                <span v-if="peek.sub" class="truncate text-xs text-[#737373]">{{ peek.sub }}</span>
+              </span>
+              <UIcon v-if="!peek.pick" name="i-lucide-chevron-up" class="size-[15px] text-[#737373]" />
+            </button>
+            <button
+              v-if="peek.pick"
+              type="button"
+              class="flex h-9 shrink-0 items-center rounded-full bg-[#262626] px-3 text-xs font-semibold text-[#fafafa] hover:bg-[#333333]"
+              @click="showPicker"
+            >
+              Pick agent
+            </button>
+          </div>
+        </template>
 
-        <ThreadList
-          v-show="!sheetDown || desktop"
-          :items="model.thread"
-          :playing-id="playing?.id ?? null"
-          :disputing="disputing"
-          :retrying="retrying"
-          @play="play"
-          @seek="seek"
-          @dispute="sendBack"
-          @copy="copyHandoff"
-          @retry="retry"
-        />
+        <template #thread>
+          <ThreadList
+            ref="thread"
+            :items="model.thread"
+            :playing-id="playing?.id ?? null"
+            :disputing="disputing"
+            :retrying="retrying"
+            @play="play"
+            @seek="seek"
+            @dispute="sendBack"
+            @copy="copyHandoff"
+            @retry="retry"
+          >
+            <PlayerSetup
+              v-if="showSetup"
+              :needs-agent="needsAgent"
+              :connections="model.connections"
+              :connections-to="connectionsTo"
+              :on-label="onLabel"
+              :next-label="nextLabel"
+              :queue="queue"
+              :picking="picking"
+              :removing="removing"
+              @pick="chooseAgent"
+              @remove="removeNote"
+              @seek="seek"
+            />
+          </ThreadList>
+        </template>
 
-        <div class="flex w-full flex-col lg:mx-auto lg:max-w-[760px] lg:gap-2.5 lg:px-7 lg:pb-3.5">
+        <template #bottom>
+          <!-- Sheet down with no agent: the peek already says "N notes waiting · Pick agent". -->
           <NextBatchTray
-            v-if="queue.length > 0"
+            v-if="queue.length > 0 && !(needsAgent && sheetDown && !desktop)"
             :queue="queue"
             :agent-name="agentName"
             :sending="sending"
             :removing="removing"
+            :first="firstRound"
+            :needs-agent="needsAgent"
             @send="sendBatch"
+            @pick="showPicker"
             @remove="removeNote"
             @seek="seek"
           />
-          <div v-else class="hidden flex-wrap gap-1.5 lg:flex">
+          <div v-else-if="!showSetup && desktop" class="flex flex-wrap gap-1.5">
             <button
               v-for="label in suggestions"
               :key="label"
@@ -474,12 +586,36 @@ const missing = computed(() => isNotFoundError(error.value));
             :busy="posting"
             :compact="!desktop"
             :agent-name="agentName"
+            :can-send="!needsAgent"
             @update:send-mode="changeMode"
             @submit="submit"
             @focus="pauseForNote"
           />
-        </div>
-      </section>
+        </template>
+      </PlayerThreadSheet>
+
+      <PlayerAgentPicker
+        v-model:open="pickerOpen"
+        :desktop="desktop"
+        :connections="model.connections"
+        :connections-to="connectionsTo"
+        :count="queue.length"
+        :picking="picking"
+        @choose="chooseAgent($event, true)"
+      />
     </div>
   </div>
 </template>
+
+<style>
+/* Follow the drawer: Vaul animates snaps with this curve over 0.5s. */
+.player-pane {
+  transition: height 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (min-width: 1024px) {
+  .player-pane {
+    transition: none;
+  }
+}
+</style>

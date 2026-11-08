@@ -11,6 +11,8 @@ const props = defineProps<{
   busy: boolean;
   compact: boolean;
   agentName: string;
+  /** False until an agent is picked: notes still save, they just can't go out. */
+  canSend?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,7 +27,7 @@ const pickerOpen = ref(false);
 const at = computed(() => formatTimestamp(props.time));
 const hasText = computed(() => draft.value.trim().length > 0);
 const batch = computed(() => props.sendMode === "batch");
-const showNow = computed(() => scope.value === "reel" && batch.value && hasText.value);
+const showNow = computed(() => props.canSend !== false && scope.value === "reel" && batch.value && hasText.value);
 const placeholder = computed(() => {
   if (scope.value === "reel") {
     return props.compact ? "Change for the whole reel…" : "What should change overall?";

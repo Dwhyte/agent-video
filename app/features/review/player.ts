@@ -81,6 +81,7 @@ export type PlayerModel = {
   sendMode: "batch" | "immediate";
   checks: Check[];
   rounds: Round[];
+  connections: ProjectReview["connections"];
 };
 
 function asDate(value: string | Date): Date {
@@ -273,6 +274,7 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
     sendMode: review.noteSendMode,
     checks: review.checks,
     rounds: review.rounds,
+    connections: review.connections,
   };
 }
 

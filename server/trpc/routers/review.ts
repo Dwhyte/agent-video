@@ -18,7 +18,9 @@ export const reviewRouter = router({
   createNote: protectedProcedure.input(z.object({ takeId: id, timeSeconds: z.number().finite().nonnegative(), text })).mutation(({ ctx, input }) => withTrpcError(async () => {
     const note = await createNote(ctx.userId, input)
     const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { noteSendMode: true } })
-    if (user.noteSendMode === 'immediate') await sendProjectNotes(ctx.userId, input.takeId)
+    // Notes never need an agent. Without one, an immediate-mode note waits in the first batch.
+    const project = await prisma.project.findFirst({ where: { reels: { some: { takes: { some: { id: input.takeId } } } } }, select: { agentConnectionId: true } })
+    if (user.noteSendMode === 'immediate' && project?.agentConnectionId) await sendProjectNotes(ctx.userId, input.takeId)
     return note
   })),
   editNote: protectedProcedure.input(z.object({ checkId: id, text })).mutation(({ ctx, input }) => withTrpcError(() => editNote(ctx.userId, input.checkId, input.text))),

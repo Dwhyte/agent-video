@@ -7,10 +7,15 @@ const props = defineProps<{
   agentName: string;
   sending: boolean;
   removing: string | null;
+  /** No round has gone out yet. */
+  first: boolean;
+  /** No agent picked: the notes wait and the button picks one instead of sending. */
+  needsAgent: boolean;
 }>();
 
 const emit = defineEmits<{
   send: [];
+  pick: [];
   remove: [checkId: string];
   seek: [seconds: number];
 }>();
@@ -24,7 +29,21 @@ const sendLabel = computed(() => `Send ${countLabel.value} to ${props.agentName}
 
 <template>
   <div class="mx-3 mb-2 flex flex-col gap-2 border-t border-[#222222] pt-2.5 pr-0.5 pl-1 lg:mx-0 lg:mb-0 lg:border-[#1c1c1c] lg:px-0.5 lg:pt-3 lg:pb-1">
-    <div class="flex items-center gap-2.5">
+    <div v-if="needsAgent" class="flex items-center gap-2.5">
+      <div class="flex min-w-0 flex-1 flex-col leading-[1.3]">
+        <span class="text-xs font-semibold whitespace-nowrap">{{ first ? "First batch" : "Next batch" }} · {{ countLabel }}</span>
+        <span class="truncate text-xs text-[#facc15]">Waiting for an agent</span>
+      </div>
+      <button
+        type="button"
+        class="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#fafafa] px-3.5 text-[13px] font-semibold text-[#0a0a0a] transition-colors hover:bg-[#e5e5e5] lg:h-8 lg:text-xs"
+        @click="emit('pick')"
+      >
+        <UIcon name="i-lucide-user-round" class="size-3.5" />
+        Pick agent
+      </button>
+    </div>
+    <div v-else class="flex items-center gap-2.5">
       <button
         type="button"
         class="flex min-w-0 flex-1 flex-col text-left leading-[1.3] lg:flex-row lg:items-center lg:gap-2"
@@ -32,7 +51,7 @@ const sendLabel = computed(() => `Send ${countLabel.value} to ${props.agentName}
         @click="open = !open"
       >
         <span class="flex items-center gap-2 text-xs font-semibold whitespace-nowrap">
-          Next batch · {{ countLabel }}
+          {{ first ? "First batch" : "Next batch" }} · {{ countLabel }}
           <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'" class="size-3.5 text-[#737373]" />
         </span>
         <span class="min-w-0 truncate text-xs text-[#a3a3a3] lg:text-[11px] lg:text-[#737373]">{{ open ? "Not sent yet" : summary }}</span>
@@ -50,7 +69,7 @@ const sendLabel = computed(() => `Send ${countLabel.value} to ${props.agentName}
         </button>
       </UTooltip>
     </div>
-    <div v-if="open" class="flex max-h-48 flex-col gap-1 overflow-y-auto">
+    <div v-if="open && !needsAgent" class="flex max-h-48 flex-col gap-1 overflow-y-auto">
       <div v-for="note in queue" :key="note.id" class="flex items-center gap-2.5">
         <button
           type="button"
