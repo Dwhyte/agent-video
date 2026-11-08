@@ -14,9 +14,15 @@ useAppShell();
 const { topBar, hydrateProjectView } = useAppChrome();
 const draft = useProjectDraftStore();
 
-const titleBar = computed(() =>
-  topBar.value?.kind === "title" || topBar.value?.kind === "project" ? topBar.value : null,
-);
+const titleBar = computed(() => {
+  const bar = topBar.value;
+
+  if (!bar || bar.kind === "hidden") {
+    return null;
+  }
+
+  return bar;
+});
 const projectPage = computed(() => topBar.value?.kind === "project");
 
 function leaveDraft(): void {

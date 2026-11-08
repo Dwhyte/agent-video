@@ -5,7 +5,7 @@ import grokLogo from '~/assets/images/agents/grok.svg?url';
 
 const props = defineProps<{
     kind: string;
-    size?: 'row' | 'header' | 'success';
+    size?: 'row' | 'header' | 'success' | 'tile' | 'well';
     surface?: 'dark' | 'light';
 }>();
 const logos: Record<string, { src: string; invert: boolean; name: string }> = {
@@ -16,7 +16,25 @@ const logos: Record<string, { src: string; invert: boolean; name: string }> = {
   grok_bot: { src: grokLogo, invert: true, name: 'Grok' },
 };
 const logo = computed(() => logos[props.kind]);
-const sizeClass = computed(() => (props.size === 'success' ? 'size-8 min-[960px]:size-[30px]' : props.size === 'header' ? 'size-6' : 'size-5'));
+const sizeClass = computed(() => {
+  if (props.size === 'success') {
+    return 'size-8 min-[960px]:size-[30px]';
+  }
+
+  if (props.size === 'header') {
+    return 'size-6';
+  }
+
+  if (props.size === 'tile') {
+    return 'size-4';
+  }
+
+  if (props.size === 'well') {
+    return 'size-[18px]';
+  }
+
+  return 'size-5';
+});
 </script>
 
 <template>

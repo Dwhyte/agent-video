@@ -1,58 +1,431 @@
 <script setup lang="ts">
+import type { AppTopBar } from "~/composables/useAppChrome";
+import ConnectionDrawer from "~/components/settings/ConnectionDrawer.vue";
+import SettingsAccount from "~/components/settings/SettingsAccount.vue";
+import SettingsConfirm from "~/components/settings/SettingsConfirm.vue";
+import SettingsConnections from "~/components/settings/SettingsConnections.vue";
+import { useDeleteAccount, useUpdateAccountName } from "~/features/account/mutations";
+import { useAccountSummary } from "~/features/account/queries";
 import { useLogout } from "~/features/auth/mutations";
 import { useMe } from "~/features/auth/queries";
+import { resolveMcpUrl } from "~/features/connections/endpoint";
+import { useIssueConnection, useRevokeConnection, useUpdateConnection } from "~/features/connections/mutations";
+import {
+  agentLabel,
+  apiKind,
+  usesKey,
+  type AgentChoice,
+  type ListedConnection,
+} from "~/features/connections/presentation";
+import { useConnections } from "~/features/connections/queries";
 
 definePageMeta({
   layout: "app",
   middleware: ["auth", "workspace"],
 });
 
-const { data: user } = useMe();
-const { mutateAsync: logout, isPending: isLoggingOut } = useLogout();
+type SettingsTab = "account" | "connections";
+type DrawerPurpose = "new" | "edit" | "instructions" | "reconnect";
+type DrawerPhase = "form" | "instructions";
 
-async function handleLogout(): Promise<void> {
-  await logout();
+type DrawerState = {
+  open: boolean;
+  purpose: DrawerPurpose;
+  phase: DrawerPhase;
+  connectionId: string | null;
+  tokenKind: string;
+  name: string;
+  note: string;
+  instructions: string | null;
+  reconnecting: boolean;
+  busy: boolean;
+  error: string;
+};
+
+const route = useRoute();
+const router = useRouter();
+const config = useRuntimeConfig();
+const { data: user } = useMe();
+const { data: summary } = useAccountSummary();
+const { data: connections, asyncStatus, refetch: refreshConnections } = useConnections();
+const { mutateAsync: logout, isPending: loggingOut } = useLogout();
+const updateName = useUpdateAccountName();
+const removeAccount = useDeleteAccount();
+const issue = useIssueConnection();
+const updateConnection = useUpdateConnection();
+const revoke = useRevokeConnection();
+
+const desktop = ref(true);
+const nameError = ref("");
+const deleteOpen = ref(false);
+const deleteError = ref("");
+const revokeId = ref<string | null>(null);
+const revokeError = ref("");
+const drawer = ref<DrawerState | null>(null);
+
+const tab = computed<SettingsTab>(() => (route.query.tab === "connections" ? "connections" : "account"));
+const endpointUrl = computed(() => resolveMcpUrl(String(config.public.siteUrl ?? ""), String(config.public.mcpUrl ?? "")));
+const listed = computed(() => connections.value ?? []);
+const revokeTarget = computed(() => listed.value.find((connection) => connection.id === revokeId.value) ?? null);
+const topBar = computed<AppTopBar>(() => ({
+  kind: "settings",
+  section: tab.value === "connections" ? "Connections" : "Account",
+  email: user.value?.email ?? "",
+}));
+const drawerOpen = computed({
+  get: () => drawer.value?.open ?? false,
+  set: (value: boolean) => {
+    if (drawer.value) {
+      drawer.value.open = value;
+    }
+  },
+});
+const revokeOpen = computed({
+  get: () => revokeTarget.value !== null,
+  set: (value: boolean) => {
+    if (!value) {
+      revokeId.value = null;
+      revokeError.value = "";
+    }
+  },
+});
+const deleteDescription = computed(() => {
+  const projects = summary.value?.projectCount ?? 0;
+  const versions = summary.value?.versionCount ?? 0;
+  const notes = summary.value?.noteCount ?? 0;
+  return `${countPhrase(projects, "project", "projects")}, ${countPhrase(versions, "version", "versions")} and ${countPhrase(notes, "note", "notes")} will be gone for good. Cancel any paid plan first.`;
+});
+const revokeDescription = computed(() => {
+  const label = agentLabel(revokeTarget.value?.kind ?? "grok");
+  return `${label} loses access to your projects right away. Notes it already finished stay. To use it again, you'll connect from scratch.`;
+});
+
+usePageTopBar(topBar);
+
+function countPhrase(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
 }
+
+function message(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+function setTab(next: SettingsTab): void {
+  void router.replace({ query: { ...route.query, tab: next } });
+}
+
+function blankDrawer(partial: Partial<DrawerState>): DrawerState {
+  return {
+    open: true,
+    purpose: "new",
+    phase: "form",
+    connectionId: null,
+    tokenKind: "claude",
+    name: "",
+    note: "",
+    instructions: null,
+    reconnecting: false,
+    busy: false,
+    error: "",
+    ...partial,
+  };
+}
+
+function fromConnection(connection: ListedConnection, purpose: DrawerPurpose, phase: DrawerPhase): DrawerState {
+  return blankDrawer({
+    purpose,
+    phase,
+    connectionId: connection.id,
+    tokenKind: connection.kind,
+    name: connection.name,
+    note: connection.note ?? "",
+  });
+}
+
+function openNew(): void {
+  drawer.value = blankDrawer({});
+}
+
+function openEdit(connection: ListedConnection): void {
+  drawer.value = fromConnection(connection, "edit", "form");
+}
+
+function openInstructions(connection: ListedConnection): void {
+  drawer.value = fromConnection(connection, "instructions", "instructions");
+}
+
+async function issueReplacement(connection: ListedConnection): Promise<void> {
+  if (!drawer.value) {
+    return;
+  }
+
+  drawer.value.busy = true;
+  drawer.value.error = "";
+  drawer.value.instructions = null;
+  drawer.value.reconnecting = true;
+
+  try {
+    const result = await issue.mutateAsync({
+      name: connection.name,
+      kind: apiKind(connection.kind),
+      note: connection.note ?? undefined,
+      replaces: connection.id,
+    });
+
+    if (!drawer.value) {
+      return;
+    }
+
+    drawer.value.connectionId = result.id;
+    drawer.value.instructions = result.instructions;
+    drawer.value.reconnecting = true;
+  } catch (error) {
+    if (drawer.value) {
+      drawer.value.error = message(error, "Could not reconnect.");
+    }
+  } finally {
+    if (drawer.value) {
+      drawer.value.busy = false;
+    }
+  }
+}
+
+function openReconnect(connection: ListedConnection): void {
+  drawer.value = fromConnection(connection, "reconnect", "instructions");
+
+  if (usesKey(connection.kind)) {
+    void issueReplacement(connection);
+  }
+}
+
+async function onContinue(draft: { kind: AgentChoice; name: string; note: string }): Promise<void> {
+  if (!drawer.value) {
+    return;
+  }
+
+  const name = draft.name.trim() || agentLabel(draft.kind);
+  drawer.value.tokenKind = draft.kind;
+  drawer.value.name = name;
+  drawer.value.note = draft.note.trim();
+  drawer.value.error = "";
+
+  if (draft.kind !== "codex") {
+    drawer.value.purpose = "instructions";
+    drawer.value.phase = "instructions";
+    drawer.value.instructions = null;
+    drawer.value.reconnecting = false;
+    return;
+  }
+
+  drawer.value.busy = true;
+
+  try {
+    const result = await issue.mutateAsync({
+      name,
+      kind: "chatgpt",
+      note: draft.note.trim() || undefined,
+    });
+
+    if (!drawer.value) {
+      return;
+    }
+
+    drawer.value.connectionId = result.id;
+    drawer.value.instructions = result.instructions;
+    drawer.value.reconnecting = result.reconnecting;
+    drawer.value.purpose = "instructions";
+    drawer.value.phase = "instructions";
+  } catch (error) {
+    if (drawer.value) {
+      drawer.value.error = message(error, "Could not create the connection.");
+    }
+  } finally {
+    if (drawer.value) {
+      drawer.value.busy = false;
+    }
+  }
+}
+
+async function onSave(draft: { name: string; note: string }): Promise<void> {
+  if (!drawer.value?.connectionId) {
+    return;
+  }
+
+  const name = draft.name.trim();
+
+  if (name === "") {
+    drawer.value.error = "Name is required.";
+    return;
+  }
+
+  drawer.value.busy = true;
+  drawer.value.error = "";
+
+  try {
+    await updateConnection.mutateAsync({
+      id: drawer.value.connectionId,
+      name,
+      note: draft.note.trim() || null,
+    });
+    drawer.value.open = false;
+  } catch (error) {
+    if (drawer.value) {
+      drawer.value.error = message(error, "Could not save the connection.");
+    }
+  } finally {
+    if (drawer.value) {
+      drawer.value.busy = false;
+    }
+  }
+}
+
+async function saveName(name: string): Promise<void> {
+  nameError.value = "";
+
+  try {
+    await updateName.mutateAsync(name);
+  } catch (error) {
+    nameError.value = message(error, "Could not save your name.");
+  }
+}
+
+async function confirmDelete(): Promise<void> {
+  deleteError.value = "";
+
+  try {
+    await removeAccount.mutateAsync();
+  } catch (error) {
+    deleteError.value = message(error, "Could not delete the account.");
+  }
+}
+
+async function confirmRevoke(): Promise<void> {
+  if (!revokeId.value) {
+    return;
+  }
+
+  revokeError.value = "";
+
+  try {
+    await revoke.mutateAsync(revokeId.value);
+    revokeId.value = null;
+  } catch (error) {
+    revokeError.value = message(error, "Could not revoke the connection.");
+  }
+}
+
+function onFocus(): void {
+  const state = drawer.value;
+
+  if (!state?.open || state.phase !== "instructions" || usesKey(state.tokenKind)) {
+    return;
+  }
+
+  void refreshConnections();
+}
+
+onMounted(() => {
+  const media = window.matchMedia("(min-width: 768px)");
+  const apply = (): void => {
+    desktop.value = media.matches;
+  };
+  apply();
+  media.addEventListener("change", apply);
+  window.addEventListener("focus", onFocus);
+  onScopeDispose(() => {
+    media.removeEventListener("change", apply);
+    window.removeEventListener("focus", onFocus);
+  });
+});
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-lg px-6 py-10">
-    <h1 class="text-2xl font-semibold text-[var(--ui-text-highlighted)]">
-      Settings
-    </h1>
-    <p class="mt-2 text-[var(--ui-text-muted)]">
-      Your account details
-    </p>
-
-    <UCard class="mt-6">
-      <div class="space-y-4">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-wide text-[var(--ui-text-muted)]">
-            Name
-          </p>
-          <p class="mt-1 text-[15px] font-medium text-[var(--ui-text-highlighted)]">
-            {{ user?.name ?? "—" }}
-          </p>
-        </div>
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-wide text-[var(--ui-text-muted)]">
-            Email
-          </p>
-          <p class="mt-1 text-[15px] font-medium text-[var(--ui-text-highlighted)]">
-            {{ user?.email ?? "—" }}
-          </p>
-        </div>
-      </div>
-    </UCard>
-
-    <UButton
-      class="mt-6"
-      color="error"
-      variant="soft"
-      :loading="isLoggingOut"
-      @click="handleLogout"
-    >
-      Sign out
-    </UButton>
+  <div class="absolute inset-0 flex flex-col overflow-hidden bg-[#0a0a0a] text-[#fafafa]">
+    <div class="flex flex-col gap-1 px-4 pt-2 md:gap-1.5 md:px-8 md:pt-14">
+      <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[22px] md:font-semibold">Settings</h1>
+      <p class="text-[13px] text-[#a3a3a3] md:hidden">{{ user?.email }}</p>
+      <p class="hidden text-[13px] text-[#a3a3a3] md:block">Your account and the agents that can open your projects.</p>
+    </div>
+    <div class="mt-3.5 flex gap-[22px] border-b border-[#1a1a1a] px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
+      <button
+        v-for="item in [
+          { id: 'account', label: 'Account', count: '' },
+          { id: 'connections', label: 'Connections', count: String(listed.length) },
+        ]"
+        :key="item.id"
+        type="button"
+        role="tab"
+        class="flex h-10 items-center gap-1.5 text-sm font-medium md:h-8"
+        :class="tab === item.id ? 'text-[#fafafa] shadow-[inset_0_-2px_0_#6a78ff]' : 'text-[#a3a3a3]'"
+        :aria-selected="tab === item.id"
+        @click="setTab(item.id as SettingsTab)"
+      >
+        {{ item.label }}
+        <span v-if="item.count !== ''" class="text-xs text-[#737373]">{{ item.count }}</span>
+      </button>
+    </div>
+    <SettingsAccount
+      v-if="tab === 'account'"
+      :name="user?.name ?? ''"
+      :email="user?.email ?? ''"
+      :avatar-url="user?.avatarUrl ?? null"
+      :projects-this-month="summary?.projectsThisMonth ?? 0"
+      :project-cap="summary?.projectCap ?? 5"
+      :agent-count="summary?.agentCount ?? 0"
+      :saving="updateName.isLoading.value"
+      :logging-out="loggingOut"
+      :name-error="nameError"
+      @save-name="saveName"
+      @logout="logout()"
+      @delete="deleteOpen = true"
+    />
+    <SettingsConnections
+      v-else
+      :connections="listed"
+      :loading="asyncStatus === 'loading' && connections == null"
+      @new="openNew"
+      @edit="openEdit"
+      @instructions="openInstructions"
+      @reconnect="openReconnect"
+      @revoke="revokeId = $event.id"
+    />
+    <ConnectionDrawer
+      v-if="drawer"
+      v-model:open="drawerOpen"
+      :desktop="desktop"
+      :purpose="drawer.purpose"
+      :phase="drawer.phase"
+      :token-kind="drawer.tokenKind"
+      :name="drawer.name"
+      :note="drawer.note"
+      :instructions="drawer.instructions"
+      :reconnecting="drawer.reconnecting"
+      :busy="drawer.busy"
+      :error="drawer.error"
+      :endpoint-url="endpointUrl"
+      @continue="onContinue"
+      @save="onSave"
+    />
+    <SettingsConfirm
+      v-model:open="deleteOpen"
+      title="Delete your account?"
+      :description="deleteDescription"
+      confirm-label="Delete forever"
+      phrase="DELETE"
+      :desktop="desktop"
+      :pending="removeAccount.isLoading.value"
+      :error="deleteError"
+      @confirm="confirmDelete"
+    />
+    <SettingsConfirm
+      v-model:open="revokeOpen"
+      :title="`Revoke ${revokeTarget?.name ?? 'this connection'}?`"
+      :description="revokeDescription"
+      confirm-label="Revoke"
+      :desktop="desktop"
+      :pending="revoke.isLoading.value"
+      :error="revokeError"
+      @confirm="confirmRevoke"
+    />
   </div>
 </template>

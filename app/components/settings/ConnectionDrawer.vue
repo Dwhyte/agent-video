@@ -1,0 +1,439 @@
+<script setup lang="ts">
+import AgentMark from "~/components/onboarding/AgentMark.vue";
+import {
+  agentLabel,
+  filterForKind,
+  methodLabel,
+  usesKey,
+  type AgentChoice,
+} from "~/features/connections/presentation";
+
+const open = defineModel<boolean>("open", { required: true });
+
+const props = defineProps<{
+  desktop: boolean;
+  purpose: "new" | "edit" | "instructions" | "reconnect";
+  phase: "form" | "instructions";
+  tokenKind: string;
+  name: string;
+  note: string;
+  instructions: string | null;
+  reconnecting: boolean;
+  busy: boolean;
+  error: string;
+  endpointUrl: string;
+}>();
+
+const emit = defineEmits<{
+  continue: [draft: { kind: AgentChoice; name: string; note: string }];
+  save: [draft: { name: string; note: string }];
+}>();
+
+const options: Array<{ id: AgentChoice; label: string }> = [
+  { id: "claude", label: "Claude" },
+  { id: "codex", label: "Codex" },
+  { id: "grok", label: "Grok" },
+];
+
+const kind = ref<AgentChoice>("claude");
+const draftName = ref("");
+const draftNote = ref("");
+const copied = ref(false);
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+const locked = computed(() => props.purpose === "edit");
+const shownKind = computed(() => (props.phase === "form" ? kind.value : props.tokenKind));
+const keyAgent = computed(() => usesKey(shownKind.value));
+const heading = computed(() => {
+  if (props.phase === "form") {
+    return props.purpose === "edit" ? "Edit connection" : "New connection";
+  }
+
+  if (props.purpose === "reconnect") {
+    return `Reconnect ${props.name || agentLabel(shownKind.value)}`;
+  }
+
+  return props.name || agentLabel(shownKind.value);
+});
+const subtitle = computed(() => {
+  if (props.phase === "form") {
+    return props.purpose === "edit"
+      ? "The agent can’t change. Revoke and add a new one instead."
+      : "Pick an agent. Setup steps come next.";
+  }
+
+  const label = agentLabel(shownKind.value);
+  return keyAgent.value ? `${label} · connects with a key` : `${label} · connects by signing in`;
+});
+const secret = computed(() => {
+  const text = props.instructions;
+
+  if (!text) {
+    return null;
+  }
+
+  return text.match(/Authorization\s*=\s*"Bearer\s+([^"]+)"/)?.[1]
+    ?? text.match(/Authorization:\s*Bearer\s+(\S+)/)?.[1]
+    ?? null;
+});
+const steps = computed(() => {
+  if (props.tokenKind === "grok_bot") {
+    return ["Replace the Grok Bot connector with the key below."];
+  }
+
+  if (shownKind.value === "codex" || shownKind.value === "chatgpt") {
+    return [
+      "Add this to ~/.codex/config.toml, or in Codex go to Settings → MCP servers → Add → Streamable HTTP.",
+      "Restart Codex. It shows as connected after its first call.",
+    ];
+  }
+
+  if (filterForKind(shownKind.value) === "grok") {
+    return [
+      "Go to grok.com/connectors → New Connector → Custom, and paste the server URL.",
+      "Sign in to Evie and click Allow. There are no keys to copy.",
+      "Custom connectors need a paid Grok plan.",
+    ];
+  }
+
+  return [
+    "In Claude, open Settings → Connectors → Add custom connector, and paste the server URL.",
+    "Choose “Sign in now” and “Use Claude’s published identity”. Leave request headers empty.",
+    "Sign in to Evie and click Allow. There are no keys to copy.",
+  ];
+});
+const infoNote = computed(() => {
+  if (props.phase !== "instructions") {
+    return "";
+  }
+
+  const label = agentLabel(shownKind.value);
+
+  if (props.purpose === "reconnect" || props.reconnecting) {
+    return keyAgent.value
+      ? `Evie made a new key. The old one stops working once ${label} uses this one.`
+      : `${label} will ask you to sign in to Evie again. Projects and notes stay as they are.`;
+  }
+
+  if (keyAgent.value && !secret.value) {
+    return "The key was only shown when it was made. Reconnect to get a new one.";
+  }
+
+  return "";
+});
+const codeLabel = computed(() => {
+  if (props.tokenKind === "grok_bot") {
+    return "Connector";
+  }
+
+  return keyAgent.value ? "~/.codex/config.toml" : "Server URL";
+});
+const codeText = computed(() => {
+  if (props.tokenKind === "grok_bot") {
+    return props.instructions || "The key was only shown when the connection was created.";
+  }
+
+  if (keyAgent.value) {
+    const token = secret.value ?? "evie_••••••••";
+    return `[mcp_servers.evie]\nenabled = true\nurl = "${props.endpointUrl}"\nhttp_headers = { Authorization = "Bearer ${token}" }`;
+  }
+
+  return props.endpointUrl || "Loading server URL…";
+});
+const copyLabel = computed(() => {
+  if (copied.value) {
+    return "Copied";
+  }
+
+  return keyAgent.value ? "Copy setup" : "Copy server URL";
+});
+const saveLabel = computed(() => (props.purpose === "edit" ? "Save" : "Continue"));
+
+watch(
+  () => [open.value, props.purpose, props.tokenKind, props.name, props.note] as const,
+  () => {
+    if (!open.value || props.phase !== "form") {
+      return;
+    }
+
+    kind.value = filterForKind(props.tokenKind);
+    draftName.value = props.name;
+    draftNote.value = props.note;
+    copied.value = false;
+  },
+  { immediate: true },
+);
+
+if (import.meta.client) {
+  watch(open, (value) => {
+    if (value) {
+      window.addEventListener("keydown", onKeydown);
+      return;
+    }
+
+    window.removeEventListener("keydown", onKeydown);
+  }, { immediate: true });
+}
+
+function selectKind(next: AgentChoice): void {
+  if (locked.value) {
+    return;
+  }
+
+  kind.value = next;
+}
+
+function submit(): void {
+  if (props.busy) {
+    return;
+  }
+
+  if (props.purpose === "edit") {
+    emit("save", { name: draftName.value, note: draftNote.value });
+    return;
+  }
+
+  emit("continue", { kind: kind.value, name: draftName.value, note: draftNote.value });
+}
+
+async function copy(): Promise<void> {
+  if (!codeText.value || codeText.value.startsWith("Loading")) {
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(codeText.value);
+    copied.value = true;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copied.value = false;
+    }, 1500);
+  } catch {
+    copied.value = false;
+  }
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    open.value = false;
+  }
+}
+
+onScopeDispose(() => {
+  window.removeEventListener("keydown", onKeydown);
+  clearTimeout(copyTimer);
+});
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="open" class="fixed inset-0 z-[80]">
+      <button type="button" class="absolute inset-0 bg-black/55" aria-label="Close" @click="open = false" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        :aria-label="heading"
+        class="absolute inset-x-0 top-14 bottom-0 flex flex-col gap-4 overflow-hidden rounded-t-[24px] bg-[#141414] px-4 pt-2 pb-[34px] shadow-[0_-1px_0_#2e2e2e] md:inset-auto md:top-2 md:right-2 md:bottom-2 md:w-[440px] md:gap-0 md:rounded-[14px] md:bg-[#111111] md:p-0 md:shadow-[inset_0_0_0_1px_#222222,-24px_0_60px_rgba(0,0,0,0.5)]"
+      >
+        <div class="mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[#404040] md:hidden" />
+        <header class="flex shrink-0 items-center gap-3 md:border-b md:border-[#1c1c1c] md:px-5 md:pt-5 md:pb-4">
+          <span
+            v-if="phase !== 'form'"
+            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#fafafa] md:size-8 md:rounded-[9px]"
+          >
+            <AgentMark :kind="shownKind" :size="desktop ? 'well' : 'row'" surface="light" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-[17px] leading-snug font-semibold md:text-[15px]">{{ heading }}</span>
+            <span class="block text-[13px] text-pretty text-[#737373] md:text-xs">{{ subtitle }}</span>
+          </span>
+          <button
+            type="button"
+            class="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#262626] text-[#fafafa] md:size-7 md:rounded-[8px] md:bg-[#1f1f1f] md:text-[#a3a3a3] md:hover:bg-[#262626] md:hover:text-[#fafafa]"
+            aria-label="Close"
+            @click="open = false"
+          >
+            <UIcon name="i-lucide-x" class="size-[18px] md:size-3.5" />
+          </button>
+        </header>
+
+        <div class="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto [scrollbar-width:none] md:gap-6 md:px-5 md:py-5">
+          <template v-if="phase === 'form'">
+            <div class="flex flex-col gap-2">
+              <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Agent</span>
+              <div class="flex flex-col gap-2 md:hidden">
+                <button
+                  v-for="option in options"
+                  :key="option.id"
+                  type="button"
+                  class="flex min-h-14 items-center gap-3 rounded-[12px] py-0 pr-3.5 pl-3 text-left"
+                  :class="kind === option.id ? 'shadow-[inset_0_0_0_2px_#6a78ff]' : 'shadow-[inset_0_0_0_1px_#222222]'"
+                  :style="locked && kind !== option.id ? { opacity: 0.35 } : undefined"
+                  :aria-pressed="kind === option.id"
+                  @click="selectKind(option.id)"
+                >
+                  <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[#fafafa]">
+                    <AgentMark :kind="option.id" size="well" surface="light" />
+                  </span>
+                  <span class="min-w-0 flex-1 font-medium">{{ option.label }}</span>
+                  <span class="text-[13px] text-[#737373]">{{ methodLabel(option.id) }}</span>
+                </button>
+              </div>
+              <div class="hidden grid-cols-3 gap-2 md:grid">
+                <button
+                  v-for="option in options"
+                  :key="`desk-${option.id}`"
+                  type="button"
+                  class="flex min-h-24 flex-col justify-between gap-3 rounded-[12px] p-3 text-left"
+                  :class="[
+                    kind === option.id ? 'shadow-[inset_0_0_0_2px_#6a78ff]' : 'shadow-[inset_0_0_0_1px_#222222]',
+                    locked ? 'cursor-default' : 'cursor-pointer',
+                  ]"
+                  :style="locked && kind !== option.id ? { opacity: 0.35 } : undefined"
+                  :aria-pressed="kind === option.id"
+                  @click="selectKind(option.id)"
+                >
+                  <span class="flex size-7 items-center justify-center rounded-[8px] bg-[#fafafa]">
+                    <AgentMark :kind="option.id" size="tile" surface="light" />
+                  </span>
+                  <span class="leading-snug">
+                    <span class="block font-medium">{{ option.label }}</span>
+                    <span class="block text-xs text-[#737373]">{{ methodLabel(option.id) }}</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <label class="flex flex-col gap-1.5">
+              <span class="flex items-baseline">
+                <span class="flex-1 text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Name</span>
+                <span class="text-xs text-[#525252]">Optional</span>
+              </span>
+              <input
+                v-model="draftName"
+                type="text"
+                :placeholder="agentLabel(kind)"
+                class="settings-panel-field h-11 px-3 text-[15px] md:h-[34px] md:px-2.5 md:text-[13px]"
+              />
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="flex items-baseline">
+                <span class="flex-1 text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Note</span>
+                <span class="text-xs text-[#525252]">Optional</span>
+              </span>
+              <textarea
+                v-model="draftNote"
+                rows="3"
+                placeholder="Like “Work laptop”"
+                class="settings-panel-field resize-none px-3 py-2.5 text-[15px] leading-snug md:px-2.5 md:py-2 md:text-[13px]"
+              />
+            </label>
+          </template>
+          <template v-else>
+            <p v-if="infoNote" class="flex gap-2 text-[13px] leading-normal text-[#facc15] md:text-xs">
+              <UIcon name="i-lucide-info" class="mt-px size-[15px] shrink-0 md:size-3.5" />
+              <span class="text-pretty">{{ infoNote }}</span>
+            </p>
+            <div class="flex flex-col">
+              <div v-for="(step, index) in steps" :key="step" class="flex gap-3.5 border-t border-[#1f1f1f] py-3 md:border-[#1a1a1a]">
+                <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333333] md:size-[22px] md:text-[11px]">
+                  {{ index + 1 }}
+                </span>
+                <span class="text-pretty text-[#d4d4d4]">{{ step }}</span>
+              </div>
+              <div class="border-t border-[#1f1f1f] md:border-[#1a1a1a]" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">{{ codeLabel }}</span>
+              <pre class="rounded-[12px] bg-[#0a0a0a] px-3.5 py-3 font-mono text-xs leading-[1.7] whitespace-pre-wrap break-all text-[#d4d4d4] shadow-[inset_0_0_0_1px_#222222] md:rounded-[10px]">{{ codeText }}</pre>
+            </div>
+          </template>
+          <p v-if="error" class="text-[13px] text-[#f87171]">{{ error }}</p>
+        </div>
+
+        <footer class="shrink-0 md:flex md:gap-2 md:border-t md:border-[#1c1c1c] md:px-5 md:py-4">
+          <button
+            v-if="phase === 'form'"
+            type="button"
+            class="settings-panel-primary h-12 w-full text-[15px] font-semibold md:h-9 md:w-auto md:flex-1 md:text-[13px]"
+            :disabled="busy"
+            @click="submit"
+          >
+            {{ busy ? "Working…" : saveLabel }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="settings-panel-primary inline-flex h-12 w-full items-center justify-center gap-2 text-[15px] font-semibold md:h-9 md:w-auto md:flex-1 md:text-[13px]"
+            @click="copy"
+          >
+            <UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-4 md:size-3.5" />
+            {{ copyLabel }}
+          </button>
+          <button type="button" class="settings-panel-quiet hidden h-9 px-4 text-[13px] font-medium md:inline-flex md:items-center" @click="open = false">
+            {{ phase === "form" ? "Cancel" : "Done" }}
+          </button>
+        </footer>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style>
+.settings-panel-field {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px !important;
+  background: transparent;
+  color: #fafafa;
+  box-shadow: inset 0 0 0 1px #262626 !important;
+  outline: none !important;
+}
+
+.settings-panel-field::placeholder {
+  color: #525252;
+}
+
+.settings-panel-field:focus,
+.settings-panel-field:focus-visible {
+  box-shadow: inset 0 0 0 1px #0011ff !important;
+}
+
+@media (min-width: 768px) {
+  .settings-panel-field {
+    border-radius: 8px !important;
+  }
+}
+
+button.settings-panel-primary {
+  border: 0;
+  border-radius: 12px !important;
+  background: #fafafa;
+  color: #0a0a0a;
+}
+
+button.settings-panel-primary:hover {
+  background: #ffffff;
+}
+
+button.settings-panel-primary:disabled {
+  opacity: 0.6;
+}
+
+@media (min-width: 768px) {
+  button.settings-panel-primary {
+    border-radius: 9px !important;
+  }
+}
+
+button.settings-panel-quiet {
+  border: 0;
+  border-radius: 9px !important;
+  background: #262626;
+  color: #fafafa;
+}
+
+button.settings-panel-quiet:hover {
+  background: #2e2e2e;
+}
+</style>

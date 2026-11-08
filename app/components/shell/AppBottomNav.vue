@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMe } from "~/features/auth/queries";
-import { isWorkspaceSection, workspaceConnections, workspaceHome } from "#shared/workspacePaths";
+import { isWorkspaceSection, workspaceConnections, workspaceHome, workspaceSettingsTab } from "#shared/workspacePaths";
 import { createMenuItems } from "~/composables/useAppChrome";
 
 const route = useRoute();
@@ -14,13 +14,16 @@ const initial = computed(() => {
 
 const slug = computed(() => user.value?.workspaceSlug ?? "");
 const homeTo = computed(() => (slug.value ? workspaceHome(slug.value) : "/"));
-const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/connections"));
+const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/settings?tab=connections"));
+const accountTo = computed(() => (slug.value ? workspaceSettingsTab(slug.value, "account") : "/settings?tab=account"));
 const projectsActive = computed(() =>
   slug.value !== ""
   && (isWorkspaceSection(route.path, slug.value, "home")
     || isWorkspaceSection(route.path, slug.value, "projects")),
 );
-const connectionsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "connections"));
+const onSettings = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "settings"));
+const connectionsActive = computed(() => onSettings.value && route.query.tab === "connections");
+const accountActive = computed(() => onSettings.value && route.query.tab !== "connections");
 
 const tabClass = "size-11 rounded-full! p-0";
 </script>
@@ -78,11 +81,19 @@ const tabClass = "size-11 rounded-full! p-0";
         :aria-current="connectionsActive ? 'page' : undefined"
         :class="[tabClass, connectionsActive ? 'text-default' : 'text-muted']"
       />
-      <span class="flex items-center justify-center" aria-label="Account">
-        <span class="flex size-7 items-center justify-center rounded-full bg-accented text-xs font-semibold text-default">
+      <NuxtLink
+        :to="accountTo"
+        aria-label="Account"
+        class="flex items-center justify-center"
+        :aria-current="accountActive ? 'page' : undefined"
+      >
+        <span
+          class="flex size-7 items-center justify-center rounded-full bg-accented text-xs font-semibold text-default"
+          :class="accountActive ? 'ring-2 ring-[#fafafa]' : undefined"
+        >
           {{ initial }}
         </span>
-      </span>
+      </NuxtLink>
     </div>
   </nav>
 

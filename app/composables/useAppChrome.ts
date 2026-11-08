@@ -75,6 +75,11 @@ export type AppTopBar =
       emptyAgent: string;
     }
   | {
+      kind: "settings";
+      section: "Account" | "Connections";
+      email: string;
+    }
+  | {
       kind: "hidden";
     };
 

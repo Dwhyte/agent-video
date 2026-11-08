@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { connectionInstructions, type ConnectionEndpoints } from '../../services/mcp/connectionInstructions'
-import { createMcpToken, listMcpTokens, revokeMcpToken } from '../../services/mcp/mcpTokenService'
+import { createMcpToken, listMcpTokens, revokeMcpToken, updateMcpToken } from '../../services/mcp/mcpTokenService'
 import { approveOauth, denyOauth, stashOauthPending } from '../../services/mcp/oauthExchange'
 import { withTrpcError } from '../mapServiceError'
 import { protectedProcedure, publicProcedure, router } from '../trpc'
@@ -53,6 +53,16 @@ export const mcpRouter = router({
           endpoints: siteEndpoints,
         }
       }),
+    ),
+
+  updateToken: protectedProcedure
+    .input(z.object({
+      id: z.string().min(1),
+      name: z.string().min(1).max(120),
+      note: z.string().max(500).nullable().optional(),
+    }))
+    .mutation(({ ctx, input }) =>
+      withTrpcError(async () => updateMcpToken(ctx.userId, input)),
     ),
 
   revokeToken: protectedProcedure

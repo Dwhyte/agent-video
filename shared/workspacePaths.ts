@@ -2,12 +2,16 @@ export function workspaceHome(slug: string): string {
   return `/${slug}/home`
 }
 
-export function workspaceConnections(slug: string): string {
-  return `/${slug}/connections`
-}
-
 export function workspaceSettings(slug: string): string {
   return `/${slug}/settings`
+}
+
+export function workspaceSettingsTab(slug: string, tab: 'account' | 'connections'): string {
+  return `${workspaceSettings(slug)}?tab=${tab}`
+}
+
+export function workspaceConnections(slug: string): string {
+  return workspaceSettingsTab(slug, 'connections')
 }
 
 export function workspaceTake(slug: string, takeId: string): string {

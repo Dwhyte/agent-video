@@ -95,6 +95,39 @@ export async function createMcpToken(
   }
 }
 
+export async function updateMcpToken(
+  userId: string,
+  input: { id: string; name: string; note?: string | null },
+): Promise<{ id: string; name: string; note: string | null }> {
+  const existing = await prisma.mcpToken.findFirst({
+    where: { id: input.id, userId, revokedAt: null },
+  })
+
+  if (!existing) {
+    throw new ServiceError('NOT_FOUND', 'Connection was not found.')
+  }
+
+  const name = input.name.trim()
+
+  if (name === '') {
+    throw new ServiceError('BAD_USER_INPUT', 'Name is required.')
+  }
+
+  const updated = await prisma.mcpToken.update({
+    where: { id: existing.id },
+    data: {
+      name,
+      note: input.note?.trim() || null,
+    },
+  })
+
+  return {
+    id: updated.id,
+    name: updated.name,
+    note: updated.note,
+  }
+}
+
 export async function revokeMcpToken(userId: string, tokenId: string): Promise<void> {
   const existing = await prisma.mcpToken.findFirst({
     where: { id: tokenId, userId, revokedAt: null },

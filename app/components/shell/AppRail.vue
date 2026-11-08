@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMe } from "~/features/auth/queries";
-import { isWorkspaceSection, workspaceConnections, workspaceHome, workspaceSettings } from "#shared/workspacePaths";
+import { isWorkspaceSection, workspaceHome, workspaceSettings } from "#shared/workspacePaths";
 
 const route = useRoute();
 const { data: user } = useMe();
@@ -13,14 +13,12 @@ const initial = computed(() => {
 
 const slug = computed(() => user.value?.workspaceSlug ?? "");
 const homeTo = computed(() => (slug.value ? workspaceHome(slug.value) : "/"));
-const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/connections"));
 const settingsTo = computed(() => (slug.value ? workspaceSettings(slug.value) : "/settings"));
 const projectsActive = computed(() =>
   slug.value !== ""
   && (isWorkspaceSection(route.path, slug.value, "home")
     || isWorkspaceSection(route.path, slug.value, "projects")),
 );
-const connectionsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "connections"));
 const settingsActive = computed(() => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "settings"));
 
 const iconButton = {
@@ -66,18 +64,6 @@ const iconButton = {
         size="xs"
         square
         aria-label="People"
-        :ui="iconButton"
-      />
-      <UButton
-        :to="connectionsTo"
-        icon="i-lucide-plug"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        square
-        aria-label="Connections"
-        :aria-current="connectionsActive ? 'page' : undefined"
-        :class="connectionsActive ? 'chrome-nav-on' : undefined"
         :ui="iconButton"
       />
     </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import AgentMark from "~/components/onboarding/AgentMark.vue";
 import type { AppTopBar, AppTopBarTitleTool } from "~/composables/useAppChrome";
 import { createMenuItems } from "~/composables/useAppChrome";
-import AgentMark from "~/components/onboarding/AgentMark.vue";
 
 const props = defineProps<{
   topBar: Exclude<AppTopBar, { kind: "hidden" }>;
@@ -44,7 +44,12 @@ onUnmounted(() => {
   window.removeEventListener("keydown", onWindowKeydown);
 });
 
-const tools = computed(() => new Set<AppTopBarTitleTool>(props.topBar.kind === "title" ? props.topBar.tools : []));
+const tools = computed(
+  () =>
+    new Set<AppTopBarTitleTool>(
+      props.topBar.kind === "title" ? props.topBar.tools : [],
+    ),
+);
 
 const menuItems = computed(() => [
   createMenuItems.map((item) => ({
@@ -59,16 +64,26 @@ const menuItems = computed(() => [
 <template>
   <header
     v-if="topBar.kind === 'project'"
-    class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-3 md:px-5"
+    class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] py-2 md:py-0 px-3 md:px-5"
   >
-    <NuxtLink :to="topBar.homeTo" aria-label="Back to projects" class="chrome-back rounded-chrome no-underline">
+    <NuxtLink
+      :to="topBar.homeTo"
+      aria-label="Back to projects"
+      class="chrome-back rounded-chrome no-underline"
+    >
       <UIcon name="i-lucide-arrow-left" class="size-4" />
     </NuxtLink>
-    <NuxtLink :to="topBar.homeTo" class="shrink-0 text-sm font-medium text-[#a3a3a3] no-underline hover:text-[#fafafa]">
+    <NuxtLink
+      :to="topBar.homeTo"
+      class="shrink-0 text-sm font-medium text-[#a3a3a3] no-underline hover:text-[#fafafa]"
+    >
       Projects
     </NuxtLink>
     <span class="text-sm text-[#525252]">/</span>
-    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-[#fafafa]">{{ topBar.name }}</span>
+    <span
+      class="min-w-0 flex-1 truncate text-sm font-semibold text-[#fafafa]"
+      >{{ topBar.name }}</span
+    >
     <UButton
       v-if="topBar.agent"
       type="button"
@@ -80,7 +95,9 @@ const menuItems = computed(() => [
       @click="requestProjectSettings"
     >
       <AgentMark :kind="topBar.agent.kind" size="row" />
-      <span class="hidden truncate font-medium text-[#d4d4d4] md:inline">{{ topBar.agent.name }}</span>
+      <span class="hidden truncate font-medium text-[#d4d4d4] md:inline">{{
+        topBar.agent.name
+      }}</span>
       <span class="hidden md:inline">{{ topBar.agent.detail }}</span>
     </UButton>
     <template v-else>
@@ -92,11 +109,27 @@ const menuItems = computed(() => [
       >
         <UIcon name="i-lucide-unplug" class="size-4" />
       </button>
-      <span class="hidden shrink-0 text-xs text-[#737373] md:inline">{{ topBar.emptyAgent }}</span>
+      <span class="hidden shrink-0 text-xs text-[#737373] md:inline">{{
+        topBar.emptyAgent
+      }}</span>
     </template>
   </header>
-  <header v-else class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5">
-    <h1 class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-[#fafafa]">
+  <header
+    v-else-if="topBar.kind === 'settings'"
+    class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-3 md:px-5"
+  >
+    <span class="shrink-0 text-sm font-medium text-[#a3a3a3]">Settings</span>
+    <span class="text-sm text-[#525252]">/</span>
+    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-[#fafafa]">{{ topBar.section }}</span>
+    <span class="hidden max-w-[40%] shrink-0 truncate text-xs text-[#737373] sm:inline">{{ topBar.email }}</span>
+  </header>
+  <header
+    v-else-if="topBar.kind === 'title'"
+    class="flex h-11 shrink-0 items-center gap-1.5 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5"
+  >
+    <h1
+      class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-[#fafafa]"
+    >
       {{ topBar.label }}
     </h1>
     <div
@@ -153,7 +186,9 @@ const menuItems = computed(() => [
         variant="ghost"
         size="xs"
         square
-        :aria-label="projectSort === 'updated' ? 'Sort by name' : 'Sort by last updated'"
+        :aria-label="
+          projectSort === 'updated' ? 'Sort by name' : 'Sort by last updated'
+        "
         class="chrome-tool rounded-chrome"
         :ui="{ leadingIcon: 'chrome-icon-14' }"
         @click="toggleProjectSort"
@@ -204,7 +239,10 @@ const menuItems = computed(() => [
           size="xs"
           icon="i-lucide-plus"
           class="chrome-on-light chrome-create rounded-chrome-none"
-          :ui="{ base: 'h-7 gap-[5px] ps-2.5 pe-2', leadingIcon: 'chrome-icon-14' }"
+          :ui="{
+            base: 'h-7 gap-[5px] ps-2.5 pe-2',
+            leadingIcon: 'chrome-icon-14',
+          }"
           @click="openNewProject"
         >
           New project
@@ -214,7 +252,8 @@ const menuItems = computed(() => [
           :items="menuItems"
           :content="{ align: 'end', side: 'bottom', sideOffset: 6 }"
           :ui="{
-            content: 'w-[300px] rounded-chrome-menu bg-[#141414] p-1.5 shadow-[inset_0_0_0_1px_#262626,0_16px_40px_rgba(0,0,0,0.6)] ring-0',
+            content:
+              'w-[300px] rounded-chrome-menu bg-[#141414] p-1.5 shadow-[inset_0_0_0_1px_#262626,0_16px_40px_rgba(0,0,0,0.6)] ring-0',
             viewport: 'divide-y-0',
             group: 'p-0',
             item: 'chrome-menu-item rounded-chrome text-[#fafafa] data-highlighted:bg-[#1f1f1f] before:rounded-chrome',
@@ -232,10 +271,15 @@ const menuItems = computed(() => [
             square
             aria-label="More ways to start"
             class="chrome-on-light chrome-chevron rounded-chrome-none"
-            :ui="{ base: 'h-7 w-[26px] justify-center p-0', leadingIcon: 'chrome-icon-14' }"
+            :ui="{
+              base: 'h-7 w-[26px] justify-center p-0',
+              leadingIcon: 'chrome-icon-14',
+            }"
           />
           <template #item-leading="{ item }">
-            <span class="flex size-7 shrink-0 items-center justify-center rounded-chrome-sm bg-[#1f1f1f] text-[#d4d4d4]">
+            <span
+              class="flex size-7 shrink-0 items-center justify-center rounded-chrome-sm bg-[#1f1f1f] text-[#d4d4d4]"
+            >
               <UIcon :name="item.icon" class="chrome-icon-14" />
             </span>
           </template>
