@@ -84,10 +84,11 @@ function onDrop(event: DragEvent): void {
           <NuxtLink
             v-else
             :to="reviewTo(original.id)"
-            class="relative block aspect-[9/16] overflow-hidden rounded-[12px] bg-[#141414] no-underline shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-visible:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] md:h-[356px] md:aspect-auto"
+            class="group relative block aspect-[9/16] overflow-hidden rounded-[12px] bg-[#141414] no-underline shadow-[0_0_24px_rgba(0,17,255,0)] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] focus-visible:shadow-[0_0_24px_rgba(0,17,255,0.35)] md:h-[356px] md:aspect-auto"
           >
             <img v-if="original.coverUrl" :src="original.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
             <UIcon name="i-lucide-lock" class="absolute top-2 right-2 size-3" />
+            <span class="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[inset_0_0_0_1px_#0011ff] group-focus-visible:shadow-[inset_0_0_0_1px_#0011ff]" />
           </NuxtLink>
           <span class="flex flex-col leading-snug">
             <span class="flex items-center gap-1.5 font-semibold text-[#fafafa]">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
+import ProjectPreviewProgress from "~/components/project/ProjectPreviewProgress.vue";
 import type { ProjectCutRow, ProjectVersionView } from "~/features/review/projectPage";
 import { connectionPlatform, cutTicks, kindIcon } from "~/features/review/projectPage";
 
@@ -63,6 +64,76 @@ function marker(time: number, duration: number): string {
 }
 
 const ticks = computed(() => cutTicks(props.duration ?? 0));
+
+// Live preview state. The page refetches on every TakeUpdated broadcast,
+// so latest.previewState walks pending → processing → ready | failed on its own.
+const previewWorking = computed(() => {
+  const state = props.latest?.previewState;
+  return (state === "pending" || state === "processing") && !props.latest?.coverUrl;
+});
+const workingStartedAt = ref(Date.now());
+const retried = ref(false);
+const failedAgain = ref(false);
+// True once a preview we watched being made lands as ready (drives the green edge + row label).
+const justReady = ref(false);
+const readyNoCover = computed(() => props.latest?.previewState === "ready" && !props.latest?.coverUrl);
+const now = ref(Date.now());
+let clock: ReturnType<typeof setInterval> | undefined;
+
+watch(
+  () => props.latest?.previewState,
+  (state, previous) => {
+    const working = state === "pending" || state === "processing";
+    const wasWorking = previous === "pending" || previous === "processing";
+
+    if (working && !wasWorking) {
+      workingStartedAt.value = Date.now();
+      failedAgain.value = false;
+    }
+
+    if (state === "failed" && retried.value && wasWorking) {
+      failedAgain.value = true;
+    }
+
+    if (working) {
+      justReady.value = false;
+    }
+
+    if (state === "ready") {
+      if (wasWorking) {
+        justReady.value = true;
+      }
+      retried.value = false;
+      failedAgain.value = false;
+    }
+
+    if (working && !clock) {
+      clock = setInterval(() => {
+        now.value = Date.now();
+      }, 1000);
+    } else if (!working && clock) {
+      clearInterval(clock);
+      clock = undefined;
+    }
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  if (clock) {
+    clearInterval(clock);
+  }
+});
+
+const rowElapsed = computed(() => {
+  const seconds = Math.max(0, Math.floor((now.value - workingStartedAt.value) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+});
+
+function retry(): void {
+  retried.value = true;
+  emit("retry");
+}
 const attentionLabel = computed(() => {
   if (props.attentionCount === 0) {
     return "";
@@ -152,27 +223,49 @@ const attentionLabel = computed(() => {
     >
       <div
         class="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-2xl bg-[#141414] md:aspect-[9/16] md:h-auto md:w-[300px] md:self-start md:rounded-xl"
-        :class="latest?.canPlay ? 'group shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[inset_0_0_0_1px_#0011ff,0_0_24px_rgba(0,17,255,0.35)]' : ''"
+        :class="latest?.canPlay ? 'group shadow-[0_0_24px_rgba(0,17,255,0)] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[0_0_24px_rgba(0,17,255,0.35)]' : ''"
       >
-        <img v-if="latest?.coverUrl" :src="latest.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
+        <img v-if="latest?.coverUrl" :src="latest.coverUrl" alt="" class="preview-cover absolute inset-0 size-full object-cover" />
+        <ProjectPreviewProgress
+          v-if="previewWorking && latest"
+          :state="latest.previewState === 'processing' ? 'processing' : 'pending'"
+          :started-at="workingStartedAt"
+          class="rounded-[inherit]"
+        />
+        <span
+          v-if="latest?.canPlay"
+          class="pointer-events-none absolute inset-0 z-10 rounded-[inherit] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[inset_0_0_0_1px_#0011ff] group-focus-within:shadow-[inset_0_0_0_1px_#0011ff]"
+        />
+        <span
+          v-if="justReady"
+          class="ready-flash pointer-events-none absolute inset-0 z-10 rounded-[inherit] shadow-[inset_0_0_0_1.5px_#4ade80]"
+          aria-hidden="true"
+        />
         <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold">
           {{ needsAgent && latest?.isOriginal ? "Original" : latest ? `${latest.label} · Latest` : "No version yet" }}
         </span>
         <NuxtLink
-          v-if="latest?.canPlay && reviewTo"
+          v-if="latest?.canPlay && reviewTo && !previewWorking"
           :to="reviewTo"
           class="absolute inset-0 outline-none"
           aria-label="Play"
         >
+          <span v-if="readyNoCover" class="pointer-events-none absolute inset-x-0 top-1/2 mt-8 px-7 text-center">
+            <span class="block text-sm font-semibold">Preview ready</span>
+            <span class="mt-1 block text-xs leading-snug text-[#737373]">We couldn't grab a cover image. Play to watch it.</span>
+          </span>
           <IconifyIcon
             name="andrsrxn:play"
             class="pointer-events-none absolute top-1/2 left-1/2 size-8 origin-center -translate-x-1/2 -translate-y-1/2 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-focus-within:scale-[0.84]"
           />
         </NuxtLink>
         <div v-else-if="latest?.previewFailed" class="absolute inset-0 flex flex-col items-center justify-center gap-1 px-7 text-center">
-          <UIcon name="i-lucide-image-off" class="mb-1 size-6 text-[#737373]" />
-          <p class="text-sm font-semibold">No preview yet</p>
-          <p class="max-w-[210px] text-xs leading-snug text-[#737373]">We couldn't read this video. Your file is safe.</p>
+          <UIcon name="i-lucide-video-off" class="mb-1 size-6 text-[#737373]" />
+          <p class="text-sm font-semibold">{{ failedAgain ? "Still no preview" : "No preview yet" }}</p>
+          <p class="max-w-[230px] text-xs leading-snug text-[#737373]">
+            {{ failedAgain ? "We tried again and couldn't read this video." : "We couldn't read this video." }}
+            Your file is safe, and your agent can still edit from the original.
+          </p>
           <UButton
             type="button"
             icon="i-lucide-refresh-cw"
@@ -181,12 +274,12 @@ const attentionLabel = computed(() => {
             size="xs"
             class="mt-2 h-7 rounded-chrome bg-[#262626] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
             :disabled="retrying"
-            @click="emit('retry')"
+            @click="retry"
           >
             Try again
           </UButton>
         </div>
-        <p v-else-if="latest && !latest.canPlay" class="absolute inset-0 flex items-center justify-center px-7 text-center text-sm text-[#a3a3a3]">
+        <p v-else-if="latest && !latest.canPlay && !previewWorking" class="absolute inset-0 flex items-center justify-center px-7 text-center text-sm text-[#a3a3a3]">
           Preparing preview
         </p>
       </div>
@@ -233,7 +326,11 @@ const attentionLabel = computed(() => {
               <span class="block truncate text-sm font-medium">{{ latest.filename }}</span>
               <span class="block text-xs text-[#737373]">
                 Original · {{ latest.sizeLabel }}
-                <template v-if="latest.previewFailed"> · <span class="text-[#facc15]">preview failed</span></template>
+                <template v-if="latest.previewFailed"> · <span class="text-[#facc15]">{{ failedAgain ? "preview failed again" : "preview failed" }}</span></template>
+                <template v-else-if="latest.previewState === 'pending'"> · <span class="text-[#6a78ff]">queued</span></template>
+                <template v-else-if="latest.previewState === 'processing'"> · <span class="text-[#6a78ff] tabular-nums">making preview · {{ rowElapsed }}</span></template>
+                <template v-else-if="readyNoCover"> · <span class="text-[#4ade80]">preview ready · no cover</span></template>
+                <template v-else-if="justReady"> · <span class="text-[#4ade80]">preview ready</span></template>
                 <template v-else-if="!latest.canPlay"> · Preparing preview</template>
               </span>
             </span>
@@ -245,7 +342,7 @@ const attentionLabel = computed(() => {
               size="xs"
               class="h-7 shrink-0 rounded-chrome bg-[#262626] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#2e2e2e]"
               :disabled="retrying"
-              @click="emit('retry')"
+              @click="retry"
             >
               Try again
             </UButton>
@@ -403,3 +500,30 @@ const attentionLabel = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.preview-cover {
+  animation: preview-cover-in 0.6s ease-out;
+}
+
+/* Green edge holds while the cover fades in, then eases out. */
+.ready-flash {
+  animation: ready-flash 4s ease-out forwards;
+}
+
+@keyframes ready-flash {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes preview-cover-in {
+  from {
+    opacity: 0;
+  }
+}
+</style>

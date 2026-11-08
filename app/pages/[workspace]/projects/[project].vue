@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AppTopBar } from "~/composables/useAppChrome";
 import { useQueryCache } from "@pinia/colada";
+import { UploadCancelledError } from "~/lib/directUpload";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
 import { useProjectReview } from "~/features/review/queries";
@@ -29,7 +30,7 @@ const workspaceSlug = computed(() => String(route.params.workspace ?? ""));
 const leaving = ref(false);
 const { data: review, error, refetch } = useProjectReview(projectId, () => !leaving.value);
 const { projectSettingsRequest } = useAppChrome();
-const { showSnackbar } = useSnackbar();
+const { showSnackbar, hideSnackbar } = useSnackbar();
 const cache = useQueryCache();
 const renameProject = useRenameProject();
 const deleteProject = useDeleteProject();
@@ -224,6 +225,8 @@ async function onUpload(files: File[]): Promise<void> {
     return;
   }
 
+  showSnackbar("Uploading — keep this tab open");
+
   try {
     await uploadStudioFiles({
       trpc: useNuxtApp().$trpc,
@@ -234,8 +237,14 @@ async function onUpload(files: File[]): Promise<void> {
       cache.invalidateQueries({ key: REVIEW_KEYS.root }),
       cache.invalidateQueries({ key: STUDIO_KEYS.root }),
     ]);
+    showSnackbar("Upload complete", "success");
   } catch (uploadError) {
-    showSnackbar(uploadError instanceof Error ? uploadError.message : "Upload failed.", "error");
+    if (uploadError instanceof UploadCancelledError) {
+      hideSnackbar();
+      return;
+    }
+
+    showSnackbar(toUserMessage(uploadError), "error");
   }
 }
 

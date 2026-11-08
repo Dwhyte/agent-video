@@ -20,6 +20,7 @@ export type ProjectVersionView = {
   sizeLabel: string;
   canPlay: boolean;
   previewFailed: boolean;
+  previewState: "uploading" | "pending" | "processing" | "ready" | "failed" | "skipped" | null;
   createdAt: string;
 };
 
@@ -354,6 +355,7 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     sizeLabel: formatShownBytes(Number(version.sizeBytes)),
     canPlay: version.proxyStatus !== "failed" && (version.proxyStatus === "ready" || version.proxyStatus === "skipped" || Boolean(version.mediaUrl) || Boolean(version.coverUrl)),
     previewFailed: version.proxyStatus === "failed",
+    previewState: (version.proxyStatus ?? null) as ProjectVersionView["previewState"],
     createdAt: new Date(version.createdAt).toISOString(),
   }));
   const latest = versions.find((version) => version.isLatest) ?? null;
