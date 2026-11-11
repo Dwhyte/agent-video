@@ -4,8 +4,10 @@
  * never closes and snaps between a one-line peek and "up" (everything under the player).
  *
  * Vaul snaps by translating a full-height drawer down by `innerHeight - snap`, so only its top
- * `snap` px are on screen. The inner column is sized to the active snap, which keeps the
- * tray and composer pinned to the visible bottom edge at either snap point.
+ * `snap` px are on screen. The tray and composer don't live in the drawer: they're a fixed bar
+ * above it at the bottom of the screen, so the drawer slides up and down behind them and the
+ * field never moves. The drawer's column is always the "up" height; at the peek snap only its
+ * top (handle + peek row) shows above the bar.
  */
 const props = defineProps<{
   desktop: boolean;
@@ -38,6 +40,23 @@ watch(bottom, (el) => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
+// iOS: keep the bar on top of the keyboard. The visual viewport shrinks; the layout one doesn't.
+const keyboardInset = ref(0);
+
+function syncViewport(): void {
+  const viewport = window.visualViewport;
+  keyboardInset.value = viewport ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0;
+}
+
+onMounted(() => {
+  window.visualViewport?.addEventListener("resize", syncViewport);
+  window.visualViewport?.addEventListener("scroll", syncViewport);
+});
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener("resize", syncViewport);
+  window.visualViewport?.removeEventListener("scroll", syncViewport);
+});
+
 const peekPx = computed(() => Math.round(HANDLE_PX + PEEK_ROW_PX + bottomHeight.value));
 const upPx = computed(() => Math.max(peekPx.value + 120, Math.round(props.upHeight)));
 const snapPoints = computed(() => [`${peekPx.value}px`, `${upPx.value}px`]);
@@ -68,41 +87,62 @@ watch(
     </div>
   </section>
 
-  <UDrawer
-    v-else
-    v-model:active-snap-point="activeSnap"
-    :open="true"
-    :snap-points="snapPoints"
-    :modal="false"
-    :overlay="false"
-    :dismissible="false"
-    :handle="false"
-    title="Review thread"
-    :ui="{
-      content: 'inset-x-0 bottom-0 mt-0 h-lvh max-h-none rounded-t-[16px] bg-[#111111] text-[#fafafa] ring-0 shadow-[inset_0_1px_0_#262626]',
-    }"
-  >
-    <template #content>
-      <div class="flex flex-col" :style="{ height: `${visiblePx}px` }">
-        <button
-          type="button"
-          class="flex w-full shrink-0 justify-center pt-2 pb-1.5"
-          :style="{ height: `${HANDLE_PX}px` }"
-          :aria-label="down ? 'Show the thread' : 'Hide the thread'"
-          @click="down = !down"
-        >
-          <span class="h-1 w-9 rounded-[2px] bg-[#404040]" />
-        </button>
-        <div v-if="down" class="shrink-0" :style="{ height: `${PEEK_ROW_PX}px` }">
-          <slot name="peek" />
+  <template v-else>
+    <UDrawer
+      v-model:active-snap-point="activeSnap"
+      :open="true"
+      :snap-points="snapPoints"
+      :modal="false"
+      :overlay="false"
+      :dismissible="false"
+      :handle="false"
+      title="Review thread"
+      :ui="{
+        content: 'z-30 inset-x-0 bottom-0 mt-0 h-lvh max-h-none rounded-t-[16px] bg-[#111111] text-[#fafafa] ring-0 shadow-[inset_0_1px_0_#262626]',
+      }"
+    >
+      <template #content>
+        <!-- Fixed at the up height so snapping only slides the drawer, never re-lays it out. -->
+        <div class="flex flex-col" :style="{ height: `${upPx}px`, paddingBottom: `${bottomHeight}px` }">
+          <button
+            type="button"
+            class="flex w-full shrink-0 justify-center pt-2 pb-1.5"
+            :style="{ height: `${HANDLE_PX}px` }"
+            :aria-label="down ? 'Show the thread' : 'Hide the thread'"
+            @click="down = !down"
+          >
+            <span class="h-1 w-9 rounded-[2px] bg-[#404040]" />
+          </button>
+          <div class="relative flex min-h-0 flex-1 flex-col">
+            <div
+              class="flex min-h-0 flex-1 flex-col transition-opacity duration-300"
+              :class="down ? 'pointer-events-none opacity-0' : 'opacity-100'"
+              :aria-hidden="down"
+            >
+              <slot name="thread" />
+            </div>
+            <div
+              class="absolute inset-x-0 top-0 transition-opacity duration-300"
+              :class="down ? 'opacity-100' : 'pointer-events-none opacity-0'"
+              :style="{ height: `${PEEK_ROW_PX}px` }"
+              :aria-hidden="!down"
+            >
+              <slot name="peek" />
+            </div>
+          </div>
         </div>
-        <div v-show="!down" class="flex min-h-0 flex-1 flex-col">
-          <slot name="thread" />
-        </div>
-        <div ref="bottom" class="mt-auto flex w-full shrink-0 flex-col">
-          <slot name="bottom" />
-        </div>
+      </template>
+    </UDrawer>
+
+    <!-- Tray + composer: above the drawer, below the Pick agent drawer (z-50). -->
+    <Teleport to="body">
+      <div
+        ref="bottom"
+        class="fixed inset-x-0 z-40 flex flex-col bg-[#111111] transition-[bottom] duration-150"
+        :style="{ bottom: `${keyboardInset}px` }"
+      >
+        <slot name="bottom" />
       </div>
-    </template>
-  </UDrawer>
+    </Teleport>
+  </template>
 </template>

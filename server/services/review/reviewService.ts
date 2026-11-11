@@ -2,6 +2,7 @@ import type { Prisma, ReviewStep } from "@prisma/client";
 import { broadcast, userChannel } from "../../lib/broadcast";
 import { prisma } from "../../lib/prisma";
 import { ServiceError } from "../../lib/ServiceError";
+import { queueReviewFrames } from "../studio/reviewFrames";
 
 export async function reviewTransaction<T>(
   userId: string,
@@ -277,8 +278,15 @@ export async function updateReviewBatch(
     checkId?: string | null;
     step?: ReviewStep | null;
     resultTakeId?: string | null;
+    summary?: string | null;
   },
 ) {
+  const summary = input.summary?.trim();
+  if (summary && summary.length > 200)
+    throw new ServiceError(
+      "BAD_USER_INPUT",
+      "Keep the summary to 200 characters.",
+    );
   if (
     Boolean(input.checkId) !== Boolean(input.step) ||
     (input.step && !["pending", "checking", "missed"].includes(input.step))
@@ -288,8 +296,13 @@ export async function updateReviewBatch(
       "Provide check_id and a valid step together.",
     );
   }
-  const batch = await reviewTransaction(userId, async (tx) => {
+  const { batch, linked } = await reviewTransaction(userId, async (tx) => {
     const batch = await ownedBatch(tx, userId, input.batchId);
+    if (summary)
+      await tx.reviewBatch.update({
+        where: { id: batch.id },
+        data: { summary },
+      });
     if (input.resultTakeId) {
       const result = await ownedTake(tx, userId, input.resultTakeId);
       if (
@@ -326,9 +339,15 @@ export async function updateReviewBatch(
           },
         });
     }
-    return refreshBatch(tx, userId, batch.id);
+    return {
+      batch: await refreshBatch(tx, userId, batch.id),
+      linked: Boolean(input.resultTakeId) && !batch.resultTakeId,
+    };
   });
   await notifyReview(userId, batch.projectId);
+  if (batch.status === "delivered")
+    await queueReviewFrames(batch.id, "delivered");
+  else if (linked) await queueReviewFrames(batch.id, "linked");
   return {
     review_batch_id: batch.id,
     status: batch.status,
@@ -342,6 +361,8 @@ export async function recordCheckReply(
     reelId: string;
     checkId: string;
     reply: string;
+    title?: string | null;
+    resultTimeSeconds?: number | null;
     footageTakeId?: string | null;
     timeSeconds?: number | null;
     context?: string | null;
@@ -357,6 +378,20 @@ export async function recordCheckReply(
     (!Number.isFinite(input.timeSeconds) || input.timeSeconds < 0)
   )
     throw new ServiceError("BAD_USER_INPUT", "Enter a valid timestamp.");
+  const title = input.title?.trim() || null;
+  if (title && title.length > 60)
+    throw new ServiceError(
+      "BAD_USER_INPUT",
+      "Keep the title to 60 characters.",
+    );
+  if (
+    input.resultTimeSeconds != null &&
+    (!Number.isFinite(input.resultTimeSeconds) || input.resultTimeSeconds < 0)
+  )
+    throw new ServiceError(
+      "BAD_USER_INPUT",
+      "Enter a valid result timestamp.",
+    );
   const result = await reviewTransaction(userId, async (tx) => {
     const note = await tx.check.findFirst({
       where: { id: input.checkId, reelId: input.reelId, userId },
@@ -370,6 +405,11 @@ export async function recordCheckReply(
       where: { id: note.id },
       data: {
         reply: input.reply.trim(),
+        // A second call without them keeps what the first call sent.
+        ...(title ? { replyTitle: title } : {}),
+        ...(input.resultTimeSeconds != null
+          ? { resultTimeSeconds: input.resultTimeSeconds }
+          : {}),
         status: "replied",
         reviewStep: "done",
         repliedAt: new Date(),
@@ -402,11 +442,22 @@ export async function recordCheckReply(
         },
       });
     }
-    if (check.reviewBatchId)
-      await refreshBatch(tx, userId, check.reviewBatchId);
-    return { check, projectId: take.reel.projectId };
+    const before = check.reviewBatchId
+      ? await ownedBatch(tx, userId, check.reviewBatchId)
+      : null;
+    const batch = check.reviewBatchId
+      ? await refreshBatch(tx, userId, check.reviewBatchId)
+      : null;
+    return {
+      check,
+      projectId: take.reel.projectId,
+      delivered:
+        batch?.status === "delivered" && before?.status !== "delivered",
+    };
   });
   await notifyReview(userId, result.projectId);
+  if (result.delivered && result.check.reviewBatchId)
+    await queueReviewFrames(result.check.reviewBatchId, "delivered");
   return {
     check_id: result.check.id,
     reel_id: result.check.reelId,

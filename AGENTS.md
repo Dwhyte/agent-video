@@ -31,7 +31,7 @@ Nuxt 4 app for reel review and agent file handoff.
 ## Domain
 
 - Current models: User, Project, Reel, Take, Check, ReviewBatch, LibraryAsset, FootageUsage, AgentConversation, AgentConversationMessage, and MCP identity/audit records.
-- Trigger tasks: `create-shadow` only. Assistant chat uses the direct conversational service; it does not run an editing agent.
+- Trigger tasks: `create-shadow` and `extract-review-frames` (before/after stills for a delivered review batch). Assistant chat uses the direct conversational service; it does not run an editing agent.
 - Do not restore composition versions, source clips, pins, signature books, generation runs, or the retired edit loop.
 - Realtime events: `TakeUpdated` and `ProjectReviewUpdated`, published after writes on private user/reel topics.
 - Prisma owns schema migrations. Keep migration history intact; obsolete tables are removed through explicit cleanup migrations, never by resetting users or uploads.

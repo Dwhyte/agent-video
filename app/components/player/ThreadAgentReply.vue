@@ -3,7 +3,7 @@ import AgentMark from "~/components/onboarding/AgentMark.vue";
 import { versionMeta, type PlayerAgent, type PlayerVersion, type ThreadChange } from "~/features/review/player";
 import { formatTimestamp } from "~/lib/mediaPreview";
 
-defineProps<{
+const props = defineProps<{
   agent: PlayerAgent;
   when: string;
   text: string;
@@ -15,9 +15,20 @@ defineProps<{
 
 const emit = defineEmits<{
   play: [takeId: string];
+  playAt: [takeId: string, seconds: number];
   seek: [seconds: number];
   dispute: [checkId: string];
 }>();
+
+// A row opens the new version where the change landed. Without a version, seek the current one.
+function openChange(change: ThreadChange): void {
+  if (props.version) {
+    emit("playAt", props.version.id, change.afterSeconds);
+    return;
+  }
+
+  emit("seek", change.timeSeconds);
+}
 </script>
 
 <template>
@@ -28,7 +39,7 @@ const emit = defineEmits<{
       <span class="text-xs text-[#737373] lg:text-[11px]">{{ when }}</span>
     </div>
     <div class="flex flex-col gap-2.5 pl-7 lg:gap-3">
-      <span class="text-[13px] text-[#e5e5e5]">{{ text }}</span>
+      <span class="text-sm text-[#e5e5e5]">{{ text }}</span>
       <button
         v-if="version"
         type="button"
@@ -37,7 +48,7 @@ const emit = defineEmits<{
       >
         <span
           class="relative w-8 shrink-0 overflow-hidden rounded-[5px] bg-[#1f1f1f] aspect-[9/16] lg:w-11 lg:rounded-[6px]"
-          :class="playingId === version.id ? 'shadow-[0_0_0_1.5px_#fafafa]' : ''"
+          :class="playingId === version.id ? 'shadow-[0_0_0_2px_#fafafa]' : ''"
         >
           <img v-if="version.coverUrl" :src="version.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
           <span v-if="playingId !== version.id" class="absolute inset-0 flex items-center justify-center bg-black/40">
@@ -60,17 +71,33 @@ const emit = defineEmits<{
           {{ playingId === version.id ? "Now playing" : `Play ${version.label}` }}
         </span>
       </button>
-      <div v-if="changes.length" class="flex flex-col gap-2.5 pt-0.5 lg:gap-3">
-        <div v-for="change in changes" :key="change.checkId" class="group flex flex-col gap-0.5">
-          <span class="text-xs lg:text-[13px]">
-            <button
-              type="button"
-              class="mr-2 text-[#737373] tabular-nums hover:text-[#fafafa]"
-              @click="emit('seek', change.timeSeconds)"
-            >{{ formatTimestamp(change.timeSeconds) }}</button>{{ change.title }}
-          </span>
-          <span v-if="change.reply" class="text-xs text-[#a3a3a3]">{{ change.reply }}</span>
-          <span v-else class="text-xs text-[#737373]">No reply</span>
+      <div v-if="changes.length" class="flex flex-col gap-3 pt-0.5 lg:gap-3.5 lg:pt-1">
+        <div v-for="change in changes" :key="change.checkId" class="group flex flex-col gap-1">
+          <button
+            type="button"
+            class="flex items-center gap-3 text-left lg:gap-3.5"
+            :aria-label="version ? `Play ${version.label} at ${formatTimestamp(change.afterSeconds)}` : `Go to ${formatTimestamp(change.timeSeconds)}`"
+            @click="openChange(change)"
+          >
+            <span v-if="change.beforeFrameUrl || change.afterFrameUrl" class="flex shrink-0 items-center gap-[5px]">
+              <span class="relative h-[54px] w-[30px] overflow-hidden rounded-[4px] bg-[#1f1f1f] opacity-50">
+                <img v-if="change.beforeFrameUrl" :src="change.beforeFrameUrl" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" />
+              </span>
+              <UIcon name="i-lucide-arrow-right" class="size-[11px] text-[#525252]" />
+              <span class="relative h-[54px] w-[30px] overflow-hidden rounded-[4px] bg-[#1f1f1f]">
+                <img v-if="change.afterFrameUrl" :src="change.afterFrameUrl" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" />
+              </span>
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                <span class="text-[#737373] tabular-nums">{{ formatTimestamp(change.timeSeconds) }}</span>
+                <span class="text-[#fafafa] group-hover:underline group-hover:decoration-[#525252] group-hover:underline-offset-2">{{ change.title }}</span>
+                <span v-if="change.missed" class="rounded-[4px] bg-[#1f1f1f] px-1.5 text-[11px] text-[#a3a3a3]">Couldn't fix</span>
+              </span>
+              <span v-if="change.reply" class="text-xs text-[#a3a3a3]">{{ change.reply }}</span>
+              <span v-else class="text-xs text-[#737373]">No reply</span>
+            </span>
+          </button>
           <span v-if="change.disputed" class="text-[11px] text-[#facc15]">Sent back · in the next batch</span>
           <button
             v-else-if="change.canDispute"

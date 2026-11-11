@@ -66,11 +66,24 @@ describe("batchStatus", () => {
     expect(batchChip(status)).toEqual({ tone: "working", text: "1 of 2" });
   });
 
-  it("a missed step stays visible and does not count as done", () => {
-    const status = batchStatus(batch({ status: "working", notes: [note("a", 1, { reviewStep: "missed" })] }));
+  it("a missed step stays visible, is not done, but counts as finished", () => {
+    const status = batchStatus(batch({ status: "working", notes: [note("a", 1, { reviewStep: "missed" }), note("b", 2, { reviewStep: "checking" })] }));
 
     expect(status.notes[0]?.step).toBe("missed");
     expect(status.notesDone).toBe(0);
+    expect(status.notesFinished).toBe(1);
+    expect(status.progress).toBeCloseTo(1 / 3);
+    expect(status.upload).toBe("pending");
+  });
+
+  it("upload goes active once every note is finished, before begin_render_upload", () => {
+    const status = batchStatus(batch({
+      status: "working",
+      notes: [note("a", 1, { status: "replied", reply: "Done" }), note("b", 2, { reviewStep: "missed" })],
+    }));
+
+    expect(status.upload).toBe("active");
+    expect(status.progress).toBeCloseTo(2 / 3);
   });
 
   it("begin_render_upload makes the upload active", () => {

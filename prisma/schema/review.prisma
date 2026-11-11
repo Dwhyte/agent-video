@@ -37,30 +37,37 @@ enum ReviewDeliveryMode {
 }
 
 model Check {
-  id              String         @id @default(uuid())
-  userId          String         @map("user_id") @db.Uuid
-  reelId          String         @map("reel_id")
-  takeId          String         @map("take_id")
-  timeSeconds     Float          @map("time_seconds")
-  body            String
-  status          CheckStatus    @default(open)
-  reply           String?
-  repliedAt       DateTime?      @map("replied_at")
-  disputedAt      DateTime?      @map("disputed_at")
-  recheckedAt     DateTime?      @map("rechecked_at")
-  reviewBatchId   String?        @map("review_batch_id")
-  parentCheckId   String?        @map("parent_check_id")
-  reviewStep      ReviewStep?    @map("review_step")
-  reviewWasMissed Boolean        @default(false) @map("review_was_missed")
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reel            Reel           @relation(fields: [reelId], references: [id], onDelete: Cascade)
-  take            Take           @relation(fields: [takeId], references: [id], onDelete: Cascade)
-  reviewBatch     ReviewBatch?   @relation(fields: [reviewBatchId], references: [id], onDelete: SetNull)
-  parent          Check?         @relation("CheckFollowups", fields: [parentCheckId], references: [id], onDelete: SetNull)
-  followups       Check[]        @relation("CheckFollowups")
-  footageUsages   FootageUsage[]
+  id                String         @id @default(uuid())
+  userId            String         @map("user_id") @db.Uuid
+  reelId            String         @map("reel_id")
+  takeId            String         @map("take_id")
+  timeSeconds       Float          @map("time_seconds")
+  body              String
+  status            CheckStatus    @default(open)
+  reply             String?
+  repliedAt         DateTime?      @map("replied_at")
+  disputedAt        DateTime?      @map("disputed_at")
+  recheckedAt       DateTime?      @map("rechecked_at")
+  reviewBatchId     String?        @map("review_batch_id")
+  parentCheckId     String?        @map("parent_check_id")
+  reviewStep        ReviewStep?    @map("review_step")
+  reviewWasMissed   Boolean        @default(false) @map("review_was_missed")
+  /// Agent's 2–5 word label for the change, e.g. "Hero text on the beat".
+  replyTitle        String?        @map("reply_title")
+  /// Where the change lands in the result render, when it moved in time.
+  resultTimeSeconds Float?         @map("result_time_seconds")
+  /// Storage keys for the before/after stills (jpg). Null until extracted or if extraction failed.
+  beforeFrameKey    String?        @map("before_frame_key")
+  afterFrameKey     String?        @map("after_frame_key")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reel              Reel           @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  take              Take           @relation(fields: [takeId], references: [id], onDelete: Cascade)
+  reviewBatch       ReviewBatch?   @relation(fields: [reviewBatchId], references: [id], onDelete: SetNull)
+  parent            Check?         @relation("CheckFollowups", fields: [parentCheckId], references: [id], onDelete: SetNull)
+  followups         Check[]        @relation("CheckFollowups")
+  footageUsages     FootageUsage[]
 
   @@index([takeId, timeSeconds])
   @@index([reviewBatchId, status])
@@ -78,6 +85,8 @@ model ReviewBatch {
   agentConnectionId String?            @map("agent_connection_id")
   agentKind         McpConnectionKind? @map("agent_kind")
   deliveryMode      ReviewDeliveryMode @map("delivery_mode")
+  /// Optional agent-written summary line, up to 200 characters.
+  summary           String?            @map("summary")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -10,7 +10,9 @@
  *   update_review_batch(result)  → resultTakeId                               → upload done
  * - all replied + result linked  → batch `delivered`                          → ready
  *
- * No ETA and no narration. Progress = (notes done + upload done) ÷ (notes + 1).
+ * No ETA and no narration. Progress = (notes finished + upload done) ÷ (notes + 1), where a
+ * finished note is done or missed. "Upload V{n}" goes active once every note is finished (or
+ * begin_render_upload has run) and stays active until result_take_id is linked.
  */
 
 export type BatchStage = "waiting" | "working" | "ready" | "failed";
@@ -51,6 +53,8 @@ export type BatchStatus = {
   notes: BatchNoteStatus[];
   upload: UploadStep;
   notesDone: number;
+  /** Done or missed: the agent is finished with it either way. */
+  notesFinished: number;
   notesTotal: number;
   /** Notes done plus the upload, out of notes + 1. */
   stepsDone: number;
@@ -86,9 +90,15 @@ export function batchStatus(batch: BatchInput): BatchStatus {
         : batch.status === "working"
           ? "working"
           : "waiting";
-  const upload: UploadStep = batch.resultTakeId ? "done" : batch.uploadStartedAt ? "active" : "pending";
   const notesDone = notes.filter((note) => note.step === "done").length;
-  const stepsDone = notesDone + (upload === "done" ? 1 : 0);
+  const notesFinished = notes.filter((note) => note.step === "done" || note.step === "missed").length;
+  const allFinished = notes.length > 0 && notesFinished === notes.length;
+  const upload: UploadStep = batch.resultTakeId
+    ? "done"
+    : batch.uploadStartedAt || (stage === "working" && allFinished)
+      ? "active"
+      : "pending";
+  const stepsDone = notesFinished + (upload === "done" ? 1 : 0);
   const stepsTotal = notes.length + 1;
 
   return {
@@ -98,6 +108,7 @@ export function batchStatus(batch: BatchInput): BatchStatus {
     notes,
     upload,
     notesDone,
+    notesFinished,
     notesTotal: notes.length,
     stepsDone,
     stepsTotal,
@@ -126,7 +137,7 @@ export function batchChip(status: BatchStatus | null): { tone: "waiting" | "work
       return { tone: "working", text: "Uploading" };
     }
 
-    return { tone: "working", text: `${status.notesDone} of ${status.notesTotal}` };
+    return { tone: "working", text: `${status.notesFinished} of ${status.notesTotal}` };
   }
 
   return null;

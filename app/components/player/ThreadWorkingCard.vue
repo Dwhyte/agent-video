@@ -77,7 +77,7 @@ const emit = defineEmits<{
       <div v-for="note in status.notes" :key="note.id" class="flex gap-2 lg:gap-2.5" :class="note.step === 'done' ? '' : 'items-center'">
         <UIcon v-if="note.step === 'done'" name="i-lucide-check" class="mt-0.5 size-3 shrink-0 text-[#4ade80]" />
         <PlayerSpinner v-else-if="note.step === 'checking'" :size="13" />
-        <UIcon v-else-if="note.step === 'missed'" name="i-lucide-x" class="size-3 shrink-0 text-[#f87171]" />
+        <UIcon v-else-if="note.step === 'missed'" name="i-lucide-minus" class="size-3 shrink-0 text-[#737373]" />
         <UIcon v-else name="i-lucide-circle" class="size-3 shrink-0 text-[#525252]" />
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="text-xs lg:text-[13px]" :class="note.step === 'pending' ? 'text-[#737373]' : ''">
@@ -86,7 +86,7 @@ const emit = defineEmits<{
           <span v-if="note.step === 'done' && note.reply" class="text-xs text-[#a3a3a3]">{{ note.reply }}</span>
         </div>
         <span v-if="note.step === 'checking'" class="shrink-0 text-xs text-[#facc15]">Checking</span>
-        <span v-else-if="note.step === 'missed'" class="shrink-0 text-xs text-[#f87171]">Missed</span>
+        <span v-else-if="note.step === 'missed'" class="shrink-0 text-xs text-[#737373]">Missed</span>
       </div>
       <div class="flex items-center gap-2 lg:gap-2.5" :class="status.upload === 'pending' ? 'text-[#525252]' : ''">
         <UIcon v-if="status.upload === 'done'" name="i-lucide-check" class="size-3 shrink-0 text-[#4ade80]" />

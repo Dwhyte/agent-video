@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma'
 import { ServiceError } from '../../lib/ServiceError'
 import { resolveMediaReadUrl } from '../uploads/mediaUploadService'
 import { reviewTransaction, notifyReview } from './reviewService'
+import { afterFrameTime } from '../studio/reviewFrames'
 
 async function projectForUser(tx: Prisma.TransactionClient, userId: string, projectId: string) {
   const project = await tx.project.findFirst({ where: { id: projectId, userId, deletedAt: null } })
@@ -113,6 +114,42 @@ export async function projectReview(userId: string, projectId: string) {
     const upload = uploading.filter(take => take.createdAt >= batch.createdAt).map(take => take.createdAt).sort((a, b) => a.getTime() - b.getTime())[0] ?? null
     return { pickedUpAt: pickedUpAt?.toISOString() ?? null, uploadStartedAt: upload?.toISOString() ?? null }
   }
+  // Delivered rounds: one change row per note, with signed before/after stills and the footage it used.
+  const delivered = batches.filter(batch => batch.status === 'delivered')
+  const deliveredChecks = checks.filter(check => delivered.some(batch => batch.id === check.reviewBatchId))
+  const changeUsages = deliveredChecks.length === 0
+    ? []
+    : await prisma.footageUsage.findMany({
+        where: { userId, checkId: { in: deliveredChecks.map(check => check.id) } },
+        orderBy: { createdAt: 'desc' },
+        select: { checkId: true, context: true, timeSeconds: true, footageTake: { select: { filename: true } } },
+      })
+  const signed = (key: string | null) => key ? resolveMediaReadUrl(key) : Promise.resolve(null)
+  const deliveredDetail = new Map(await Promise.all(delivered.map(async batch => {
+    const version = versions.find(item => item.id === batch.resultTakeId) ?? null
+    const source = takes.find(take => take.id === batch.sourceTakeId) ?? null
+    const changes = await Promise.all(deliveredChecks.filter(check => check.reviewBatchId === batch.id).map(async check => {
+      const usage = changeUsages.find(item => item.checkId === check.id) ?? null
+      return {
+        checkId: check.id,
+        timeSeconds: check.timeSeconds,
+        // Where the change lands in the result: same rule the stills use.
+        afterTimeSeconds: afterFrameTime(check, usage?.timeSeconds ?? null),
+        noteBody: check.body,
+        title: check.replyTitle ?? null,
+        reply: check.reply,
+        missed: check.reviewWasMissed,
+        beforeFrameUrl: await signed(check.beforeFrameKey),
+        afterFrameUrl: await signed(check.afterFrameKey),
+        footage: usage ? { filename: usage.footageTake.filename, context: usage.context } : null,
+      }
+    }))
+    return [batch.id, {
+      resultTake: version ? { id: version.id, versionLabel: version.label, durationSeconds: version.durationSeconds, posterUrl: version.coverUrl, isLatest: version.isLatest } : null,
+      sourceTake: { durationSeconds: source?.durationSeconds ?? null },
+      changes,
+    }] as const
+  })))
   const newestBatch = batches[0]
   const status = newestBatch && ['queued', 'sending', 'working'].includes(newestBatch.status) ? 'working' as const : playable ? 'ready' as const : null
   return {
@@ -120,6 +157,7 @@ export async function projectReview(userId: string, projectId: string) {
     usages: usageRows.map(usage => ({ footageTakeId: usage.footageTakeId, timeSeconds: usage.timeSeconds })),
     assets: await Promise.all(takes.filter(take => take.role === 'footage').map(async take => ({ ...await serialize(take), usage: usageRows.find(usage => usage.footageTakeId === take.id) ?? null }))),
     rounds: batches.map(batch => ({ ...batch, ...roundLive(batch),
+      delivery: deliveredDetail.get(batch.id) ?? null,
       notes: checks.filter(check => check.reviewBatchId === batch.id),
       handoffPrompt: batch.deliveryMode === 'mcp' && ['queued','working'].includes(batch.status)
         ? `Use the Evie MCP connection to call get_review_batch with review_batch_id ${batch.id}. Process every note, report progress and replies, then upload and link the finished render.` : null,

@@ -99,6 +99,32 @@ function play(takeId: string): void {
   playingId.value = takeId;
 }
 
+// A change row: open that version at the moment the change landed, then play.
+// When the take switches, wait for its metadata before seeking.
+let pendingSeek: number | null = null;
+
+function playAt(takeId: string, seconds: number): void {
+  if (playing.value?.id === takeId && mediaDuration.value > 0) {
+    seek(seconds);
+    void video.value?.play();
+    return;
+  }
+
+  pendingSeek = seconds;
+  playingId.value = takeId;
+}
+
+function onDuration(value: number): void {
+  mediaDuration.value = value;
+
+  if (value > 0 && pendingSeek !== null) {
+    const target = Math.min(pendingSeek, value);
+    pendingSeek = null;
+    seek(target);
+    void video.value?.play();
+  }
+}
+
 const latest = computed(() => model.value?.versions.find((version) => version.isLatest) ?? null);
 
 function madeBy(version: PlayerVersion): string {
@@ -166,9 +192,14 @@ const peek = computed<{ icon: string; title: string; sub: string; pick: boolean 
   const waiting = queue.value.length;
 
   if (needsAgent.value) {
-    return waiting
-      ? { icon: "i-lucide-message-square-plus", title: `${waiting === 1 ? "1 note" : `${waiting} notes`} waiting`, sub: "Pick who edits them.", pick: true }
-      : { icon: "i-lucide-message-square-plus", title: "No notes yet", sub: "Add notes now, pick who edits after.", pick: true };
+    if (waiting) {
+      return { icon: "i-lucide-message-square-plus", title: `${waiting === 1 ? "1 note" : `${waiting} notes`} waiting`, sub: "Pick who edits them.", pick: true };
+    }
+
+    // Notes have gone out before, but the project's agent was removed since.
+    return firstRound.value
+      ? { icon: "i-lucide-message-square-plus", title: "No notes yet", sub: "Add notes now, pick who edits after.", pick: true }
+      : { icon: "i-lucide-user-round", title: "No agent connected", sub: "Pick one to keep sending notes.", pick: true };
   }
 
   if (round?.status.stage === "working") {
@@ -199,7 +230,8 @@ const needsAgent = computed(() => Boolean(model.value && !model.value.agent));
 const thread = ref<InstanceType<typeof ThreadList> | null>(null);
 const picking = ref<string | null>(null);
 const firstRound = computed(() => (model.value?.rounds.length ?? 0) === 0);
-const showSetup = computed(() => needsAgent.value || (firstRound.value && queue.value.length === 0));
+// The first-visit explainer and picker: only before any notes have been sent.
+const showSetup = computed(() => firstRound.value && (needsAgent.value || queue.value.length === 0));
 const onLabel = computed(() => (playing.value?.isOriginal ? "the original" : (playing.value?.label ?? "this version")));
 const nextLabel = computed(() => `V${(model.value?.versions.filter((version) => !version.isOriginal).length ?? 0) + 1}`);
 
@@ -462,7 +494,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :label="playing.label"
             :empty-text="playing.failed ? 'This preview failed. The original is still safe.' : 'Preparing preview'"
             @timeupdate="currentTime = $event"
-            @durationchange="mediaDuration = $event"
+            @durationchange="onDuration"
             @playing="isPlaying = $event"
           />
         </div>
@@ -530,6 +562,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :disputing="disputing"
             :retrying="retrying"
             @play="play"
+            @play-at="playAt"
             @seek="seek"
             @dispute="sendBack"
             @copy="copyHandoff"

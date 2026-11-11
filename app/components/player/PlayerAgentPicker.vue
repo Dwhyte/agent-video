@@ -39,8 +39,9 @@ const modalUi = {
 };
 
 const drawerUi = {
-  overlay: "bg-black/60",
-  content: "bg-[#1a1a1a]! text-[#fafafa] ring-0! rounded-t-[20px]!",
+  // Above the thread drawer (z-30) and the fixed composer bar (z-40).
+  overlay: "z-50 bg-black/60",
+  content: "z-50 bg-[#1a1a1a]! text-[#fafafa] ring-0! rounded-t-[20px]!",
   handle: "mt-2 !h-1 !w-9 !bg-[#404040]",
   container: "gap-3! px-4! pt-3! pb-[max(20px,env(safe-area-inset-bottom))]!",
   header: "min-h-0!",

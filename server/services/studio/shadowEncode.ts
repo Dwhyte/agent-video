@@ -99,7 +99,7 @@ function resolveFfprobePath(): string {
   )
 }
 
-function resolveFfmpegPath(): string {
+export function resolveFfmpegPath(): string {
   return (
     firstExistingPath([
       process.env.FFMPEG_PATH,

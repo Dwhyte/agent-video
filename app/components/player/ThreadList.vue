@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   play: [takeId: string];
+  playAt: [takeId: string, seconds: number];
   seek: [seconds: number];
   dispute: [checkId: string];
   copy: [prompt: string, agentKind: string];
@@ -68,6 +69,7 @@ defineExpose({ pin, top });
           :playing-id="playingId"
           :disputing="disputing"
           @play="emit('play', $event)"
+          @play-at="(takeId, seconds) => emit('playAt', takeId, seconds)"
           @seek="emit('seek', $event)"
           @dispute="emit('dispute', $event)"
         />

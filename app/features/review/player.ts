@@ -2,6 +2,7 @@ import type { ProjectReview } from "~/features/review/queries";
 import { batchStatus, type BatchStatus } from "~/features/review/batchStatus";
 import { formatTimestamp } from "~/lib/mediaPreview";
 import { relativeUpdated } from "~/features/review/projectPage";
+import { roundSummary } from "~/features/review/roundSummary";
 
 type Round = ProjectReview["rounds"][number];
 type Check = ProjectReview["checks"][number];
@@ -28,9 +29,17 @@ export type ThreadNote = { id: string; timeSeconds: number; text: string };
 
 export type ThreadChange = {
   checkId: string;
+  /** The note's time on the source version. */
   timeSeconds: number;
+  /** Where the change lands in the result version. */
+  afterSeconds: number;
+  /** Agent's short label, or the note itself. */
   title: string;
   reply: string | null;
+  /** The agent couldn't make this change; the reply says why. */
+  missed: boolean;
+  beforeFrameUrl: string | null;
+  afterFrameUrl: string | null;
   disputed: boolean;
   canDispute: boolean;
 };
@@ -189,6 +198,8 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
     return `V${before + 1}`;
   };
 
+  // Agent message ids stay the same from working to delivered, so the step list is swapped
+  // for the delivered message in place rather than appended.
   for (const round of chronological) {
     const status = batchStatus({ ...round, createdAt: asDate(round.createdAt).toISOString() });
     const active = status.stage !== "ready";
@@ -204,7 +215,7 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
     if (active) {
       thread.push({
         kind: "live",
-        id: `live-${round.id}`,
+        id: `agent-${round.id}`,
         agent: roundAgent(round),
         status,
         targetLabel: targetLabel(round),
@@ -220,26 +231,41 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
       .reduce((max, value) => Math.max(max, value), asDate(round.updatedAt).getTime());
     divider(new Date(repliedAt));
     const version = round.resultTakeId ? (byId.get(round.resultTakeId) ?? null) : null;
-    const fixed = round.notes.filter((item) => item.status === "replied" && !item.disputedAt).length;
+    const delivery = round.delivery;
+    const changes = delivery?.changes ?? [];
     const total = round.notes.length;
+    const fixed = round.notes.filter((item) => item.status === "replied" && !item.reviewWasMissed).length;
 
     thread.push({
       kind: "reply",
-      id: `reply-${round.id}`,
+      id: `agent-${round.id}`,
       agent: roundAgent(round),
       when: relativeUpdated(new Date(repliedAt)),
-      text: version
-        ? `${version.label} is ready. ${fixed === total ? (total === 1 ? "The note is fixed." : `All ${total} notes are fixed.`) : `${fixed} of ${total} notes fixed.`}`
-        : `${fixed} of ${total} notes fixed.`,
+      text:
+        round.summary?.trim() ||
+        (version
+          ? roundSummary({
+              versionLabel: version.label,
+              total,
+              fixed,
+              resultSeconds: delivery?.resultTake?.durationSeconds ?? version.durationSeconds,
+              sourceSeconds: delivery?.sourceTake.durationSeconds ?? byId.get(round.sourceTakeId)?.durationSeconds ?? null,
+            })
+          : `${fixed} of ${total} notes fixed.`),
       version,
       changes: status.notes.map((item) => {
         const check = round.notes.find((row) => row.id === item.id);
+        const change = changes.find((row) => row.checkId === item.id);
 
         return {
           checkId: item.id,
           timeSeconds: item.timeSeconds,
-          title: item.text,
+          afterSeconds: change?.afterTimeSeconds ?? item.timeSeconds,
+          title: change?.title ?? item.text,
           reply: item.reply,
+          missed: Boolean(check?.reviewWasMissed),
+          beforeFrameUrl: change?.beforeFrameUrl ?? null,
+          afterFrameUrl: change?.afterFrameUrl ?? null,
           disputed: Boolean(check?.disputedAt),
           canDispute: round.id === latestRoundId && item.step === "done" && !check?.disputedAt,
         };

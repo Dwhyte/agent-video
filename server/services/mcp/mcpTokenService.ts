@@ -82,6 +82,17 @@ export async function createMcpToken(
         where: { id: existing.id },
         data: { revokedAt: new Date() },
       })
+
+      // Reconnecting is the same agent with a new key: projects keep it, and rounds still in
+      // flight stay assigned to it. Delivered rounds keep the connection they actually used.
+      await tx.project.updateMany({
+        where: { userId, agentConnectionId: existing.id },
+        data: { agentConnectionId: token.id },
+      })
+      await tx.reviewBatch.updateMany({
+        where: { userId, agentConnectionId: existing.id, status: { not: 'delivered' } },
+        data: { agentConnectionId: token.id },
+      })
     }
 
     return token
