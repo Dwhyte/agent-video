@@ -32,9 +32,32 @@ const content = ref<HTMLElement | null>(null);
 const ANCHOR_GAP = 12;
 const anchorId = ref<string | null>(null);
 
-// Messages that arrive while you're here fade in; the history on first load just appears.
-const fading = ref(new Map<string, number>());
+// The agent's messages that arrive while you're here stream in. Your own notes, and the history
+// on first load, just appear.
+const streaming = ref(new Set<string>());
 let settled = false;
+
+// When the answer lands, the loading line doesn't vanish: a copy of it fades out where it was.
+type ThinkingItem = Extract<ThreadItem, { kind: "thinking" }>;
+const thinkingGhost = ref<{ label: string; top: number; left: number; width: number } | null>(null);
+let ghostTimer = 0;
+
+function fadeOutThinking(item: ThinkingItem): void {
+  // The watcher runs before the re-render, so the line is still on screen to measure.
+  const el = itemEl(item.id);
+
+  if (!el) {
+    return;
+  }
+
+  thinkingGhost.value = { label: item.label, top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth };
+  window.clearTimeout(ghostTimer);
+  ghostTimer = window.setTimeout(() => {
+    thinkingGhost.value = null;
+  }, 260);
+}
+
+onBeforeUnmount(() => window.clearTimeout(ghostTimer));
 const spacer = ref(0);
 
 function itemEl(id: string): HTMLElement | null {
@@ -64,7 +87,7 @@ function fitSpacer(): void {
   spacer.value = Math.max(0, el.clientHeight - below - ANCHOR_GAP);
 }
 
-// After a send the thread moves first and fast, then the new note fades in at the top.
+// After a send the thread moves fast so the new note sits at the top.
 // Our own animation (the browser's smooth scroll can't be timed); scrolling yourself stops it.
 const SEND_GLIDE_MS = 280;
 const GLIDE_MAX_PX = 600;
@@ -137,19 +160,20 @@ watch(
     const anchorGone = Boolean(anchorId.value) && !items.some((item) => item.id === anchorId.value);
     const replacing = Boolean(newest) && anchorGone && Boolean(anchorId.value?.startsWith("pending-"));
 
-    // Loading finished: the answer replaces the thinking line as is. Only the send itself animates.
-    const answering = (previous ?? []).some((item) => item.kind === "thinking");
-
-    if (settled && !answering) {
-      // New ids, plus a working card that just turned into the delivered message.
-      const arrived = items.filter((item) => kinds.get(item.id) !== item.kind).map((item) => item.id);
+    if (settled) {
+      // The agent's new messages, plus a working card that just turned into the delivered message.
+      const arrived = items
+        .filter((item) => (item.kind === "reply" || item.kind === "live") && kinds.get(item.id) !== item.kind)
+        .map((item) => item.id);
 
       if (arrived.length) {
-        // After a send, the old messages clear out first; then the new ones fade in, one after another.
-        const wait = newest && !replacing ? SEND_GLIDE_MS : 0;
-        const next = new Map(fading.value);
-        arrived.forEach((id, index) => next.set(id, wait + index * 90));
-        fading.value = next;
+        streaming.value = new Set([...streaming.value, ...arrived]);
+      }
+
+      const thinking = previous?.find((item): item is ThinkingItem => item.kind === "thinking");
+
+      if (thinking && !items.some((item) => item.kind === "thinking")) {
+        fadeOutThinking(thinking);
       }
     }
 
@@ -161,8 +185,6 @@ watch(
     if (newest) {
       // The saved copy replaced the on-screen stand-in: same message, so hold still.
       if (replacing) {
-        // It was already on screen; don't fade the same words in twice.
-        fading.value.delete(newest.id);
         anchorId.value = newest.id;
         nextTick(fitSpacer);
         return;
@@ -249,15 +271,15 @@ defineExpose({ pin, top });
         Add a note at any moment. Notes go to your agent together when you send them.
       </p>
       <template v-for="item in items" :key="item.id">
-        <div v-if="item.kind === 'divider'" class="flex items-center gap-2.5" :class="{ 'thread-in': fading.has(item.id) }" :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined">
+        <div v-if="item.kind === 'divider'" class="flex items-center gap-2.5">
           <span class="h-px flex-1 bg-[#1a1a1a]" />
           <span class="text-[11px] text-[#525252]">{{ item.label }}</span>
           <span class="h-px flex-1 bg-[#1a1a1a]" />
         </div>
-        <ThreadNoteBubble v-else-if="item.kind === 'notes'" :data-thread-id="item.id" :class="{ 'thread-in': fading.has(item.id) }" :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined" :label="item.label" :notes="item.notes" @seek="emit('seek', $event)" />
+        <ThreadNoteBubble v-else-if="item.kind === 'notes'" :data-thread-id="item.id" :label="item.label" :notes="item.notes" @seek="emit('seek', $event)" />
         <ThreadAgentReply
           v-else-if="item.kind === 'reply'"
-          :class="{ 'thread-in': fading.has(item.id) }" :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined"
+          :stream="streaming.has(item.id)"
           :agent="item.agent"
           :when="item.when"
           :text="item.text"
@@ -270,15 +292,10 @@ defineExpose({ pin, top });
           @seek="emit('seek', $event)"
           @dispute="emit('dispute', $event)"
         />
-        <ThreadThinking
-          v-else-if="item.kind === 'thinking'"
-          :class="{ 'thread-in': fading.has(item.id) }"
-          :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined"
-          :label="item.label"
-        />
+        <ThreadThinking v-else-if="item.kind === 'thinking'" :data-thread-id="item.id" :label="item.label" />
         <ThreadWorkingCard
           v-else-if="item.kind === 'live'"
-          :class="{ 'thread-in': fading.has(item.id) }" :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined"
+          :stream="streaming.has(item.id)"
           :agent="item.agent"
           :status="item.status"
           :target-label="item.targetLabel"
@@ -293,6 +310,14 @@ defineExpose({ pin, top });
     </div>
     <!-- Room under a just-sent note so it can sit at the top while the reply comes in. -->
     <div aria-hidden="true" :style="{ height: `${spacer}px` }" />
+    <ThreadThinking
+      v-if="thinkingGhost"
+      aria-hidden="true"
+      role="presentation"
+      class="thinking-out pointer-events-none absolute"
+      :style="{ top: `${thinkingGhost.top}px`, left: `${thinkingGhost.left}px`, width: `${thinkingGhost.width}px` }"
+      :label="thinkingGhost.label"
+    />
   </div>
 </template>
 
@@ -308,33 +333,19 @@ defineExpose({ pin, top });
   }
 }
 
-.thread-in {
-  animation: thread-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+.thinking-out {
+  animation: thinking-out 0.24s ease-out both;
 }
 
-@keyframes thread-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-    filter: blur(3px);
-  }
+@keyframes thinking-out {
   to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-@keyframes thread-fade {
-  from {
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thread-in {
-    animation-name: thread-fade;
-    animation-duration: 0.2s;
+  .thinking-out {
+    display: none;
   }
 }
 </style>

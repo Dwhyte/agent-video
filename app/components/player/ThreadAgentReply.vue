@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
 import { versionMeta, type PlayerAgent, type PlayerVersion, type ThreadChange } from "~/features/review/player";
+import StreamText from "~/components/player/StreamText.vue";
 import { formatTimestamp } from "~/lib/mediaPreview";
+import { streamMs } from "~/lib/streamText";
 
 const props = defineProps<{
   agent: PlayerAgent;
@@ -11,7 +13,13 @@ const props = defineProps<{
   changes: ThreadChange[];
   playingId: string | null;
   disputing: string | null;
+  /** Just arrived: stream the words in. */
+  stream?: boolean;
 }>();
+
+// Only the arrival streams; later updates (a new reply, a cover) just show.
+const streaming = props.stream === true;
+const after = streaming ? { animationDelay: `${streamMs(props.text)}ms` } : undefined;
 
 const emit = defineEmits<{
   play: [takeId: string];
@@ -33,17 +41,19 @@ function openChange(change: ThreadChange): void {
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2" :class="{ 'stream-head': streaming }">
       <span class="flex size-5 shrink-0 items-center justify-center"><AgentMark :kind="agent.kind" size="well" /></span>
       <span class="text-[13px] font-semibold text-[#fafafa]">{{ agent.name }}</span>
       <span class="text-[11px] text-[#737373]">{{ when }}</span>
     </div>
     <div class="flex flex-col gap-3">
-      <span class="text-sm leading-[1.5] text-pretty text-[#e5e5e5]">{{ text }}</span>
+      <span class="text-sm leading-[1.5] text-pretty text-[#e5e5e5]"><StreamText :text="text" :stream="streaming" /></span>
       <button
         v-if="version"
         type="button"
         class="flex items-center gap-2.5 self-stretch text-left lg:min-w-[300px] lg:gap-3.5 lg:self-start"
+        :class="{ 'stream-after': streaming }"
+        :style="after"
         @click="emit('play', version.id)"
       >
         <span
@@ -71,7 +81,7 @@ function openChange(change: ThreadChange): void {
           {{ playingId === version.id ? "Now playing" : `Play ${version.label}` }}
         </span>
       </button>
-      <div v-if="changes.length" class="flex flex-col gap-3 pt-0.5 lg:gap-3.5 lg:pt-1">
+      <div v-if="changes.length" class="flex flex-col gap-3 pt-0.5 lg:gap-3.5 lg:pt-1" :class="{ 'stream-after': streaming }" :style="after">
         <div v-for="change in changes" :key="change.checkId" class="group flex flex-col gap-1">
           <button
             type="button"
