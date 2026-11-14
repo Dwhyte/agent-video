@@ -47,6 +47,8 @@ export type ThreadChange = {
 export type ThreadItem =
   | { kind: "divider"; id: string; label: string }
   | { kind: "notes"; id: string; label: string; notes: ThreadNote[] }
+  /** Client-only: shown while a send is still waiting on the server. */
+  | { kind: "thinking"; id: string; label: string }
   | {
       kind: "reply";
       id: string;

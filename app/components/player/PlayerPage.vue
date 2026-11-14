@@ -305,6 +305,12 @@ const threadItems = computed<ThreadItem[]>(() => {
   const shown = new Set(items.flatMap((item) => (item.kind === "notes" ? item.notes.map((note) => note.id) : [])));
   const outgoing = pendingNotes.value.filter((note) => note.sent && !(note.savedId && shown.has(note.savedId)));
 
+  // Until the server answers, the agent's spot shows a thinking line instead of nothing.
+  const waiting = outgoing.length > 0 || sending.value;
+  const thinking: ThreadItem[] = waiting
+    ? [{ kind: "thinking", id: "thinking", label: `Sending to ${model.value?.agent?.name ?? "your agent"}…` }]
+    : [];
+
   return [
     ...items,
     ...outgoing.map((note) => ({
@@ -313,6 +319,7 @@ const threadItems = computed<ThreadItem[]>(() => {
       label: `1 note on ${note.versionLabel} · sending`,
       notes: [{ id: note.id, timeSeconds: note.timeSeconds, text: note.text }],
     })),
+    ...thinking,
   ];
 });
 

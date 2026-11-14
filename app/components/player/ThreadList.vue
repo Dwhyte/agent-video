@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ThreadAgentReply from "~/components/player/ThreadAgentReply.vue";
 import ThreadNoteBubble from "~/components/player/ThreadNoteBubble.vue";
+import ThreadThinking from "~/components/player/ThreadThinking.vue";
 import ThreadWorkingCard from "~/components/player/ThreadWorkingCard.vue";
 import type { ThreadItem } from "~/features/review/player";
 
@@ -266,8 +267,14 @@ defineExpose({ pin, top });
           @seek="emit('seek', $event)"
           @dispute="emit('dispute', $event)"
         />
+        <ThreadThinking
+          v-else-if="item.kind === 'thinking'"
+          :class="{ 'thread-in': fading.has(item.id) }"
+          :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined"
+          :label="item.label"
+        />
         <ThreadWorkingCard
-          v-else
+          v-else-if="item.kind === 'live'"
           :class="{ 'thread-in': fading.has(item.id) }" :style="fading.has(item.id) ? { animationDelay: `${fading.get(item.id)}ms` } : undefined"
           :agent="item.agent"
           :status="item.status"
