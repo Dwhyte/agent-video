@@ -40,6 +40,47 @@ const scopes = computed(() => [
   { id: "reel" as const, label: "Whole reel", icon: "i-lucide-film" },
 ]);
 
+const menuUi = {
+  content: "min-w-[220px] rounded-chrome-menu bg-[#141414] p-1.5 shadow-[inset_0_0_0_1px_#262626,0_16px_40px_rgba(0,0,0,0.6)] ring-0",
+  viewport: "divide-y-0",
+  group: "p-0",
+  item: "chrome-menu-item rounded-chrome text-[#fafafa] data-highlighted:bg-[#1f1f1f] before:rounded-chrome",
+  itemLabel: "text-[13px] font-medium text-[#fafafa]",
+  itemDescription: "text-xs text-[#737373]",
+  itemLeadingIcon: "size-3.5 text-[#a3a3a3]",
+  itemTrailingIcon: "size-3.5 text-[#fafafa]",
+};
+
+const scopeItems = computed(() => [
+  scopes.value.map((option) => ({
+    label: option.id === "moment" ? `At ${at.value}` : "Whole reel",
+    description: option.id === "moment" ? "Pinned to this moment" : "Applies to the entire cut",
+    icon: option.icon,
+    trailingIcon: scope.value === option.id ? "i-lucide-check" : undefined,
+    onSelect: () => setScope(option.id),
+  })),
+]);
+const currentScope = computed(() => scopes.value.find((option) => option.id === scope.value) ?? scopes.value[0]!);
+
+const modeItems = computed(() => [
+  [
+    {
+      label: "Batch notes",
+      description: "Send them together",
+      icon: "i-lucide-layers",
+      trailingIcon: batch.value ? "i-lucide-check" : undefined,
+      onSelect: () => emit("update:sendMode", "batch"),
+    },
+    {
+      label: "Send right away",
+      description: "Each note goes on its own",
+      icon: "i-lucide-send",
+      trailingIcon: batch.value ? undefined : "i-lucide-check",
+      onSelect: () => emit("update:sendMode", "immediate"),
+    },
+  ],
+]);
+
 function submit(now = false): void {
   const text = draft.value.trim();
 
@@ -124,48 +165,48 @@ defineExpose({ setScope });
     </div>
   </div>
 
-  <!-- Desktop: field on top, scope + batch switch + send underneath. -->
+  <!-- Desktop: what the note is about on top, the field, then how it's sent and Send. -->
   <form
     v-else
-    class="flex flex-col gap-2.5 rounded-[18px] bg-[#1a1a1a] pt-3 pr-3 pb-2.5 pl-4 transition-[background-color,box-shadow] duration-200 focus-within:bg-[#1c1c1c] focus-within:shadow-[inset_0_0_0_1px_#2a2a2a]"
+    class="flex flex-col gap-1.5 rounded-[18px] bg-[#1a1a1a] p-2.5 transition-[background-color,box-shadow] duration-200 focus-within:bg-[#1c1c1c] focus-within:shadow-[inset_0_0_0_1px_#2a2a2a]"
     @submit.prevent="submit()"
   >
+    <div class="flex">
+      <UDropdownMenu :items="scopeItems" :content="{ align: 'start', side: 'top', sideOffset: 6 }" :ui="menuUi">
+        <button
+          type="button"
+          class="flex h-7 min-w-0 items-center gap-1.5 rounded-chrome bg-[#262626] px-2.5 text-xs font-medium whitespace-nowrap text-[#fafafa] transition-colors hover:bg-[#2e2e2e]"
+          :aria-label="`Note scope: ${currentScope.label}`"
+        >
+          <UIcon :name="currentScope.icon" class="size-3 shrink-0 text-[#a3a3a3]" />
+          {{ currentScope.label }}
+          <UIcon name="i-lucide-chevron-down" class="size-3 shrink-0 text-[#737373]" />
+        </button>
+      </UDropdownMenu>
+    </div>
     <input
       v-model="draft"
       :placeholder="placeholder"
-      class="bg-transparent py-1 text-[13px] text-[#fafafa] outline-none placeholder:text-[#737373]"
+      class="min-w-0 bg-transparent px-1.5 py-1.5 text-[13px] text-[#fafafa] outline-none placeholder:text-[#737373]"
       @focus="emit('focus')"
     />
-    <div class="flex items-center gap-2">
-      <div class="flex gap-0.5 rounded-[10px] bg-[#111111] p-[3px]">
+    <div class="flex min-w-0 items-center gap-1">
+      <UDropdownMenu :items="modeItems" :content="{ align: 'start', side: 'top', sideOffset: 6 }" :ui="menuUi">
         <button
-          v-for="option in scopes"
-          :key="option.id"
           type="button"
-          class="flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[11px] font-semibold"
-          :class="scope === option.id ? 'bg-[#fafafa] text-[#0a0a0a]' : 'text-[#a3a3a3]'"
-          @click="scope = option.id"
+          class="flex h-7 min-w-0 items-center gap-1.5 rounded-chrome px-1.5 text-xs whitespace-nowrap text-[#a3a3a3] transition-colors hover:bg-[#262626] hover:text-[#fafafa]"
+          aria-label="How notes are sent"
         >
-          <UIcon :name="option.icon" class="size-3" />{{ option.label }}
+          <UIcon :name="batch ? 'i-lucide-layers' : 'i-lucide-send'" class="size-3.5 shrink-0" />
+          <span class="truncate">{{ batch ? "Batch notes" : "Send right away" }}</span>
+          <UIcon name="i-lucide-chevron-down" class="size-3 shrink-0 text-[#737373]" />
         </button>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        :aria-checked="batch"
-        class="flex h-[26px] items-center gap-[7px] rounded-[7px] pr-2 pl-1 text-[11px] text-[#a3a3a3]"
-        @click="emit('update:sendMode', batch ? 'immediate' : 'batch')"
-      >
-        <span class="relative h-4 w-[26px] shrink-0 rounded-full transition-colors" :class="batch ? 'bg-[#fafafa]' : 'bg-[#404040]'">
-          <span class="absolute top-0.5 size-3 rounded-full bg-[#0a0a0a] transition-[left]" :class="batch ? 'left-3' : 'left-0.5'" />
-        </span>
-        {{ batch ? "Batch notes, send together" : "Send each note right away" }}
-      </button>
+      </UDropdownMenu>
       <div class="flex-1" />
       <button
         v-if="showNow"
         type="button"
-        class="flex h-[26px] items-center gap-[5px] rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-[#d4d4d4] shadow-[inset_0_0_0_1px_#333333] hover:text-[#fafafa] hover:shadow-[inset_0_0_0_1px_#525252]"
+        class="flex h-7 shrink-0 items-center gap-[5px] rounded-chrome px-2 text-xs font-medium whitespace-nowrap text-[#d4d4d4] transition-colors hover:bg-[#262626] hover:text-[#fafafa]"
         @click="submit(true)"
       >
         <UIcon name="i-lucide-zap" class="size-3" />Send now
@@ -173,10 +214,10 @@ defineExpose({ setScope });
       <button
         type="submit"
         :aria-label="batch ? 'Add to next batch' : `Send to ${agentName}`"
-        class="flex size-7 items-center justify-center rounded-full transition-colors"
+        class="flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
         :class="hasText ? 'bg-primary text-white' : 'bg-[#262626] text-[#737373]'"
       >
-        <UIcon :name="busy ? 'i-lucide-loader-circle' : 'i-lucide-arrow-up'" class="size-[17px]" :class="busy ? 'animate-spin' : ''" />
+        <UIcon :name="busy ? 'i-lucide-loader-circle' : 'i-lucide-arrow-up'" class="size-4" :class="busy ? 'animate-spin' : ''" />
       </button>
     </div>
   </form>

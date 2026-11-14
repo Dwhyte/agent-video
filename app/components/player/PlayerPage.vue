@@ -493,6 +493,33 @@ async function copyHandoff(prompt: string, kind: string): Promise<void> {
   showSnackbar(`Copied. Paste it in ${agentName.value}.`, "success");
 }
 
+// Suggestions stay on one line and scroll sideways; the edge fades where more chips hide.
+const chips = ref<HTMLElement | null>(null);
+const chipFade = reactive({ start: false, end: false });
+
+function syncChipFade(): void {
+  const el = chips.value;
+
+  if (!el) {
+    return;
+  }
+
+  chipFade.start = el.scrollLeft > 2;
+  chipFade.end = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+}
+
+let chipObserver: ResizeObserver | null = null;
+watch(chips, (el) => {
+  chipObserver?.disconnect();
+
+  if (el) {
+    chipObserver = new ResizeObserver(syncChipFade);
+    chipObserver.observe(el);
+    syncChipFade();
+  }
+});
+onBeforeUnmount(() => chipObserver?.disconnect());
+
 function useSuggestion(label: string): void {
   draft.value = label;
   composer.value?.setScope("reel");
@@ -670,12 +697,18 @@ const missing = computed(() => isNotFoundError(error.value));
             @remove="removeNote"
             @seek="seek"
           />
-          <div v-else-if="!showSetup && desktop" class="flex flex-wrap gap-1.5">
+          <div
+            v-else-if="!showSetup && desktop"
+            ref="chips"
+            class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
+            :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
+            @scroll.passive="syncChipFade"
+          >
             <button
               v-for="label in suggestions"
               :key="label"
               type="button"
-              class="h-[28px] rounded-chrome bg-[#1a1a1a] px-2.5 text-xs text-[#d4d4d4] transition-colors hover:bg-[#222222] hover:text-[#fafafa]"
+              class="h-[28px] shrink-0 rounded-chrome bg-[#1a1a1a] px-2.5 text-xs whitespace-nowrap text-[#d4d4d4] transition-colors hover:bg-[#222222] hover:text-[#fafafa]"
               @click="useSuggestion(label)"
             >
               {{ label }}
@@ -714,6 +747,25 @@ const missing = computed(() => isNotFoundError(error.value));
 /* Follow the drawer: Vaul animates snaps with this curve over 0.5s. */
 .player-pane {
   transition: height 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.chip-row {
+  scrollbar-width: none;
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+
+.chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-row.chip-fade-start {
+  --fade-start: 28px;
+}
+
+.chip-row.chip-fade-end {
+  --fade-end: 40px;
 }
 
 @media (min-width: 1024px) {

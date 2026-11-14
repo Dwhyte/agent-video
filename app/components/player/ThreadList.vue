@@ -63,9 +63,10 @@ function fitSpacer(): void {
   spacer.value = Math.max(0, el.clientHeight - below - ANCHOR_GAP);
 }
 
-// The browser's smooth scroll is quick and can't be timed, so the lift after a send is our own:
-// a slow ease that hands control straight back if you scroll yourself.
-const GLIDE_MS = 900;
+// After a send the thread moves first and fast, then the new note fades in at the top.
+// Our own animation (the browser's smooth scroll can't be timed); scrolling yourself stops it.
+const SEND_GLIDE_MS = 280;
+const GLIDE_MAX_PX = 600;
 let glideFrame = 0;
 
 function stopGlide(): void {
@@ -76,18 +77,24 @@ function stopGlide(): void {
 function glideTo(el: HTMLElement, top: number): void {
   stopGlide();
 
-  const start = el.scrollTop;
-  const distance = Math.min(top, el.scrollHeight - el.clientHeight) - start;
+  const end = Math.min(top, el.scrollHeight - el.clientHeight);
 
-  if (Math.abs(distance) < 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    el.scrollTop = start + distance;
+  if (Math.abs(end - el.scrollTop) < 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.scrollTop = end;
     return;
   }
 
+  // From far up the thread, skip most of the way at once and glide only the last stretch.
+  if (Math.abs(end - el.scrollTop) > GLIDE_MAX_PX) {
+    el.scrollTop = end - Math.sign(end - el.scrollTop) * GLIDE_MAX_PX;
+  }
+
+  const start = el.scrollTop;
+  const distance = end - start;
   const began = performance.now();
-  const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const ease = (t: number): number => 1 - (1 - t) ** 3;
   const step = (now: number): void => {
-    const t = Math.min(1, (now - began) / GLIDE_MS);
+    const t = Math.min(1, (now - began) / SEND_GLIDE_MS);
     el.scrollTop = start + distance * ease(t);
     glideFrame = t < 1 ? requestAnimationFrame(step) : 0;
   };
@@ -123,25 +130,33 @@ watch(
     const before = new Set((previous ?? []).map((item) => item.id));
     const kinds = new Map((previous ?? []).map((item) => [item.id, item.kind]));
 
+    const fresh = items.filter((item) => item.kind === "notes" && !before.has(item.id));
+    // The first load can bring many rounds at once; that's history, not a send.
+    const newest = previous && (previous.length > 0 || fresh.length === 1) ? fresh.at(-1) : undefined;
+    const anchorGone = Boolean(anchorId.value) && !items.some((item) => item.id === anchorId.value);
+    const replacing = Boolean(newest) && anchorGone && Boolean(anchorId.value?.startsWith("pending-"));
+
     if (settled) {
       // New ids, plus a working card that just turned into the delivered message.
       const arrived = items.filter((item) => kinds.get(item.id) !== item.kind).map((item) => item.id);
 
       if (arrived.length) {
-        // Several at once (your note, then the agent's card) come in one after another.
+        // After a send, the old messages clear out first; then the new ones fade in, one after another.
+        const wait = newest && !replacing ? SEND_GLIDE_MS : 0;
         const next = new Map(fading.value);
-        arrived.forEach((id, index) => next.set(id, index * 90));
+        arrived.forEach((id, index) => next.set(id, wait + index * 90));
         fading.value = next;
       }
     }
-    const fresh = items.filter((item) => item.kind === "notes" && !before.has(item.id));
-    // The first load can bring many rounds at once; that's history, not a send.
-    const newest = previous && (previous.length > 0 || fresh.length === 1) ? fresh.at(-1) : undefined;
-    const anchorGone = Boolean(anchorId.value) && !items.some((item) => item.id === anchorId.value);
+
+    if (!settled && !anchorId.value && (previous?.length ?? 0) === 0 && items.length > 0) {
+      landOnLatest();
+      return;
+    }
 
     if (newest) {
       // The saved copy replaced the on-screen stand-in: same message, so hold still.
-      if (anchorGone && anchorId.value?.startsWith("pending-")) {
+      if (replacing) {
         // It was already on screen; don't fade the same words in twice.
         fading.value.delete(newest.id);
         anchorId.value = newest.id;
@@ -169,12 +184,51 @@ watch(
   },
   { deep: true },
 );
+function lastNoteId(items: ThreadItem[]): string | null {
+  return [...items].reverse().find((item) => item.kind === "notes")?.id ?? null;
+}
+
+/** On open (or refresh), land with the latest notes at the top, like right after sending them. */
+function landOnLatest(): void {
+  const id = lastNoteId(props.items);
+
+  if (id) {
+    void anchorTo(id, false);
+  } else {
+    nextTick(pin);
+  }
+}
+
+// Late layout (fonts, thumbnails) shifts things on first paint; keep the landing spot until settled.
+let contentObserver: ResizeObserver | null = null;
+
 onMounted(() => {
-  nextTick(pin);
+  landOnLatest();
+
+  if (content.value) {
+    contentObserver = new ResizeObserver(() => {
+      if (!anchorId.value) {
+        return;
+      }
+
+      fitSpacer();
+
+      if (!settled) {
+        const target = itemEl(anchorId.value);
+
+        if (scroller.value && target) {
+          scroller.value.scrollTop = Math.max(0, target.offsetTop - ANCHOR_GAP);
+        }
+      }
+    });
+    contentObserver.observe(content.value);
+  }
+
   window.setTimeout(() => {
     settled = true;
   }, 400);
 });
+onBeforeUnmount(() => contentObserver?.disconnect());
 
 function top(): void {
   scroller.value?.scrollTo({ top: 0, behavior: "smooth" });
