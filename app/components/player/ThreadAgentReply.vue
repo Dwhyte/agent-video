@@ -32,14 +32,14 @@ function openChange(change: ThreadChange): void {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 lg:gap-2.5">
-    <div class="flex items-center gap-2 lg:gap-2.5">
-      <AgentMark :kind="agent.kind" size="well" />
-      <span class="text-xs font-semibold">{{ agent.name }}</span>
-      <span class="text-xs text-[#737373] lg:text-[11px]">{{ when }}</span>
+  <div class="flex flex-col gap-1.5">
+    <div class="flex items-center gap-2">
+      <span class="flex size-5 shrink-0 items-center justify-center"><AgentMark :kind="agent.kind" size="well" /></span>
+      <span class="text-[13px] font-semibold text-[#fafafa]">{{ agent.name }}</span>
+      <span class="text-[11px] text-[#737373]">{{ when }}</span>
     </div>
-    <div class="flex flex-col gap-2.5 pl-7 lg:gap-3">
-      <span class="text-sm text-[#e5e5e5]">{{ text }}</span>
+    <div class="flex flex-col gap-3">
+      <span class="text-sm leading-[1.5] text-pretty text-[#e5e5e5]">{{ text }}</span>
       <button
         v-if="version"
         type="button"

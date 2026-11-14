@@ -539,7 +539,7 @@ const missing = computed(() => isNotFoundError(error.value));
     <div v-else class="flex min-h-0 flex-1 flex-col lg:flex-row">
       <!-- Player -->
       <section
-        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:w-[560px] lg:items-stretch lg:gap-2.5 lg:bg-[#050505] lg:px-5 lg:pt-3 lg:pb-2.5"
+        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:min-w-0 lg:flex-1 lg:items-stretch lg:gap-2.5 lg:bg-[#050505] lg:px-5 lg:pt-3 lg:pb-2.5"
         :style="desktop ? undefined : { height: `${phonePlayerHeight}px` }"
       >
         <div class="hidden items-center gap-2 lg:flex">

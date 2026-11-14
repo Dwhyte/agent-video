@@ -1,25 +1,37 @@
 <script setup lang="ts">
 import type { ThreadNote } from "~/features/review/player";
+import { useMe } from "~/features/auth/queries";
 import { formatTimestamp } from "~/lib/mediaPreview";
 
+/** The person's own notes, laid out like any other chat message: name on top, text below. */
 defineProps<{ label: string; notes: ThreadNote[] }>();
 const emit = defineEmits<{ seek: [seconds: number] }>();
+
+const { data: me } = useMe();
+const name = computed(() => me.value?.name?.trim() || "You");
+const initial = computed(() => name.value.charAt(0).toUpperCase());
 </script>
 
 <template>
-  <div class="flex justify-end">
-    <div class="flex max-w-[290px] flex-col gap-[5px] rounded-[12px_12px_4px_12px] bg-[#1f1f1f] px-3 py-2.5 lg:max-w-[440px] lg:gap-1.5 lg:bg-[#1a1a1a] lg:px-3.5 lg:py-3">
-      <span class="text-[11px] text-[#737373]">{{ label }}</span>
-      <div v-for="note in notes" :key="note.id" class="flex items-baseline gap-2 lg:gap-2.5">
+  <div class="flex flex-col gap-1.5">
+    <div class="flex items-center gap-2">
+      <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#1e2a5c] text-[10px] leading-none font-semibold text-[#8fa2ff]">
+        {{ initial }}
+      </span>
+      <span class="text-[13px] font-semibold text-[#fafafa]">{{ name }}</span>
+      <span class="truncate text-[11px] text-[#737373]">{{ label }}</span>
+    </div>
+    <div class="flex flex-col gap-1">
+      <div v-for="note in notes" :key="note.id" class="flex items-baseline gap-2.5">
         <button
           type="button"
-          class="shrink-0 text-xs text-[#8a8a8a] tabular-nums hover:text-[#fafafa]"
+          class="shrink-0 text-xs text-[#737373] tabular-nums transition-colors hover:text-[#fafafa]"
           :aria-label="`Jump to ${formatTimestamp(note.timeSeconds)}`"
           @click="emit('seek', note.timeSeconds)"
         >
           {{ formatTimestamp(note.timeSeconds) }}
         </button>
-        <span class="text-xs lg:text-[13px]">{{ note.text }}</span>
+        <span class="min-w-0 text-sm leading-[1.5] text-pretty break-words text-[#e5e5e5]">{{ note.text }}</span>
       </div>
     </div>
   </div>

@@ -81,7 +81,7 @@ defineExpose({ setScope });
     </div>
     <div class="px-3 pb-[max(24px,env(safe-area-inset-bottom))]">
       <form
-        class="flex items-center gap-2 rounded-[12px] bg-[#1a1a1a] py-2 pr-2 pl-2.5 shadow-[inset_0_0_0_1px_#2e2e2e]"
+        class="flex items-center gap-2 rounded-control bg-[#1a1a1a] py-2 pr-2 pl-2.5"
         @submit.prevent="submit()"
       >
         <button
@@ -127,7 +127,7 @@ defineExpose({ setScope });
   <!-- Desktop: field on top, scope + batch switch + send underneath. -->
   <form
     v-else
-    class="flex flex-col gap-2.5 rounded-[10px] bg-[#141414] pt-3 pr-3 pb-2.5 pl-4 shadow-[inset_0_0_0_1px_#2e2e2e] focus-within:shadow-[inset_0_0_0_1px_var(--ui-primary)]"
+    class="flex flex-col gap-2.5 rounded-[18px] bg-[#1a1a1a] pt-3 pr-3 pb-2.5 pl-4 transition-[background-color,box-shadow] duration-200 focus-within:bg-[#1c1c1c] focus-within:shadow-[inset_0_0_0_1px_#2a2a2a]"
     @submit.prevent="submit()"
   >
     <input
@@ -137,7 +137,7 @@ defineExpose({ setScope });
       @focus="emit('focus')"
     />
     <div class="flex items-center gap-2">
-      <div class="flex gap-0.5 rounded-[10px] bg-[#0a0a0a] p-[3px]">
+      <div class="flex gap-0.5 rounded-[10px] bg-[#111111] p-[3px]">
         <button
           v-for="option in scopes"
           :key="option.id"

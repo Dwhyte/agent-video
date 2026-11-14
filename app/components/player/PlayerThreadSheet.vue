@@ -69,6 +69,95 @@ const activeSnap = computed<string | number | null>({
   },
 });
 
+// ---- Desktop: a resizable right-hand column (drag its left edge) ----------------------------
+const WIDTH_KEY = "evie.player.threadWidth";
+const MIN_WIDTH = 340;
+const MAX_WIDTH = 640;
+const DEFAULT_WIDTH = 420;
+// The player keeps at least this much so the video never gets squeezed out.
+const PLAYER_MIN = 420;
+
+const width = ref(DEFAULT_WIDTH);
+const resizing = ref(false);
+const viewportWidth = ref(1440);
+
+const maxWidth = computed(() => Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, viewportWidth.value - PLAYER_MIN)));
+const shownWidth = computed(() => Math.min(Math.max(width.value, MIN_WIDTH), maxWidth.value));
+
+function syncWidth(): void {
+  viewportWidth.value = window.innerWidth;
+}
+
+onMounted(() => {
+  syncWidth();
+  window.addEventListener("resize", syncWidth);
+
+  try {
+    const saved = Number(window.localStorage.getItem(WIDTH_KEY));
+
+    if (saved >= MIN_WIDTH && saved <= MAX_WIDTH) {
+      width.value = saved;
+    }
+  } catch {
+    // Storage blocked: keep the default.
+  }
+});
+onBeforeUnmount(() => window.removeEventListener("resize", syncWidth));
+
+function saveWidth(): void {
+  try {
+    window.localStorage.setItem(WIDTH_KEY, String(Math.round(shownWidth.value)));
+  } catch {
+    // Not critical.
+  }
+}
+
+function setWidth(px: number): void {
+  width.value = Math.min(Math.max(px, MIN_WIDTH), maxWidth.value);
+}
+
+function startResize(event: PointerEvent): void {
+  const handle = event.currentTarget as HTMLElement;
+  const startX = event.clientX;
+  const startWidth = shownWidth.value;
+
+  handle.setPointerCapture(event.pointerId);
+  resizing.value = true;
+
+  const move = (next: PointerEvent): void => setWidth(startWidth + (startX - next.clientX));
+  const end = (): void => {
+    resizing.value = false;
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", end);
+    handle.removeEventListener("pointercancel", end);
+    saveWidth();
+  };
+
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+}
+
+function nudgeWidth(event: KeyboardEvent): void {
+  const step = event.shiftKey ? 48 : 16;
+
+  if (event.key === "ArrowLeft") {
+    setWidth(shownWidth.value + step);
+  } else if (event.key === "ArrowRight") {
+    setWidth(shownWidth.value - step);
+  } else {
+    return;
+  }
+
+  event.preventDefault();
+  saveWidth();
+}
+
+function resetWidth(): void {
+  setWidth(DEFAULT_WIDTH);
+  saveWidth();
+}
+
 watch(
   [visiblePx, () => props.desktop],
   ([px, desktop]) => emit("height", desktop ? 0 : px),
@@ -79,10 +168,31 @@ watch(
 <template>
   <section
     v-if="desktop"
-    class="flex min-h-0 flex-1 flex-col border-l border-[#1c1c1c]"
+    class="relative flex min-h-0 flex-none flex-col border-l border-[#1c1c1c]"
+    :class="resizing ? 'select-none' : ''"
+    :style="{ width: `${shownWidth}px` }"
   >
+    <!-- Drag the left edge to resize; double-click resets. -->
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize thread"
+      :aria-valuenow="Math.round(shownWidth)"
+      :aria-valuemin="MIN_WIDTH"
+      :aria-valuemax="Math.round(maxWidth)"
+      tabindex="0"
+      class="group absolute inset-y-0 -left-[6px] z-10 flex w-3 cursor-col-resize touch-none items-center justify-center outline-none"
+      @pointerdown.prevent="startResize"
+      @dblclick="resetWidth"
+      @keydown="nudgeWidth"
+    >
+      <span
+        class="h-9 w-1 rounded-full transition-colors duration-200"
+        :class="resizing ? 'bg-[#0011ff]' : 'bg-[#333333] group-hover:bg-[#525252] group-focus-visible:bg-[#0011ff]'"
+      />
+    </div>
     <slot name="thread" />
-    <div class="mx-auto flex w-full max-w-[760px] flex-col gap-2.5 px-7 pb-3.5">
+    <div class="flex w-full flex-col gap-2.5 px-5 pb-3.5">
       <slot name="bottom" />
     </div>
   </section>
