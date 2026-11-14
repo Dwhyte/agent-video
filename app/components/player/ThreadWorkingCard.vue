@@ -47,7 +47,7 @@ const emit = defineEmits<{
         <button
           v-if="canCopy"
           type="button"
-          class="flex h-9 items-center gap-1.5 self-start rounded-chrome bg-[#141414] px-2.5 text-xs font-medium text-[#d4d4d4] shadow-[inset_0_0_0_1px_#262626] transition-colors hover:bg-[#1c1c1c] hover:text-[#fafafa] lg:h-[30px]"
+          class="flex h-9 items-center gap-1.5 self-start rounded-chrome bg-[#1a1a1a] px-2.5 text-xs font-medium text-[#d4d4d4] transition-colors hover:bg-[#222222] hover:text-[#fafafa] lg:h-[30px]"
           @click="emit('copy')"
         >
           <UIcon name="i-lucide-copy" class="size-[13px] text-[#a3a3a3]" />

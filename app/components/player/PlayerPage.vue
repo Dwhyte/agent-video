@@ -675,7 +675,7 @@ const missing = computed(() => isNotFoundError(error.value));
               v-for="label in suggestions"
               :key="label"
               type="button"
-              class="h-[26px] rounded-full bg-[#141414] px-2.5 text-xs text-[#d4d4d4] shadow-[inset_0_0_0_1px_#262626] hover:text-[#fafafa]"
+              class="h-[28px] rounded-chrome bg-[#1a1a1a] px-2.5 text-xs text-[#d4d4d4] transition-colors hover:bg-[#222222] hover:text-[#fafafa]"
               @click="useSuggestion(label)"
             >
               {{ label }}
