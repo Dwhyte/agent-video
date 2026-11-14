@@ -17,7 +17,7 @@ import {
   useSetNotePreferences,
   useSetProjectAgent,
 } from "~/features/review/mutations";
-import { agentChatUrl, buildPlayer, scrubberDots, type PlayerVersion } from "~/features/review/player";
+import { agentChatUrl, buildPlayer, scrubberDots, type PlayerVersion, type QueuedNote, type ThreadItem } from "~/features/review/player";
 import { relativeUpdated } from "~/features/review/projectPage";
 import { useProjectReview } from "~/features/review/queries";
 import { formatTimestamp } from "~/lib/mediaPreview";
@@ -280,9 +280,54 @@ const draft = ref("");
 const composer = ref<InstanceType<typeof Composer> | null>(null);
 const localMode = ref<"batch" | "immediate" | null>(null);
 const sendMode = computed(() => localMode.value ?? model.value?.sendMode ?? "batch");
-const queue = computed(() => model.value?.queue ?? []);
 const sending = ref(false);
-const posting = ref(false);
+
+/**
+ * Notes shown the moment they're submitted, before the server has them. Each one is dropped
+ * once the refreshed review contains its saved check, or when the save fails.
+ */
+type PendingNote = QueuedNote & { savedId: string | null; sent: boolean };
+const pendingNotes = ref<PendingNote[]>([]);
+let pendingSeq = 0;
+// Saves run one at a time so a quick second note can't race the first into a separate batch.
+let saveChain: Promise<void> = Promise.resolve();
+
+const queue = computed<QueuedNote[]>(() => {
+  const saved = model.value?.queue ?? [];
+  const known = new Set(saved.map((note) => note.id));
+  const waiting = pendingNotes.value.filter((note) => !note.sent && !(note.savedId && known.has(note.savedId)));
+
+  return [...saved, ...waiting].sort((left, right) => left.timeSeconds - right.timeSeconds);
+});
+
+const threadItems = computed<ThreadItem[]>(() => {
+  const items = model.value?.thread ?? [];
+  const shown = new Set(items.flatMap((item) => (item.kind === "notes" ? item.notes.map((note) => note.id) : [])));
+  const outgoing = pendingNotes.value.filter((note) => note.sent && !(note.savedId && shown.has(note.savedId)));
+
+  return [
+    ...items,
+    ...outgoing.map((note) => ({
+      kind: "notes" as const,
+      id: note.id,
+      label: `1 note on ${note.versionLabel} · sending`,
+      notes: [{ id: note.id, timeSeconds: note.timeSeconds, text: note.text }],
+    })),
+  ];
+});
+
+// Once the server copy is on screen, the stand-in goes.
+watch(model, (value) => {
+  if (!value || pendingNotes.value.length === 0) {
+    return;
+  }
+
+  const ids = new Set([
+    ...value.queue.map((note) => note.id),
+    ...value.thread.flatMap((item) => (item.kind === "notes" ? item.notes.map((note) => note.id) : [])),
+  ]);
+  pendingNotes.value = pendingNotes.value.filter((note) => !(note.savedId && ids.has(note.savedId)));
+});
 const removing = ref<string | null>(null);
 const disputing = ref<string | null>(null);
 const suggestions = ["Make a 30s cut", "Punchier hook", "Bigger captions throughout"];
@@ -301,33 +346,53 @@ async function sendTakes(takeIds: string[]): Promise<void> {
   }
 }
 
-async function submit(payload: { text: string; scope: ComposerScope; now: boolean }): Promise<void> {
-  const takeId = playing.value?.id;
+function submit(payload: { text: string; scope: ComposerScope; now: boolean }): void {
+  const take = playing.value;
 
-  if (!takeId || posting.value) {
+  if (!take) {
     return;
   }
 
-  posting.value = true;
+  // Check has no "whole reel" scope, so a reel-wide note is pinned to 0:00.
+  const timeSeconds = payload.scope === "reel" ? 0 : Math.max(0, currentTime.value);
+  const sendNow = !needsAgent.value && (sendMode.value === "immediate" || payload.now);
+  const sendHere = payload.now && sendMode.value === "batch" && !needsAgent.value;
+  const pending: PendingNote = {
+    id: `pending-${++pendingSeq}`,
+    takeId: take.id,
+    versionLabel: take.label,
+    timeSeconds,
+    text: payload.text,
+    savedId: null,
+    sent: sendNow,
+  };
 
-  try {
-    // Check has no "whole reel" scope, so a reel-wide note is pinned to 0:00.
-    await createNote.mutateAsync({
-      takeId,
-      timeSeconds: payload.scope === "reel" ? 0 : Math.max(0, currentTime.value),
-      text: payload.text,
-    });
-    draft.value = "";
+  pendingNotes.value = [...pendingNotes.value, pending];
+  draft.value = "";
 
-    // Immediate mode already sent it on the server.
-    if (payload.now && sendMode.value === "batch" && !needsAgent.value) {
-      await sendTakes([takeId]);
+  saveChain = saveChain.then(async () => {
+    try {
+      const note = await createNote.mutateAsync({ takeId: take.id, timeSeconds, text: payload.text });
+      const saved = pendingNotes.value.find((item) => item.id === pending.id);
+
+      if (saved) {
+        saved.savedId = note.id;
+      }
+
+      // Immediate mode already sent it on the server.
+      if (sendHere) {
+        await sendTakes([take.id]);
+      }
+    } catch (caught) {
+      pendingNotes.value = pendingNotes.value.filter((item) => item.id !== pending.id);
+
+      if (!draft.value) {
+        draft.value = payload.text;
+      }
+
+      fail(caught, "That note didn't save. Try again.");
     }
-  } catch (caught) {
-    fail(caught, "That note didn't save. Try again.");
-  } finally {
-    posting.value = false;
-  }
+  });
 }
 
 async function sendBatch(): Promise<void> {
@@ -348,6 +413,11 @@ async function sendBatch(): Promise<void> {
 }
 
 async function removeNote(checkId: string): Promise<void> {
+  // Still saving: there's nothing on the server to remove yet.
+  if (checkId.startsWith("pending-")) {
+    return;
+  }
+
   removing.value = checkId;
 
   try {
@@ -557,7 +627,7 @@ const missing = computed(() => isNotFoundError(error.value));
         <template #thread>
           <ThreadList
             ref="thread"
-            :items="model.thread"
+            :items="threadItems"
             :playing-id="playing?.id ?? null"
             :disputing="disputing"
             :retrying="retrying"
@@ -616,7 +686,7 @@ const missing = computed(() => isNotFoundError(error.value));
             v-model:draft="draft"
             :time="currentTime"
             :send-mode="sendMode"
-            :busy="posting"
+            :busy="false"
             :compact="!desktop"
             :agent-name="agentName"
             :can-send="!needsAgent"

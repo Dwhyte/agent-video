@@ -5,7 +5,7 @@ import { REVIEW_KEYS } from './queries'
 import { STUDIO_KEYS } from '~/features/studio/queries'
 type Inputs = inferRouterInputs<AppRouter>['review']
 
-function reviewMutation<T>(mutation: (input: T) => Promise<unknown>) {
+function reviewMutation<T, R>(mutation: (input: T) => Promise<R>) {
   const cache = useQueryCache()
   return useMutation({ mutation, onSettled: async () => {
     await Promise.all([cache.invalidateQueries({ key: REVIEW_KEYS.root }), cache.invalidateQueries({ key: STUDIO_KEYS.root })])
