@@ -72,15 +72,15 @@ function relativeUpdated(value: string | Date): string {
 
   <div
     v-else-if="view === 'grid'"
-    class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-x-3 gap-y-4 px-5 pt-4 pb-5"
+    class="grid grid-cols-2 gap-x-4 gap-y-6 px-5 pt-5 pb-6 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-x-5"
   >
     <NuxtLink
       v-for="project in projects"
       :key="project.id"
       :to="projectHref(project.id)"
-      class="group flex min-w-0 flex-col gap-2 rounded-[10px] no-underline outline-none"
+      class="group flex min-w-0 flex-col gap-2 rounded-[14px] no-underline outline-none"
     >
-      <div class="relative aspect-[9/16] overflow-hidden rounded-[10px] bg-[#141414] shadow-[0_0_24px_rgba(0,17,255,0)] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] group-focus-visible:shadow-[0_0_24px_rgba(0,17,255,0.35)]">
+      <div class="relative aspect-[9/16] overflow-hidden rounded-[14px] bg-[#141414] shadow-[0_0_24px_rgba(0,17,255,0)] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] group-focus-visible:shadow-[0_0_24px_rgba(0,17,255,0.35)]">
         <img
           v-if="project.coverUrl"
           :src="project.coverUrl"
@@ -90,12 +90,12 @@ function relativeUpdated(value: string | Date): string {
         />
         <IconifyIcon
           name="andrsrxn:play"
-          class="pointer-events-none absolute top-1/2 left-1/2 size-8 origin-center -translate-x-1/2 -translate-y-1/2 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-focus-visible:scale-[0.84] group-hover:[--play-fill:#0011ff] group-hover:[--play-fill-opacity:1] group-focus-visible:[--play-fill:#0011ff] group-focus-visible:[--play-fill-opacity:1]"
+          class="pointer-events-none absolute top-1/2 left-1/2 size-12 origin-center -translate-x-1/2 -translate-y-1/2 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-focus-visible:scale-[0.84] group-hover:[--play-fill:#0011ff] group-hover:[--play-fill-opacity:1] group-focus-visible:[--play-fill:#0011ff] group-focus-visible:[--play-fill-opacity:1]"
         />
         <span class="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[inset_0_0_0_1px_#0011ff] group-focus-visible:shadow-[inset_0_0_0_1px_#0011ff]" />
       </div>
-      <div class="flex min-w-0 flex-col px-px leading-snug">
-        <span class="truncate text-[13px] font-semibold text-highlighted">{{ project.name }}</span>
+      <div class="flex min-w-0 flex-col gap-0.5 px-px leading-snug">
+        <span class="truncate text-sm font-semibold text-highlighted">{{ project.name }}</span>
         <span class="truncate text-xs text-muted">{{ relativeUpdated(project.updatedAt) }}</span>
       </div>
     </NuxtLink>
