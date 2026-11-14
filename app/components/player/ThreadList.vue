@@ -137,7 +137,10 @@ watch(
     const anchorGone = Boolean(anchorId.value) && !items.some((item) => item.id === anchorId.value);
     const replacing = Boolean(newest) && anchorGone && Boolean(anchorId.value?.startsWith("pending-"));
 
-    if (settled) {
+    // Loading finished: the answer replaces the thinking line as is. Only the send itself animates.
+    const answering = (previous ?? []).some((item) => item.kind === "thinking");
+
+    if (settled && !answering) {
       // New ids, plus a working card that just turned into the delivered message.
       const arrived = items.filter((item) => kinds.get(item.id) !== item.kind).map((item) => item.id);
 

@@ -286,7 +286,8 @@ const sending = ref(false);
  * Notes shown the moment they're submitted, before the server has them. Each one is dropped
  * once the refreshed review contains its saved check, or when the save fails.
  */
-type PendingNote = QueuedNote & { savedId: string | null; sent: boolean };
+// `group` puts notes sent together (the batch tray) in one message.
+type PendingNote = QueuedNote & { savedId: string | null; sent: boolean; group: string };
 const pendingNotes = ref<PendingNote[]>([]);
 let pendingSeq = 0;
 // Saves run one at a time so a quick second note can't race the first into a separate batch.
@@ -296,8 +297,10 @@ const queue = computed<QueuedNote[]>(() => {
   const saved = model.value?.queue ?? [];
   const known = new Set(saved.map((note) => note.id));
   const waiting = pendingNotes.value.filter((note) => !note.sent && !(note.savedId && known.has(note.savedId)));
+  // Notes on their way out leave the tray straight away.
+  const leaving = new Set(pendingNotes.value.filter((note) => note.sent && note.savedId).map((note) => note.savedId));
 
-  return [...saved, ...waiting].sort((left, right) => left.timeSeconds - right.timeSeconds);
+  return [...saved.filter((note) => !leaving.has(note.id)), ...waiting].sort((left, right) => left.timeSeconds - right.timeSeconds);
 });
 
 const threadItems = computed<ThreadItem[]>(() => {
@@ -311,13 +314,19 @@ const threadItems = computed<ThreadItem[]>(() => {
     ? [{ kind: "thinking", id: "thinking", label: `Sending to ${model.value?.agent?.name ?? "your agent"}…` }]
     : [];
 
+  const groups = new Map<string, PendingNote[]>();
+
+  for (const note of outgoing) {
+    groups.set(note.group, [...(groups.get(note.group) ?? []), note]);
+  }
+
   return [
     ...items,
-    ...outgoing.map((note) => ({
+    ...[...groups].map(([group, notes]) => ({
       kind: "notes" as const,
-      id: note.id,
-      label: `1 note on ${note.versionLabel} · sending`,
-      notes: [{ id: note.id, timeSeconds: note.timeSeconds, text: note.text }],
+      id: group,
+      label: `${notes.length === 1 ? "1 note" : `${notes.length} notes`} on ${notes[0]!.versionLabel} · sending`,
+      notes: notes.map((note) => ({ id: note.id, timeSeconds: note.timeSeconds, text: note.text })),
     })),
     ...thinking,
   ];
@@ -329,11 +338,10 @@ watch(model, (value) => {
     return;
   }
 
-  const ids = new Set([
-    ...value.queue.map((note) => note.id),
-    ...value.thread.flatMap((item) => (item.kind === "notes" ? item.notes.map((note) => note.id) : [])),
-  ]);
-  pendingNotes.value = pendingNotes.value.filter((note) => !(note.savedId && ids.has(note.savedId)));
+  const queued = new Set(value.queue.map((note) => note.id));
+  const inThread = new Set(value.thread.flatMap((item) => (item.kind === "notes" ? item.notes.map((note) => note.id) : [])));
+  // A sent note is done once it's in the thread; a batched one once it's in the tray.
+  pendingNotes.value = pendingNotes.value.filter((note) => !(note.savedId && (note.sent ? inThread : queued).has(note.savedId)));
 });
 const removing = ref<string | null>(null);
 const disputing = ref<string | null>(null);
@@ -372,6 +380,7 @@ function submit(payload: { text: string; scope: ComposerScope; now: boolean }): 
     text: payload.text,
     savedId: null,
     sent: sendNow,
+    group: `pending-${pendingSeq}`,
   };
 
   pendingNotes.value = [...pendingNotes.value, pending];
@@ -407,12 +416,21 @@ async function sendBatch(): Promise<void> {
     return;
   }
 
+  // Show the round as sent right away; the tray empties and the thread moves on.
+  const group = `pending-batch-${++pendingSeq}`;
+  const outgoing: PendingNote[] = queue.value
+    .filter((note) => !note.id.startsWith("pending-"))
+    .map((note) => ({ ...note, id: `${group}-${note.id}`, savedId: note.id, sent: true, group }));
+  const takeIds = queue.value.map((note) => note.takeId);
+
+  pendingNotes.value = [...pendingNotes.value, ...outgoing];
   sending.value = true;
 
   try {
-    await sendTakes(queue.value.map((note) => note.takeId));
+    await sendTakes(takeIds);
     sheetDown.value = false;
   } catch (caught) {
+    pendingNotes.value = pendingNotes.value.filter((note) => note.group !== group);
     fail(caught, "The notes didn't send. Try again.");
   } finally {
     sending.value = false;
