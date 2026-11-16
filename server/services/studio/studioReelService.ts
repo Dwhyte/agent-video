@@ -6,6 +6,7 @@ import { ServiceError } from '../../lib/ServiceError'
 import { slugifySegment, slugifyTitle } from '../../lib/slugify'
 import { sizeBytesToNumber } from '../../lib/sizeBytes'
 import { buildAgentvideoHandoff } from '../mcp/agentTakeHandoff'
+import { reviewHandoffPrompt } from '../review/projectService'
 import {
   assertPositiveSize,
   assertRenderContentType,
@@ -334,6 +335,22 @@ export async function listProjects(userId: string) {
     where: { userId, deletedAt: null },
     orderBy: { updatedAt: 'desc' },
     include: {
+      agentConnection: { select: { name: true, kind: true, revokedAt: true } },
+      reviewBatches: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: {
+          id: true,
+          status: true,
+          agentName: true,
+          agentKind: true,
+          deliveryMode: true,
+          resultTakeId: true,
+          summary: true,
+          updatedAt: true,
+          checks: { select: { status: true, reviewStep: true, disputedAt: true } },
+        },
+      },
       reels: {
         where: { deletedAt: null },
         select: {
@@ -356,13 +373,63 @@ export async function listProjects(userId: string) {
     },
   })
 
+  // Notes written but not sent yet: the same rule the Player uses for its queue.
+  const openNotes = projects.length === 0
+    ? []
+    : await prisma.check.findMany({
+        where: {
+          userId,
+          status: 'open',
+          reviewBatchId: null,
+          take: { deletedAt: null, reel: { deletedAt: null, projectId: { in: projects.map(project => project.id) } } },
+        },
+        orderBy: [{ timeSeconds: 'asc' }, { createdAt: 'asc' }],
+        select: { takeId: true, timeSeconds: true, body: true, take: { select: { reel: { select: { projectId: true } } } } },
+      })
+
   return Promise.all(
-    projects.map(async ({ reels, ...project }) => {
-      const coverKey = coverStorageKey(currentVersionTake(reels.flatMap((reel) => reel.takes), project.reelTakeId))
+    projects.map(async ({ reels, reviewBatches, agentConnection, ...project }) => {
+      const takes = reels.flatMap((reel) => reel.takes)
+      const coverKey = coverStorageKey(currentVersionTake(takes, project.reelTakeId))
+      const renders = takes.filter((take) => take.role === 'render')
+      const notes = openNotes.filter((note) => note.take.reel.projectId === project.id)
+      const batch = reviewBatches[0] ?? null
+      const stage = !batch
+        ? null
+        : batch.status === 'delivered' ? 'ready' as const
+          : batch.status === 'failed' ? 'failed' as const
+            : batch.status === 'working' ? 'working' as const
+              : 'waiting' as const
+      const finished = batch?.checks.filter((check) => check.status === 'replied' || check.reviewStep === 'missed').length ?? 0
+      const fixed = batch?.checks.filter((check) => check.status === 'replied' && !check.disputedAt).length ?? 0
+      const resultIndex = batch?.resultTakeId ? renders.findIndex((take) => take.id === batch.resultTakeId) : -1
 
       return {
         ...project,
         coverUrl: coverKey ? await resolveMediaReadUrl(coverKey) : null,
+        agent: agentConnection && !agentConnection.revokedAt ? { name: agentConnection.name, kind: agentConnection.kind } : null,
+        unsent: {
+          count: notes.length,
+          takeIds: [...new Set(notes.map((note) => note.takeId))],
+          first: notes[0] ? { timeSeconds: notes[0].timeSeconds, body: notes[0].body } : null,
+        },
+        round: batch && stage
+          ? {
+              id: batch.id,
+              stage,
+              agentName: batch.agentName,
+              agentKind: batch.agentKind,
+              pushed: batch.deliveryMode === 'webhook',
+              notesTotal: batch.checks.length,
+              notesFinished: finished,
+              notesFixed: fixed,
+              summary: batch.summary,
+              resultTakeId: batch.resultTakeId,
+              resultLabel: resultIndex >= 0 ? `V${resultIndex + 1}` : null,
+              handoffPrompt: batch.deliveryMode === 'mcp' && (batch.status === 'queued' || batch.status === 'working') ? reviewHandoffPrompt(batch.id) : null,
+              updatedAt: batch.updatedAt,
+            }
+          : null,
       }
     }),
   )

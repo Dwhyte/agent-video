@@ -73,35 +73,35 @@ const askLabel = computed(() => {
 
 const playable = computed(() => Boolean(props.asset && props.asset.kind !== "image" && props.asset.mediaUrl));
 
-const modalClose = { color: "neutral" as const, variant: "ghost" as const, class: "text-[#a3a3a3] hover:bg-[#262626]" };
+const modalClose = { color: "neutral" as const, variant: "ghost" as const, class: "text-fg-3 hover:bg-line" };
 const drawerClose = {
   color: "neutral" as const,
   variant: "solid" as const,
-  class: "size-8 justify-center rounded-chrome bg-[#2a2a2a] text-[#d4d4d4] hover:bg-[#333] hover:text-[#fafafa]",
+  class: "size-8 justify-center rounded-chrome bg-line-2 text-fg-2 hover:bg-line-strong hover:text-fg",
 };
 
 const modalUi = {
   overlay: "bg-black/70",
   content:
-    "w-[min(760px,calc(100vw-2rem))]! max-w-none! max-h-[calc(100dvh-2rem)]! divide-y-0 gap-0 overflow-hidden rounded-[16px]! bg-[#141414]! p-0! shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
+    "w-[min(760px,calc(100vw-2rem))]! max-w-none! max-h-[calc(100dvh-2rem)]! divide-y-0 gap-0 overflow-hidden rounded-[16px]! bg-well! p-0! shadow-[inset_0_0_0_1px_var(--av-line-2),0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
   header: "min-h-0! items-start gap-3 border-0! p-4! sm:p-4!",
   wrapper: "min-w-0 flex-1",
-  title: "truncate text-[15px]! font-semibold! text-[#fafafa]!",
-  description: "mt-0.5 text-xs! text-[#737373]!",
-  close: "static! top-auto! end-auto! text-[#a3a3a3] hover:bg-[#262626]",
+  title: "truncate text-[15px]! font-semibold! text-fg!",
+  description: "mt-0.5 text-xs! text-fg-4!",
+  close: "static! top-auto! end-auto! text-fg-3 hover:bg-line",
   body: "min-h-0 flex-1 overflow-y-auto p-0! sm:p-0!",
   footer: "justify-end! gap-2 border-0! p-4! sm:p-4!",
 };
 
 const drawerUi = {
   overlay: "bg-black/70",
-  content: "overflow-hidden bg-[#1a1a1a]! text-[#fafafa] ring-0! rounded-t-[20px]!",
-  handle: "mt-3 !bg-[#525252]",
+  content: "overflow-hidden bg-subtle! text-fg ring-0! rounded-t-[20px]!",
+  handle: "mt-3 !bg-fg-5",
   container: "gap-0! p-0!",
   header: "min-h-0! items-start! gap-3! px-4! pt-1! pb-3!",
   wrapper: "min-w-0 flex-1",
-  title: "truncate text-[17px]! font-semibold! text-[#fafafa]!",
-  description: "mt-0.5 text-[13px]! text-[#737373]!",
+  title: "truncate text-[17px]! font-semibold! text-fg!",
+  description: "mt-0.5 text-[13px]! text-fg-4!",
   body: "min-h-0 p-0!",
   footer: "flex-row! items-center! gap-2! px-4! pt-3! pb-[max(1rem,env(safe-area-inset-bottom))]!",
 };
@@ -163,7 +163,7 @@ watch(open, (value) => {
             :alt="asset.filename"
             class="block max-h-[min(46dvh,480px)] w-full object-contain md:max-h-[min(68vh,720px)]"
           />
-          <UIcon v-else :name="kindIcon(asset.kind)" class="size-11 text-[#3a3a3a]" />
+          <UIcon v-else :name="kindIcon(asset.kind)" class="size-11 text-line-strong" />
           <button
             v-if="playable"
             type="button"
@@ -175,16 +175,16 @@ watch(open, (value) => {
           </button>
           <audio v-if="playable && asset.kind === 'audio'" ref="media" :src="asset.mediaUrl ?? undefined" class="hidden" @ended="playing = false" />
           <span class="absolute bottom-3 left-3 flex h-6 items-center rounded-md bg-black/65 px-2 text-xs font-semibold">{{ asset.badge }}</span>
-          <span v-if="asset.isMain" class="absolute top-3 left-3 flex h-6 items-center rounded-md bg-[#fafafa] px-2 text-xs font-semibold text-[#0a0a0a]">Main video</span>
+          <span v-if="asset.isMain" class="absolute top-3 left-3 flex h-6 items-center rounded-md bg-fg px-2 text-xs font-semibold text-page">Main video</span>
         </div>
         <div class="flex flex-col gap-2 px-4 pt-3">
           <div class="flex items-baseline gap-2">
-            <span class="text-[13px] font-semibold text-[#a3a3a3]">In {{ cutLabel }}</span>
+            <span class="text-[13px] font-semibold text-fg-3">In {{ cutLabel }}</span>
             <span class="flex-1" />
-            <span class="text-[13px] tabular-nums" :class="asset.used ? 'text-[#fafafa]' : 'text-[#737373]'">{{ span }}</span>
+            <span class="text-[13px] tabular-nums" :class="asset.used ? 'text-fg' : 'text-fg-4'">{{ span }}</span>
           </div>
-          <div class="relative h-1.5 overflow-hidden rounded-full bg-[#262626]">
-            <span v-if="bar" class="absolute top-0 bottom-0 rounded-full bg-[#6a78ff]" :style="bar" />
+          <div class="relative h-1.5 overflow-hidden rounded-full bg-line">
+            <span v-if="bar" class="absolute top-0 bottom-0 rounded-full bg-link" :style="bar" />
           </div>
         </div>
       </div>
@@ -195,7 +195,7 @@ watch(open, (value) => {
         :to="askTo"
         color="neutral"
         variant="solid"
-        class="h-11 justify-center bg-[#fafafa] text-sm font-semibold text-[#0a0a0a] hover:bg-white active:bg-white max-md:min-w-0 max-md:flex-1"
+        class="h-11 justify-center bg-fg text-sm font-semibold text-page hover:bg-fg-max active:bg-fg-max max-md:min-w-0 max-md:flex-1"
       >
         <AgentMark v-if="agentKind" :kind="agentKind" size="row" surface="light" />
         {{ askLabel }}
@@ -207,7 +207,7 @@ watch(open, (value) => {
         color="neutral"
         variant="solid"
         :loading="makingMain"
-        class="h-11 justify-center bg-[#262626] text-sm font-semibold text-[#fafafa] hover:bg-[#2e2e2e] active:bg-[#2e2e2e] max-md:min-w-0 max-md:flex-1"
+        class="h-11 justify-center bg-line text-sm font-semibold text-fg hover:bg-line-2 active:bg-line-2 max-md:min-w-0 max-md:flex-1"
         @click="emit('makeMain')"
       >
         Make main video
@@ -219,7 +219,7 @@ watch(open, (value) => {
         variant="solid"
         square
         aria-label="Download"
-        class="size-11 shrink-0 justify-center bg-[#262626] text-[#fafafa] hover:bg-[#2e2e2e] active:bg-[#2e2e2e]"
+        class="size-11 shrink-0 justify-center bg-line text-fg hover:bg-line-2 active:bg-line-2"
         @click="emit('download')"
       />
       <UButton

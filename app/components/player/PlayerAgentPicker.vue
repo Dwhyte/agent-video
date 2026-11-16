@@ -30,10 +30,10 @@ const title = computed(() => {
 const modalUi = {
   overlay: "bg-black/70",
   content:
-    "w-[min(440px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-0 overflow-hidden rounded-[16px]! bg-[#141414]! p-0! shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
+    "w-[min(440px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-0 overflow-hidden rounded-[16px]! bg-well! p-0! shadow-[inset_0_0_0_1px_var(--av-line-2),0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
   header: "min-h-0! items-start gap-3 border-0! px-4! pt-4! pb-3!",
-  title: "text-[15px]! font-semibold! text-[#fafafa]!",
-  description: "mt-0.5 text-xs! text-[#a3a3a3]!",
+  title: "text-[15px]! font-semibold! text-fg!",
+  description: "mt-0.5 text-xs! text-fg-3!",
   body: "px-4! pt-0! pb-2!",
   footer: "border-0! px-4! pt-1! pb-4!",
 };
@@ -41,12 +41,12 @@ const modalUi = {
 const drawerUi = {
   // Above the thread drawer (z-30) and the fixed composer bar (z-40).
   overlay: "z-50 bg-black/60",
-  content: "z-50 bg-[#1a1a1a]! text-[#fafafa] ring-0! rounded-t-[20px]!",
-  handle: "mt-2 !h-1 !w-9 !bg-[#404040]",
+  content: "z-50 bg-subtle! text-fg ring-0! rounded-t-[20px]!",
+  handle: "mt-2 !h-1 !w-9 !bg-fg-6",
   container: "gap-3! px-4! pt-3! pb-[max(20px,env(safe-area-inset-bottom))]!",
   header: "min-h-0!",
-  title: "text-[15px]! font-semibold! text-[#fafafa]!",
-  description: "mt-0.5 text-xs! text-[#a3a3a3]!",
+  title: "text-[15px]! font-semibold! text-fg!",
+  description: "mt-0.5 text-xs! text-fg-3!",
   footer: "p-0!",
 };
 </script>
@@ -65,24 +65,24 @@ const drawerUi = {
           v-for="connection in connections"
           :key="connection.id"
           type="button"
-          class="flex min-h-14 items-center gap-3 rounded-[12px] bg-[#111111] px-3 py-2.5 text-left shadow-[inset_0_0_0_1px_#262626] transition-colors hover:bg-[#1f1f1f] disabled:opacity-60"
+          class="flex min-h-14 items-center gap-3 rounded-[12px] bg-panel px-3 py-2.5 text-left shadow-[inset_0_0_0_1px_var(--av-line)] transition-colors hover:bg-hairline disabled:opacity-60"
           :disabled="picking !== null"
           @click="emit('choose', connection.id)"
         >
-          <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[#fafafa]">
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-fg">
             <AgentMark :kind="connection.kind" size="well" surface="light" />
           </span>
           <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
             <span class="truncate text-[13px] font-semibold">{{ connection.name }}</span>
-            <span class="truncate text-xs text-[#737373]">{{ connectionPlatform(connection.kind) }} · Connected</span>
+            <span class="truncate text-xs text-fg-4">{{ connectionPlatform(connection.kind) }} · Connected</span>
           </span>
           <UIcon
             :name="picking === connection.id ? 'i-lucide-loader-circle' : count ? 'i-lucide-send' : 'i-lucide-chevron-right'"
-            class="size-4 shrink-0 text-[#a3a3a3]"
+            class="size-4 shrink-0 text-fg-3"
             :class="picking === connection.id ? 'animate-spin' : ''"
           />
         </button>
-        <p v-if="connections.length === 0" class="py-2 text-[13px] text-[#a3a3a3]">
+        <p v-if="connections.length === 0" class="py-2 text-[13px] text-fg-3">
           No agents connected yet. Connect one and it shows up here.
         </p>
       </div>
@@ -93,7 +93,7 @@ const drawerUi = {
         color="neutral"
         variant="outline"
         icon="i-lucide-plus"
-        class="h-11 w-full justify-center bg-transparent text-[13px] font-medium text-[#fafafa] ring-[#333333] hover:bg-[#1f1f1f]"
+        class="h-11 w-full justify-center bg-transparent text-[13px] font-medium text-fg ring-line-strong hover:bg-hairline"
       >
         {{ connections.length ? "Connect another agent" : "Connect an agent" }}
       </UButton>

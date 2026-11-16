@@ -267,14 +267,14 @@ defineExpose({ pin, top });
   <div ref="scroller" class="thread-scroll relative min-h-0 flex-1 overflow-y-auto" @wheel.passive="stopGlide" @touchstart.passive="stopGlide">
     <div ref="content" class="mx-auto flex max-w-[760px] flex-col gap-5 px-3.5 pt-1 pb-2 lg:gap-6 lg:px-5 lg:pt-[18px] lg:pb-3.5">
       <slot />
-      <p v-if="items.length === 0 && !$slots.default" class="py-6 text-center text-xs text-[#737373]">
+      <p v-if="items.length === 0 && !$slots.default" class="py-6 text-center text-xs text-fg-4">
         Add a note at any moment. Notes go to your agent together when you send them.
       </p>
       <template v-for="item in items" :key="item.id">
         <div v-if="item.kind === 'divider'" class="flex items-center gap-2.5">
-          <span class="h-px flex-1 bg-[#1a1a1a]" />
-          <span class="text-[11px] text-[#525252]">{{ item.label }}</span>
-          <span class="h-px flex-1 bg-[#1a1a1a]" />
+          <span class="h-px flex-1 bg-subtle" />
+          <span class="text-[11px] text-fg-5">{{ item.label }}</span>
+          <span class="h-px flex-1 bg-subtle" />
         </div>
         <ThreadNoteBubble v-else-if="item.kind === 'notes'" :data-thread-id="item.id" :label="item.label" :notes="item.notes" @seek="emit('seek', $event)" />
         <ThreadAgentReply

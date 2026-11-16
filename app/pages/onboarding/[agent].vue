@@ -140,7 +140,7 @@ async function finish(): Promise<void> {
                 color="neutral"
                 variant="ghost"
                 aria-label="All agents"
-                class="-ml-2 size-10 justify-center rounded-full p-0 text-[#fafafa] hover:bg-white/5 active:bg-white/5"
+                class="-ml-2 size-10 justify-center rounded-full p-0 text-fg hover:bg-fg-max/5 active:bg-fg-max/5"
                 :ui="{ leadingIcon: 'size-[22px]' }"
             />
         </template>
@@ -152,24 +152,24 @@ async function finish(): Promise<void> {
                 label="All agents"
                 color="neutral"
                 variant="ghost"
-                class="-ml-3 mb-[22px] hidden min-h-10 self-start rounded-control px-3 py-2 text-[13px] font-normal text-[#a3a3a3] hover:bg-white/5 active:bg-white/5 min-[960px]:inline-flex"
+                class="-ml-3 mb-[22px] hidden min-h-10 self-start rounded-control px-3 py-2 text-[13px] font-normal text-fg-3 hover:bg-fg-max/5 active:bg-fg-max/5 min-[960px]:inline-flex"
                 :ui="{ leadingIcon: 'size-4' }"
             />
             <div v-if="connected" class="flex flex-1 flex-col justify-center gap-6 min-[960px]:gap-[26px]">
                 <span class="relative flex size-[60px] items-center justify-center min-[960px]:size-14">
                     <AgentMark :kind="agent" size="success" />
                     <span
-                        class="absolute -bottom-1.5 -right-1.5 flex size-[26px] items-center justify-center rounded-full bg-[#16a34a] text-white ring-[3px] ring-black min-[960px]:size-6 min-[960px]:ring-[#0a0a0a]"
+                        class="absolute -bottom-1.5 -right-1.5 flex size-[26px] items-center justify-center rounded-full bg-[#16a34a] text-white ring-[3px] ring-black min-[960px]:size-6 min-[960px]:ring-page"
                         ><UIcon name="i-lucide-check" class="size-[15px]"
                     /></span>
                 </span>
                 <div class="flex flex-col gap-2">
                     <h1 class="text-[28px] font-semibold tracking-[-0.02em] min-[960px]:text-[30px]">{{ agentLabel }} is connected</h1>
-                    <p class="text-pretty text-[15px] text-[#a3a3a3]">
+                    <p class="text-pretty text-[15px] text-fg-3">
                         When you send a batch of notes, {{ agentLabel }} picks it up. To check it works, ask {{ agentLabel }}:
                     </p>
                 </div>
-                <div class="flex items-center gap-2.5 rounded-control bg-[#141414] p-1.5 pl-3.5 shadow-[inset_0_0_0_1px_#333333] min-[960px]:p-3.5">
+                <div class="flex items-center gap-2.5 rounded-control bg-well p-1.5 pl-3.5 shadow-[inset_0_0_0_1px_var(--av-line-strong)] min-[960px]:p-3.5">
                     <p class="min-w-0 flex-1 text-[15px]">“{{ prompt }}”</p>
                     <UButton
                         :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
@@ -189,7 +189,7 @@ async function finish(): Promise<void> {
                         <h1 class="text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] min-[960px]:text-[30px] min-[960px]:leading-[1.45]">
                             {{ title }}
                         </h1>
-                        <p class="text-pretty text-[15px] text-[#a3a3a3]">
+                        <p class="text-pretty text-[15px] text-fg-3">
                             {{
                                 agent === 'codex'
                                     ? 'Codex connects with a private key. Evie just made one for this connection.'
@@ -200,29 +200,29 @@ async function finish(): Promise<void> {
                 </div>
                 <div v-if="agent === 'codex'" class="flex flex-col gap-1.5">
                     <div class="flex items-center justify-between gap-2 text-[13px]">
-                        <p class="font-semibold text-[#a3a3a3]">Add to ~/.codex/config.toml</p>
-                        <span class="flex shrink-0 items-center gap-[5px] text-[12px] text-[#facc15]"
+                        <p class="font-semibold text-fg-3">Add to ~/.codex/config.toml</p>
+                        <span class="flex shrink-0 items-center gap-[5px] text-[12px] text-warn"
                             ><UIcon name="i-lucide-key-round" class="size-[13px]" />Shown once</span
                         >
                     </div>
                     <pre
-                        class="whitespace-pre-wrap break-all rounded-control bg-[#141414] p-3 font-mono text-[11px] leading-[1.65] text-[#d4d4d4] shadow-[inset_0_0_0_1px_#333333] min-[960px]:p-3.5 min-[960px]:text-[12px] min-[960px]:leading-[1.7]"
+                        class="whitespace-pre-wrap break-all rounded-control bg-well p-3 font-mono text-[11px] leading-[1.65] text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line-strong)] min-[960px]:p-3.5 min-[960px]:text-[12px] min-[960px]:leading-[1.7]"
                         >{{ issuedConfig || (connection ? 'This key was already issued. It is only shown once.' : 'Waiting for the key…') }}</pre>
-                    <p class="text-pretty text-[13px] text-[#a3a3a3]">
+                    <p class="text-pretty text-[13px] text-fg-3">
                         Add this to Codex’s MCP server settings, then ask it to list your Evie projects.
                     </p>
                 </div>
                 <ol v-else class="flex flex-col">
                     <li class="flex gap-3.5 pb-5 min-[960px]:pb-[18px]">
-                        <span class="step-number" :class="copied ? 'bg-[#14532d] text-[#86efac]' : 'bg-[#262626]'"
+                        <span class="step-number" :class="copied ? 'bg-[#14532d] text-ok-soft' : 'bg-line'"
                             ><UIcon v-if="copied" name="i-lucide-check" class="size-[13px]" /><template v-else>1</template></span
                         >
                         <div class="flex min-w-0 flex-1 flex-col gap-2.5">
                             <p class="text-[15px] font-semibold">Copy Evie’s server URL</p>
                             <div
-                                class="flex h-11 items-center gap-2 rounded-control bg-[#141414] pl-3 pr-1 shadow-[inset_0_0_0_1px_#333333] min-[960px]:h-10 "
+                                class="flex h-11 items-center gap-2 rounded-control bg-well pl-3 pr-1 shadow-[inset_0_0_0_1px_var(--av-line-strong)] min-[960px]:h-10 "
                             >
-                                <p class="min-w-0 flex-1 truncate font-mono text-[12px] text-[#d4d4d4]">
+                                <p class="min-w-0 flex-1 truncate font-mono text-[12px] text-fg-2">
                                     {{ endpointUrl || 'Loading server URL…' }}
                                 </p>
                                 <UButton
@@ -239,11 +239,11 @@ async function finish(): Promise<void> {
                         </div>
                     </li>
                     <li class="flex gap-3.5 pb-5 min-[960px]:pb-[18px]">
-                        <span class="step-number bg-[#262626]">2</span>
+                        <span class="step-number bg-line">2</span>
                         <div class="flex min-w-0 flex-1 flex-col gap-2.5">
                             <div class="flex flex-col gap-[3px]">
                                 <p class="text-[15px] font-semibold">Add it as a connector in {{ agentLabel }}</p>
-                                <p class="text-pretty text-[13px] text-[#a3a3a3]">
+                                <p class="text-pretty text-[13px] text-fg-3">
                                     {{
                                         agent === 'grok'
                                             ? 'Settings → Connectors → Add connector. Paste the URL, then choose Sign in.'
@@ -259,16 +259,16 @@ async function finish(): Promise<void> {
                                 :label="`Open ${agentLabel} settings`"
                                 trailing-icon="i-lucide-arrow-up-right"
                                 color="neutral"
-                                class="hidden h-9 self-start rounded-control bg-[#fafafa] px-3.5 text-[13px] font-semibold text-[#0a0a0a] hover:bg-white active:bg-white min-[960px]:inline-flex"
+                                class="hidden h-9 self-start rounded-control bg-fg px-3.5 text-[13px] font-semibold text-page hover:bg-fg-max active:bg-fg-max min-[960px]:inline-flex"
                                 :ui="{ trailingIcon: 'size-3.5' }"
                             />
                         </div>
                     </li>
                     <li class="flex gap-3.5">
-                        <span class="step-number bg-[#262626]">3</span>
+                        <span class="step-number bg-line">3</span>
                         <div class="flex flex-col gap-[3px]">
                             <p class="text-[15px] font-semibold">Allow access on the Evie page</p>
-                            <p class="text-pretty text-[13px] text-[#a3a3a3]">
+                            <p class="text-pretty text-[13px] text-fg-3">
                                 {{ agentLabel }} opens it in your browser. Afterwards, come back here.
                             </p>
                         </div>
@@ -287,7 +287,7 @@ async function finish(): Promise<void> {
                     label="Add another agent"
                     color="neutral"
                     variant="ghost"
-                    class="h-12 justify-center px-4 text-[15px] font-normal text-[#a3a3a3] hover:bg-white/5 active:bg-white/5 min-[960px]:text-[14px]"
+                    class="h-12 justify-center px-4 text-[15px] font-normal text-fg-3 hover:bg-fg-max/5 active:bg-fg-max/5 min-[960px]:text-[14px]"
                 />
             </div>
             <div v-else class="flex flex-col gap-2.5 min-[960px]:gap-5">
@@ -302,7 +302,7 @@ async function finish(): Promise<void> {
                     @click="copy(issuedConfig)"
                 />
                 <div
-                    class="flex h-11 shrink-0 items-center gap-2.5 rounded-control bg-[#141414] px-3.5 text-[14px] text-[#d4d4d4] shadow-[inset_0_0_0_1px_#333333] min-[960px]:h-12"
+                    class="flex h-11 shrink-0 items-center gap-2.5 rounded-control bg-well px-3.5 text-[14px] text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line-strong)] min-[960px]:h-12"
                     role="status"
                 >
                     <UIcon name="i-lucide-loader-circle" class="size-4 shrink-0 animate-spin motion-reduce:animate-none" /><span>{{
@@ -336,12 +336,12 @@ async function finish(): Promise<void> {
     @apply flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold;
 }
 .copy-button {
-    @apply h-9 shrink-0 gap-1.5 rounded-control bg-[#262626] px-3 text-[13px] font-semibold text-[#fafafa] hover:bg-[#333333] active:bg-[#333333] min-[960px]:h-8 ;
+    @apply h-9 shrink-0 gap-1.5 rounded-control bg-line px-3 text-[13px] font-semibold text-fg hover:bg-line-strong active:bg-line-strong min-[960px]:h-8 ;
 }
 .continue-action {
     @apply h-[52px] justify-center rounded-control text-[16px] font-semibold min-[960px]:h-12 min-[960px]:text-[15px];
 }
 .primary-action {
-    @apply h-[52px] justify-center rounded-control bg-[#fafafa] text-[16px] font-semibold text-[#0a0a0a] hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:text-[15px];
+    @apply h-[52px] justify-center rounded-control bg-fg text-[16px] font-semibold text-page hover:bg-fg-max active:bg-fg-max min-[960px]:h-12 min-[960px]:text-[15px];
 }
 </style>

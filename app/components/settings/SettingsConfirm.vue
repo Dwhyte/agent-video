@@ -35,11 +35,11 @@ watch(open, (value) => {
     :description="description"
     :ui="{
       overlay: 'bg-black/55',
-      content: 'settings-confirm w-[420px] max-w-[calc(100vw-2rem)] gap-[18px] bg-[#1a1a1a] p-5 shadow-[inset_0_0_0_1px_#2e2e2e,0_30px_80px_rgba(0,0,0,0.6)] ring-0 divide-y-0',
+      content: 'settings-confirm w-[420px] max-w-[calc(100vw-2rem)] gap-[18px] bg-subtle p-5 shadow-[inset_0_0_0_1px_var(--av-line-2),0_30px_80px_rgba(0,0,0,0.6)] ring-0 divide-y-0',
       header: 'border-0 p-0 sm:p-0',
       wrapper: 'gap-1',
-      title: 'text-[17px] font-semibold text-[#fafafa]',
-      description: 'text-[13px] leading-snug text-[#a3a3a3]',
+      title: 'text-[17px] font-semibold text-fg',
+      description: 'text-[13px] leading-snug text-fg-3',
       body: 'p-0 sm:p-0',
       footer: 'gap-2 p-0 sm:p-0',
     }"
@@ -54,10 +54,10 @@ watch(open, (value) => {
           spellcheck="false"
           autocapitalize="characters"
           placeholder="Type DELETE to confirm"
-          class="settings-confirm-field h-9 px-2.5 text-[13px] tracking-[0.04em] text-[#fafafa]"
+          class="settings-confirm-field h-9 px-2.5 text-[13px] tracking-[0.04em] text-fg"
         />
       </label>
-      <p v-if="error" class="text-[13px] text-[#f87171]">{{ error }}</p>
+      <p v-if="error" class="text-[13px] text-bad">{{ error }}</p>
     </template>
     <template #footer>
       <UButton type="button" color="neutral" variant="solid" class="settings-confirm-btn settings-confirm-cancel h-10 flex-1 justify-center text-sm font-semibold" @click="open = false">
@@ -85,11 +85,11 @@ watch(open, (value) => {
     :description="description"
     :ui="{
       overlay: 'bg-black/55',
-      content: 'settings-sheet bg-[#1a1a1a]! ring-0',
+      content: 'settings-sheet bg-subtle! ring-0',
       container: 'gap-[18px] overflow-y-auto px-4 pt-3.5 pb-[34px]',
       header: 'min-h-0 gap-1 border-0 p-0 px-1',
-      title: 'text-[17px] font-semibold text-[#fafafa]',
-      description: 'mt-0 text-sm leading-snug text-pretty text-[#a3a3a3]',
+      title: 'text-[17px] font-semibold text-fg',
+      description: 'mt-0 text-sm leading-snug text-pretty text-fg-3',
       body: 'p-0',
     }"
   >
@@ -104,9 +104,9 @@ watch(open, (value) => {
         autocapitalize="characters"
         placeholder="Type DELETE to confirm"
         aria-label="Type DELETE to confirm"
-        class="settings-confirm-field h-11 w-full px-3 text-[15px] text-[#fafafa]"
+        class="settings-confirm-field h-11 w-full px-3 text-[15px] text-fg"
       />
-      <p v-if="error" class="text-[13px] text-[#f87171]">{{ error }}</p>
+      <p v-if="error" class="text-[13px] text-bad">{{ error }}</p>
       <div class="flex flex-col gap-2">
         <UButton
           type="button"
@@ -136,8 +136,8 @@ watch(open, (value) => {
 
 .settings-sheet {
   border-radius: 22px 22px 0 0 !important;
-  background: #1a1a1a !important;
-  box-shadow: 0 -1px 0 #2e2e2e !important;
+  background: var(--av-subtle) !important;
+  box-shadow: 0 -1px 0 var(--av-line-2) !important;
 }
 
 .settings-sheet::before {
@@ -147,14 +147,14 @@ watch(open, (value) => {
   height: 5px;
   margin: 8px auto 0;
   border-radius: 3px;
-  background: #404040;
+  background: var(--av-fg-6);
   flex: none;
 }
 
 input.settings-confirm-field {
   border-radius: 8px !important;
   background: transparent;
-  box-shadow: inset 0 0 0 1px #262626 !important;
+  box-shadow: inset 0 0 0 1px var(--av-line) !important;
   outline: none !important;
 }
 
@@ -179,20 +179,20 @@ button.settings-confirm-btn {
 
 button.settings-confirm-cancel,
 button.settings-confirm-cancel * {
-  color: #fafafa !important;
+  color: var(--av-fg) !important;
 }
 
 button.settings-confirm-cancel {
-  background: #262626 !important;
+  background: var(--av-line) !important;
 }
 
 button.settings-confirm-muted,
 button.settings-confirm-muted * {
-  color: #525252 !important;
+  color: var(--av-fg-5) !important;
 }
 
 button.settings-confirm-muted {
-  background: #262626 !important;
+  background: var(--av-line) !important;
 }
 
 button.settings-confirm-danger,
@@ -206,14 +206,14 @@ button.settings-confirm-danger {
 
 button.settings-confirm-primary,
 button.settings-confirm-primary * {
-  color: #0a0a0a !important;
+  color: var(--av-page) !important;
 }
 
 button.settings-confirm-primary {
-  background: #fafafa !important;
+  background: var(--av-fg) !important;
 }
 
 button.settings-confirm-primary:hover {
-  background: #ffffff !important;
+  background: var(--av-fg-max) !important;
 }
 </style>

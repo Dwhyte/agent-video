@@ -43,11 +43,11 @@ const columns: TableColumn<AssetRow>[] = [
 
 const tableUi = {
   base: "w-full min-w-[640px] table-fixed",
-  th: "px-2 py-2 text-start text-[13px] font-medium text-[#737373]",
-  td: "px-2 py-2.5 text-[13px] text-[#a3a3a3]",
+  th: "px-2 py-2 text-start text-[13px] font-medium text-fg-4",
+  td: "px-2 py-2.5 text-[13px] text-fg-3",
   thead: "[&_tr]:cursor-default",
-  tr: "cursor-pointer hover:bg-[#141414]",
-  separator: "bg-[#262626]",
+  tr: "cursor-pointer hover:bg-well",
+  separator: "bg-line",
 };
 
 const props = defineProps<{
@@ -254,7 +254,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         <span
           v-for="chip in chips"
           :key="chip.id"
-          class="flex h-[26px] items-center rounded-full px-[9px] text-xs font-medium text-[#525252] shadow-[inset_0_0_0_1px_#1c1c1c]"
+          class="flex h-[26px] items-center rounded-full px-[9px] text-xs font-medium text-fg-5 shadow-[inset_0_0_0_1px_var(--av-hairline)]"
         >
           {{ chip.label }}
         </span>
@@ -268,16 +268,16 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         :variant="filter === chip.id ? 'solid' : 'outline'"
         size="xs"
         class="h-[26px] rounded-full px-[9px] text-xs font-medium"
-        :class="filter === chip.id ? 'bg-[#fafafa] text-[#0a0a0a] shadow-[inset_0_0_0_1px_#fafafa] hover:bg-white' : 'bg-transparent text-[#d4d4d4] shadow-[inset_0_0_0_1px_#262626]'"
+        :class="filter === chip.id ? 'bg-fg text-page shadow-[inset_0_0_0_1px_var(--av-fg)] hover:bg-fg-max' : 'bg-transparent text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line)]'"
         @click="emit('update:filter', chip.id)"
       >
         {{ chip.label }}
-        <span :class="filter === chip.id ? 'text-[#525252]' : 'text-[#737373]'">{{ counts[chip.id] }}</span>
+        <span :class="filter === chip.id ? 'text-fg-5' : 'text-fg-4'">{{ counts[chip.id] }}</span>
       </UButton>
       <div class="flex-1" />
       <label
         class="flex h-8 w-[300px] items-center gap-2 rounded-chrome px-[11px] text-[13px] focus-within:shadow-[inset_0_0_0_1px_#0011ff]"
-        :class="assets.length === 0 ? 'text-[#404040] shadow-[inset_0_0_0_1px_#1c1c1c]' : 'text-[#737373] shadow-[inset_0_0_0_1px_#2a2a2a]'"
+        :class="assets.length === 0 ? 'text-fg-6 shadow-[inset_0_0_0_1px_var(--av-hairline)]' : 'text-fg-4 shadow-[inset_0_0_0_1px_var(--av-line-2)]'"
       >
         <UIcon name="i-lucide-search" class="size-[15px] shrink-0" />
         <input
@@ -285,7 +285,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           type="search"
           placeholder="Filter assets"
           aria-label="Filter assets"
-          class="min-w-0 flex-1 bg-transparent text-[13px] text-[#fafafa] outline-none placeholder:text-current"
+          class="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-current"
           @input="emit('update:query', ($event.target as HTMLInputElement).value)"
         />
       </label>
@@ -298,12 +298,12 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         size="xs"
         square
         :aria-label="sortLabel"
-        class="size-7 rounded-chrome text-[#a3a3a3]"
+        class="size-7 rounded-chrome text-fg-3"
         @click="emit('cycleSort')"
       />
       <div
         v-if="assets.length > 0"
-        class="flex h-8 items-center gap-0.5 rounded-chrome bg-[#141414] p-0.5"
+        class="flex h-8 items-center gap-0.5 rounded-chrome bg-well p-0.5"
         role="group"
         aria-label="Layout"
       >
@@ -343,8 +343,8 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         color="neutral"
         variant="solid"
         size="sm"
-        class="h-8 rounded-chrome px-3 text-[13px] font-medium text-[#fafafa]"
-        :class="selecting ? 'bg-[#333333] hover:bg-[#333333]' : 'bg-[#262626] hover:bg-[#2e2e2e]'"
+        class="h-8 rounded-chrome px-3 text-[13px] font-medium text-fg"
+        :class="selecting ? 'bg-line-strong hover:bg-line-strong' : 'bg-line hover:bg-line-2'"
         @click="emit('toggleSelect')"
       >
         {{ selecting ? "Done" : "Select" }}
@@ -356,7 +356,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         variant="solid"
         size="sm"
         class="h-8 rounded-chrome ps-3 pe-3.5 text-[13px]"
-        :class="assets.length === 0 ? 'bg-[#fafafa] font-semibold text-[#0a0a0a] hover:bg-white' : 'bg-[#262626] font-medium text-[#fafafa] hover:bg-[#2e2e2e]'"
+        :class="assets.length === 0 ? 'bg-fg font-semibold text-page hover:bg-fg-max' : 'bg-line font-medium text-fg hover:bg-line-2'"
         @click="fileInput?.click()"
       >
         Upload
@@ -366,11 +366,11 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
     <div class="flex items-center gap-1.5 md:hidden">
       <div class="min-w-0 flex-1 leading-snug">
         <p class="font-medium">{{ filtered ? `${visible.length} of ${assets.length} assets` : `${assets.length} assets` }}</p>
-        <p class="text-xs text-[#737373]">{{ summary }}</p>
+        <p class="text-xs text-fg-4">{{ summary }}</p>
       </div>
       <div
         v-if="assets.length > 0"
-        class="flex h-8 items-center gap-0.5 rounded-chrome bg-[#141414] p-0.5"
+        class="flex h-8 items-center gap-0.5 rounded-chrome bg-well p-0.5"
         role="group"
         aria-label="Layout"
       >
@@ -411,7 +411,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         square
         aria-label="More options"
         class="size-10 rounded-xl"
-        :class="rowOpen ? 'bg-[#fafafa] text-[#0a0a0a]' : 'bg-[#262626] text-[#fafafa]'"
+        :class="rowOpen ? 'bg-fg text-page' : 'bg-line text-fg'"
         @click="rowOpen = !rowOpen"
       />
     </div>
@@ -426,7 +426,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         @click="emit('selectAll')"
       >
         <span
-          class="flex size-5 items-center justify-center rounded-[5px] shadow-[inset_0_0_0_1.5px_#fafafa]"
+          class="flex size-5 items-center justify-center rounded-[5px] shadow-[inset_0_0_0_1.5px_var(--av-fg)]"
           :class="picked.length > 0 ? 'bg-[#0011ff] shadow-none' : 'bg-transparent'"
         >
           <UIcon v-if="picked.length > 0" :name="allOn ? 'i-lucide-check' : 'i-lucide-minus'" class="size-3.5 text-white" />
@@ -441,7 +441,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         square
         aria-label="Filter"
         class="relative size-11"
-        :class="filtered ? 'text-[#6a78ff]' : 'text-[#fafafa]'"
+        :class="filtered ? 'text-link' : 'text-fg'"
         @click="emit('openFilter')"
       />
       <UButton
@@ -451,19 +451,19 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
         variant="ghost"
         square
         aria-label="Upload"
-        class="size-11 text-[#fafafa]"
+        class="size-11 text-fg"
         @click="fileInput?.click()"
       />
     </div>
 
     <input ref="fileInput" type="file" multiple class="hidden" @change="pickFiles" />
 
-    <p v-if="assets.length > 0 && visible.length === 0" class="text-sm text-[#a3a3a3]">No files in this view.</p>
+    <p v-if="assets.length > 0 && visible.length === 0" class="text-sm text-fg-3">No files in this view.</p>
     <div class="min-h-0 flex-1 overflow-y-auto pb-28">
       <div
         v-if="layout === 'list'"
         class="overflow-x-auto"
-        :class="dragging ? 'rounded-[10px] shadow-[inset_0_0_0_1px_#737373]' : undefined"
+        :class="dragging ? 'rounded-[10px] shadow-[inset_0_0_0_1px_var(--av-fg-4)]' : undefined"
         @dragover.prevent="dragging = true"
         @dragleave="dragging = false"
         @drop.prevent="onDrop"
@@ -484,12 +484,12 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           </template>
           <template #filename-cell="{ row }">
             <div class="flex min-w-0 items-center" :data-row-working="row.original.working ?? undefined">
-              <span class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[#1c1c1c]">
+              <span class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-hairline">
                 <img v-if="row.original.coverUrl" :src="row.original.coverUrl" alt="" class="size-full object-cover" />
-                <UIcon v-else :name="row.original.icon" class="size-3.5 text-[#737373]" />
+                <UIcon v-else :name="row.original.icon" class="size-3.5 text-fg-4" />
               </span>
-              <span class="ms-2.5 truncate font-medium text-[#fafafa]">{{ row.original.filename }}</span>
-              <span v-if="row.original.isMain" class="ms-2 flex h-4 shrink-0 items-center rounded bg-[#fafafa] px-1 text-[10px] font-semibold text-[#0a0a0a]">Main</span>
+              <span class="ms-2.5 truncate font-medium text-fg">{{ row.original.filename }}</span>
+              <span v-if="row.original.isMain" class="ms-2 flex h-4 shrink-0 items-center rounded bg-fg px-1 text-[10px] font-semibold text-page">Main</span>
             </div>
           </template>
           <template #kindLabel-cell="{ row }">
@@ -508,7 +508,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
               variant="ghost"
               size="xs"
               data-asset-remove
-              class="h-7 rounded-chrome px-2 text-[13px] text-[#a3a3a3] hover:bg-[#3a1515] hover:text-[#f87171]"
+              class="h-7 rounded-chrome px-2 text-[13px] text-fg-3 hover:bg-[#3a1515] hover:text-bad"
               :ui="{ leadingIcon: 'size-3.5' }"
               @click.stop="emit('remove', row.original.id)"
             />
@@ -520,7 +520,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           <button
             type="button"
             class="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[7px] border border-dashed text-[11px] font-medium transition-colors"
-            :class="dragging ? 'border-[#737373] text-[#fafafa]' : 'border-[#333] text-[#a3a3a3] hover:border-[#737373] hover:text-[#fafafa]'"
+            :class="dragging ? 'border-fg-4 text-fg' : 'border-line-strong text-fg-3 hover:border-fg-4 hover:text-fg'"
             @click="fileInput?.click()"
             @dragover.prevent="dragging = true"
             @dragleave="dragging = false"
@@ -529,7 +529,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
             <UIcon name="i-lucide-plus" class="size-4" />
             Drop files
           </button>
-          <span class="text-xs text-[#737373]">Clips, music, logos</span>
+          <span class="text-xs text-fg-4">Clips, music, logos</span>
         </div>
         <div
           v-for="upload in uploads ?? []"
@@ -538,14 +538,14 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           role="status"
           :aria-label="`Uploading ${upload.filename}, ${upload.percent}%`"
         >
-          <span class="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] bg-[#1c1c1c]">
+          <span class="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] bg-hairline">
             <PreviewRing />
-            <UIcon :name="kindIcon(upload.kind)" class="size-4 text-[#525252]" />
-            <span class="text-[11px] font-medium text-[#a3a3a3] tabular-nums">
+            <UIcon :name="kindIcon(upload.kind)" class="size-4 text-fg-5" />
+            <span class="text-[11px] font-medium text-fg-3 tabular-nums">
               {{ upload.percent >= 100 ? "Finishing" : `${upload.percent}%` }}
             </span>
           </span>
-          <span class="truncate px-0.5 text-[11px] text-[#737373]">{{ upload.filename }}</span>
+          <span class="truncate px-0.5 text-[11px] text-fg-4">{{ upload.filename }}</span>
         </div>
         <div
           v-for="(ghost, index) in assets.length === 0 && !(uploads?.length) ? ghosts : []"
@@ -553,11 +553,11 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           class="hidden min-w-0 flex-col gap-1 md:flex"
           :style="{ opacity: ghost.opacity }"
         >
-          <div class="relative flex aspect-square items-center justify-center rounded-[7px] bg-[#141414]">
-            <UIcon :name="ghost.icon" class="size-3.5 text-[#262626]" />
-            <span class="absolute bottom-1.5 left-1.5 h-3.5 w-[26px] rounded bg-[#1c1c1c]" />
+          <div class="relative flex aspect-square items-center justify-center rounded-[7px] bg-well">
+            <UIcon :name="ghost.icon" class="size-3.5 text-line" />
+            <span class="absolute bottom-1.5 left-1.5 h-3.5 w-[26px] rounded bg-hairline" />
           </div>
-          <span class="mt-1 h-2 rounded bg-[#161616]" :style="{ width: ghost.width }" />
+          <span class="mt-1 h-2 rounded bg-well" :style="{ width: ghost.width }" />
         </div>
         <button
           v-for="asset in visible"
@@ -567,20 +567,20 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           @click="onTile(asset)"
         >
           <span
-            class="relative flex aspect-square items-center justify-center overflow-hidden rounded-[10px] bg-[#1c1c1c]"
-            :class="picked.includes(asset.id) ? 'shadow-[0_0_0_2px_#6a78ff]' : undefined"
+            class="relative flex aspect-square items-center justify-center overflow-hidden rounded-[10px] bg-hairline"
+            :class="picked.includes(asset.id) ? 'shadow-[0_0_0_2px_var(--av-link)]' : undefined"
           >
             <img v-if="asset.coverUrl" :src="asset.coverUrl" :alt="asset.filename" class="tile-cover absolute inset-0 size-full object-cover" />
             <span v-else class="flex flex-col items-center gap-1">
-              <UIcon :name="kindIcon(asset.kind)" class="size-4" :class="previewWorking(asset) ? 'text-[#525252]' : 'text-[#404040]'" />
-              <span v-if="previewWorking(asset)" class="text-[11px] font-medium text-[#a3a3a3]">
+              <UIcon :name="kindIcon(asset.kind)" class="size-4" :class="previewWorking(asset) ? 'text-fg-5' : 'text-fg-6'" />
+              <span v-if="previewWorking(asset)" class="text-[11px] font-medium text-fg-3">
                 {{ asset.previewState === "processing" ? "Making preview" : "Queued" }}
               </span>
             </span>
             <PreviewRing v-if="previewWorking(asset)" :dim="asset.previewState === 'pending'" />
             <span class="absolute bottom-1 left-1 flex h-4 items-center rounded bg-black/65 px-1 text-[10px] font-semibold">{{ asset.badge }}</span>
-            <span v-if="asset.isMain" class="absolute top-1 left-1 flex h-4 items-center rounded bg-[#fafafa] px-1 text-[10px] font-semibold text-[#0a0a0a]">Main</span>
-            <span v-if="asset.used && !selecting" class="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#6a78ff]" />
+            <span v-if="asset.isMain" class="absolute top-1 left-1 flex h-4 items-center rounded bg-fg px-1 text-[10px] font-semibold text-page">Main</span>
+            <span v-if="asset.used && !selecting" class="absolute top-1.5 right-1.5 size-2 rounded-full bg-link" />
             <span
               v-if="selecting"
               class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full md:size-5"
@@ -589,7 +589,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
               <UIcon v-if="picked.includes(asset.id)" name="i-lucide-check" class="size-3 text-white" />
             </span>
           </span>
-          <span class="truncate px-0.5 text-[11px] text-[#a3a3a3] md:text-[11px]">{{ asset.filename }}</span>
+          <span class="truncate px-0.5 text-[11px] text-fg-3 md:text-[11px]">{{ asset.filename }}</span>
         </button>
       </TransitionGroup>
     </div>
@@ -610,7 +610,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
 
 /* List mode: a bright segment runs along the bottom edge of rows still uploading or processing. */
 .asset-table tbody tr:has([data-row-working]) {
-  background-image: linear-gradient(90deg, transparent, #6a78ff 45%, #c7cdff 55%, transparent);
+  background-image: linear-gradient(90deg, transparent, var(--av-link) 45%, #c7cdff 55%, transparent);
   background-size: 40% 1.5px;
   background-repeat: no-repeat;
   background-position: -100% 100%;

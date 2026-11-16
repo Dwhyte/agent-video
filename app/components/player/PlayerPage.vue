@@ -536,16 +536,16 @@ const missing = computed(() => isNotFoundError(error.value));
 </script>
 
 <template>
-  <div class="flex h-svh flex-col bg-[#0a0a0a] text-[#fafafa]">
+  <div class="flex h-svh flex-col bg-page text-fg">
     <!-- Desktop bar (4a) -->
-    <header class="hidden h-10 shrink-0 items-center gap-2 border-b border-[#1c1c1c] px-3.5 lg:flex">
-      <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-7 items-center justify-center rounded-[7px] text-[#fafafa] no-underline hover:bg-[#1a1a1a]">
+    <header class="hidden h-10 shrink-0 items-center gap-2 border-b border-hairline px-3.5 lg:flex">
+      <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-7 items-center justify-center rounded-[7px] text-fg no-underline hover:bg-subtle">
         <UIcon name="i-lucide-chevron-left" class="size-[18px]" />
       </NuxtLink>
       <nav class="flex min-w-0 items-center gap-2 text-[13px]">
-        <NuxtLink :to="homeTo" class="text-[#a3a3a3] no-underline hover:text-[#fafafa]">Projects</NuxtLink>
-        <span class="text-[#525252]">/</span>
-        <NuxtLink :to="projectTo" class="truncate font-semibold text-[#fafafa] no-underline">{{ model?.name ?? "Project" }}</NuxtLink>
+        <NuxtLink :to="homeTo" class="text-fg-3 no-underline hover:text-fg">Projects</NuxtLink>
+        <span class="text-fg-5">/</span>
+        <NuxtLink :to="projectTo" class="truncate font-semibold text-fg no-underline">{{ model?.name ?? "Project" }}</NuxtLink>
       </nav>
       <div class="flex-1" />
       <PlayerStatus :active="active" variant="inline" :no-agent="needsAgent" @pick="showPicker" />
@@ -553,37 +553,37 @@ const missing = computed(() => isNotFoundError(error.value));
 
     <!-- Phone bar (4b / 4c) -->
     <header class="flex h-10 shrink-0 items-center gap-1.5 px-3 lg:hidden">
-      <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-11 items-center justify-center rounded-full text-[#fafafa] no-underline">
+      <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-11 items-center justify-center rounded-full text-fg no-underline">
         <UIcon name="i-lucide-chevron-left" class="size-5" />
       </NuxtLink>
       <div class="flex min-w-0 flex-1 flex-col leading-[1.2]">
         <span class="truncate text-sm font-semibold">{{ model?.name ?? "Project" }}</span>
-        <span class="truncate text-xs text-[#a3a3a3]">{{ versionLine }}</span>
+        <span class="truncate text-xs text-fg-3">{{ versionLine }}</span>
       </div>
       <PlayerStatus :active="active" variant="chip" :no-agent="needsAgent" @pick="showPicker" />
     </header>
-    <div class="relative mx-4 h-0.5 shrink-0 rounded-[1px] lg:hidden" :class="working ? 'bg-[#1f1f1f]' : 'bg-transparent'">
-      <span v-if="working" class="absolute inset-y-0 left-0 rounded-[1px] bg-[#facc15] transition-[width] duration-500" :style="{ width: `${(active?.status.progress ?? 0) * 100}%` }" />
+    <div class="relative mx-4 h-0.5 shrink-0 rounded-[1px] lg:hidden" :class="working ? 'bg-hairline' : 'bg-transparent'">
+      <span v-if="working" class="absolute inset-y-0 left-0 rounded-[1px] bg-warn-fill transition-[width] duration-500" :style="{ width: `${(active?.status.progress ?? 0) * 100}%` }" />
     </div>
 
-    <p v-if="missing" class="m-auto text-sm text-[#a3a3a3]">This project was not found.</p>
-    <p v-else-if="error && !model" class="m-auto text-sm text-[#a3a3a3]">{{ toUserMessage(error, "Something went wrong loading this review.") }}</p>
-    <p v-else-if="!model" class="m-auto text-sm text-[#737373]">Loading</p>
+    <p v-if="missing" class="m-auto text-sm text-fg-3">This project was not found.</p>
+    <p v-else-if="error && !model" class="m-auto text-sm text-fg-3">{{ toUserMessage(error, "Something went wrong loading this review.") }}</p>
+    <p v-else-if="!model" class="m-auto text-sm text-fg-4">Loading</p>
 
     <div v-else class="flex min-h-0 flex-1 flex-col lg:flex-row">
       <!-- Player -->
       <section
-        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:min-w-0 lg:flex-1 lg:items-stretch lg:gap-2.5 lg:bg-[#050505] lg:px-5 lg:pt-3 lg:pb-2.5"
+        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:min-w-0 lg:flex-1 lg:items-stretch lg:gap-2.5 lg:bg-page lg:px-5 lg:pt-3 lg:pb-2.5"
         :style="desktop ? undefined : { height: `${phonePlayerHeight}px` }"
       >
         <div class="hidden items-center gap-2 lg:flex">
-          <span class="flex h-[26px] items-center rounded-[7px] bg-[#fafafa] px-2.5 text-xs font-bold text-[#0a0a0a]">{{ playing?.label }}</span>
-          <span class="truncate text-xs text-[#a3a3a3]">{{ playingMeta }}</span>
+          <span class="flex h-[26px] items-center rounded-[7px] bg-fg px-2.5 text-xs font-bold text-page">{{ playing?.label }}</span>
+          <span class="truncate text-xs text-fg-3">{{ playingMeta }}</span>
           <div class="flex-1" />
           <button
             v-if="latest && playing && !playing.isLatest"
             type="button"
-            class="h-[26px] shrink-0 rounded-[7px] bg-[#1f1f1f] px-2.5 text-[11px] font-medium text-[#d4d4d4] hover:text-[#fafafa]"
+            class="h-[26px] shrink-0 rounded-[7px] bg-hairline px-2.5 text-[11px] font-medium text-fg-2 hover:text-fg"
             @click="play(latest.id)"
           >
             Back to latest
@@ -605,25 +605,25 @@ const missing = computed(() => isNotFoundError(error.value));
         <!-- Desktop scrubber + controls -->
         <div class="hidden flex-col gap-2.5 lg:flex">
           <PlayerScrubber :current-time="currentTime" :duration="duration" :dots="dots" @seek="seek" />
-          <div class="flex items-center gap-3.5 text-xs text-[#a3a3a3]">
-            <button type="button" :aria-label="isPlaying ? 'Pause' : 'Play'" class="text-[#fafafa]" @click="video?.toggle()">
+          <div class="flex items-center gap-3.5 text-xs text-fg-3">
+            <button type="button" :aria-label="isPlaying ? 'Pause' : 'Play'" class="text-fg" @click="video?.toggle()">
               <UIcon v-if="isPlaying" name="i-lucide-pause" class="size-[17px]" />
               <IconifyIcon v-else name="andrsrxn:play" class="size-[18px]" />
             </button>
-            <span class="tabular-nums"><span class="text-[#fafafa]">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
+            <span class="tabular-nums"><span class="text-fg">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
             <div class="flex-1" />
-            <button type="button" aria-label="Playback speed" class="tabular-nums hover:text-[#fafafa]" @click="video?.cycleRate()">{{ video?.rate ?? 1 }}×</button>
-            <button type="button" :aria-label="video?.muted ? 'Unmute' : 'Mute'" class="hover:text-[#fafafa]" @click="video?.toggleMute()">
+            <button type="button" aria-label="Playback speed" class="tabular-nums hover:text-fg" @click="video?.cycleRate()">{{ video?.rate ?? 1 }}×</button>
+            <button type="button" :aria-label="video?.muted ? 'Unmute' : 'Mute'" class="hover:text-fg" @click="video?.toggleMute()">
               <UIcon :name="video?.muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'" class="size-4" />
             </button>
-            <button type="button" aria-label="Full screen" class="hover:text-[#fafafa]" @click="video?.fullscreen()">
+            <button type="button" aria-label="Full screen" class="hover:text-fg" @click="video?.fullscreen()">
               <UIcon name="i-lucide-maximize" class="size-[13px]" />
             </button>
           </div>
         </div>
         <!-- Phone: time + scrubber in one row -->
         <div class="flex w-full items-center gap-2.5 pb-1.5 lg:hidden">
-          <span class="text-xs text-[#a3a3a3] tabular-nums"><span class="text-[#fafafa]">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
+          <span class="text-xs text-fg-3 tabular-nums"><span class="text-fg">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
           <div class="flex-1">
             <PlayerScrubber compact :current-time="currentTime" :duration="duration" :dots="dots" @seek="seek" />
           </div>
@@ -640,17 +640,17 @@ const missing = computed(() => isNotFoundError(error.value));
         <template #peek>
           <div class="mx-3 flex h-full items-center gap-2.5">
             <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left" @click="sheetDown = false">
-              <UIcon v-if="peek.icon" :name="peek.icon" class="size-4 shrink-0 text-[#a3a3a3]" />
+              <UIcon v-if="peek.icon" :name="peek.icon" class="size-4 shrink-0 text-fg-3" />
               <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
-                <span class="truncate text-[13px]" :class="peek.sub ? 'font-medium text-[#fafafa]' : 'text-[#d4d4d4]'">{{ peek.title }}</span>
-                <span v-if="peek.sub" class="truncate text-xs text-[#737373]">{{ peek.sub }}</span>
+                <span class="truncate text-[13px]" :class="peek.sub ? 'font-medium text-fg' : 'text-fg-2'">{{ peek.title }}</span>
+                <span v-if="peek.sub" class="truncate text-xs text-fg-4">{{ peek.sub }}</span>
               </span>
-              <UIcon v-if="!peek.pick" name="i-lucide-chevron-up" class="size-[15px] text-[#737373]" />
+              <UIcon v-if="!peek.pick" name="i-lucide-chevron-up" class="size-[15px] text-fg-4" />
             </button>
             <button
               v-if="peek.pick"
               type="button"
-              class="flex h-9 shrink-0 items-center rounded-full bg-[#262626] px-3 text-xs font-semibold text-[#fafafa] hover:bg-[#333333]"
+              class="flex h-9 shrink-0 items-center rounded-full bg-line px-3 text-xs font-semibold text-fg hover:bg-line-strong"
               @click="showPicker"
             >
               Pick agent
@@ -715,7 +715,7 @@ const missing = computed(() => isNotFoundError(error.value));
               v-for="label in suggestions"
               :key="label"
               type="button"
-              class="h-[28px] shrink-0 rounded-chrome bg-[#1a1a1a] px-2.5 text-xs whitespace-nowrap text-[#d4d4d4] transition-colors hover:bg-[#222222] hover:text-[#fafafa]"
+              class="h-[28px] shrink-0 rounded-chrome bg-subtle px-2.5 text-xs whitespace-nowrap text-fg-2 transition-colors hover:bg-line hover:text-fg"
               @click="useSuggestion(label)"
             >
               {{ label }}

@@ -38,40 +38,40 @@ const emit = defineEmits<{
     <!-- Same header as every other message: who, then where things stand. -->
     <div class="flex items-center gap-2" :class="{ 'stream-head': streaming }">
       <span class="flex size-5 shrink-0 items-center justify-center"><AgentMark :kind="agent.kind" size="well" /></span>
-      <span class="text-[13px] font-semibold text-[#fafafa]">{{ agent.name }}</span>
-      <span v-if="status.stage === 'waiting'" class="flex items-center gap-1.5 text-[11px] text-[#737373]">
+      <span class="text-[13px] font-semibold text-fg">{{ agent.name }}</span>
+      <span v-if="status.stage === 'waiting'" class="flex items-center gap-1.5 text-[11px] text-fg-4">
         <PlayerSpinner tone="muted" :size="11" />
         {{ status.pushed ? "Sending" : "Waiting" }}
       </span>
-      <span v-else-if="status.stage === 'failed'" class="text-[11px] text-[#f87171]">Not delivered</span>
-      <span v-else-if="started" class="text-[11px] text-[#737373]">Started {{ started }}</span>
+      <span v-else-if="status.stage === 'failed'" class="text-[11px] text-bad">Not delivered</span>
+      <span v-else-if="started" class="text-[11px] text-fg-4">Started {{ started }}</span>
     </div>
 
     <!-- Sent, not picked up yet. Only get_review_batch moves this on. -->
     <div v-if="status.stage === 'waiting'" class="flex flex-col gap-3">
-      <span v-if="status.pushed" class="text-sm leading-[1.5] text-pretty text-[#a3a3a3]">
+      <span v-if="status.pushed" class="text-sm leading-[1.5] text-pretty text-fg-3">
         <StreamText :text="pushedText" :stream="streaming" />
       </span>
       <template v-else>
-        <span class="max-w-[440px] text-sm leading-[1.5] text-pretty text-[#a3a3a3]">
+        <span class="max-w-[440px] text-sm leading-[1.5] text-pretty text-fg-3">
           <StreamText :text="handoffText" :stream="streaming" />
         </span>
         <button
           v-if="canCopy"
           type="button"
-          class="flex h-9 items-center gap-1.5 self-start rounded-chrome bg-[#1a1a1a] px-2.5 text-xs font-medium text-[#d4d4d4] transition-colors hover:bg-[#222222] hover:text-[#fafafa] lg:h-[30px]"
+          class="flex h-9 items-center gap-1.5 self-start rounded-chrome bg-subtle px-2.5 text-xs font-medium text-fg-2 transition-colors hover:bg-line hover:text-fg lg:h-[30px]"
           :class="{ 'stream-after': streaming }"
           :style="after"
           @click="emit('copy')"
         >
-          <UIcon name="i-lucide-copy" class="size-[13px] text-[#a3a3a3]" />
+          <UIcon name="i-lucide-copy" class="size-[13px] text-fg-3" />
           Copy and open {{ agent.name }}
         </button>
       </template>
     </div>
 
     <div v-else-if="status.stage === 'failed'" class="flex flex-col gap-3">
-      <span class="text-sm leading-[1.5] text-[#a3a3a3]"><StreamText :text="failedText" :stream="streaming" /></span>
+      <span class="text-sm leading-[1.5] text-fg-3"><StreamText :text="failedText" :stream="streaming" /></span>
       <UButton
         type="button"
         color="neutral"
@@ -89,28 +89,28 @@ const emit = defineEmits<{
     <div v-else class="flex flex-col gap-2.5 pt-0.5" :class="{ 'stream-after': streaming }">
   <div class="flex flex-col gap-2.5">
       <div v-for="note in status.notes" :key="note.id" class="flex gap-2 lg:gap-2.5" :class="note.step === 'done' ? '' : 'items-center'">
-        <UIcon v-if="note.step === 'done'" name="i-lucide-check" class="mt-0.5 size-3 shrink-0 text-[#4ade80]" />
+        <UIcon v-if="note.step === 'done'" name="i-lucide-check" class="mt-0.5 size-3 shrink-0 text-ok" />
         <PlayerSpinner v-else-if="note.step === 'checking'" :size="13" />
-        <UIcon v-else-if="note.step === 'missed'" name="i-lucide-minus" class="size-3 shrink-0 text-[#737373]" />
-        <UIcon v-else name="i-lucide-circle" class="size-3 shrink-0 text-[#525252]" />
+        <UIcon v-else-if="note.step === 'missed'" name="i-lucide-minus" class="size-3 shrink-0 text-fg-4" />
+        <UIcon v-else name="i-lucide-circle" class="size-3 shrink-0 text-fg-5" />
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-xs lg:text-[13px]" :class="note.step === 'pending' ? 'text-[#737373]' : ''">
-            <button type="button" class="mr-1.5 text-[#737373] tabular-nums hover:text-[#fafafa]" @click="emit('seek', note.timeSeconds)">{{ formatTimestamp(note.timeSeconds) }}</button>{{ note.text }}
+          <span class="text-xs lg:text-[13px]" :class="note.step === 'pending' ? 'text-fg-4' : ''">
+            <button type="button" class="mr-1.5 text-fg-4 tabular-nums hover:text-fg" @click="emit('seek', note.timeSeconds)">{{ formatTimestamp(note.timeSeconds) }}</button>{{ note.text }}
           </span>
-          <span v-if="note.step === 'done' && note.reply" class="text-xs text-[#a3a3a3]">{{ note.reply }}</span>
+          <span v-if="note.step === 'done' && note.reply" class="text-xs text-fg-3">{{ note.reply }}</span>
         </div>
-        <span v-if="note.step === 'checking'" class="shrink-0 text-xs text-[#facc15]">Checking</span>
-        <span v-else-if="note.step === 'missed'" class="shrink-0 text-xs text-[#737373]">Missed</span>
+        <span v-if="note.step === 'checking'" class="shrink-0 text-xs text-warn">Checking</span>
+        <span v-else-if="note.step === 'missed'" class="shrink-0 text-xs text-fg-4">Missed</span>
       </div>
-      <div class="flex items-center gap-2 lg:gap-2.5" :class="status.upload === 'pending' ? 'text-[#525252]' : ''">
-        <UIcon v-if="status.upload === 'done'" name="i-lucide-check" class="size-3 shrink-0 text-[#4ade80]" />
+      <div class="flex items-center gap-2 lg:gap-2.5" :class="status.upload === 'pending' ? 'text-fg-5' : ''">
+        <UIcon v-if="status.upload === 'done'" name="i-lucide-check" class="size-3 shrink-0 text-ok" />
         <PlayerSpinner v-else-if="status.upload === 'active'" :size="13" />
         <UIcon v-else name="i-lucide-circle" class="size-3 shrink-0" />
         <span class="flex-1 text-xs lg:text-[13px]">Upload {{ targetLabel }}</span>
-        <span v-if="status.upload === 'active'" class="text-xs text-[#facc15]">Uploading</span>
+        <span v-if="status.upload === 'active'" class="text-xs text-warn">Uploading</span>
       </div>
-      <div class="relative mt-0.5 h-0.5 max-w-[420px] rounded-[1px] bg-[#262626] lg:bg-[#1f1f1f]">
-        <div class="absolute inset-y-0 left-0 rounded-[1px] bg-[#facc15] transition-[width] duration-500" :style="{ width: `${status.progress * 100}%` }" />
+      <div class="relative mt-0.5 h-0.5 max-w-[420px] rounded-[1px] bg-line lg:bg-hairline">
+        <div class="absolute inset-y-0 left-0 rounded-[1px] bg-warn-fill transition-[width] duration-500" :style="{ width: `${status.progress * 100}%` }" />
       </div>
       </div>
     </div>

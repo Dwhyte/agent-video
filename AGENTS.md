@@ -16,7 +16,8 @@ Nuxt 4 app for reel review and agent file handoff.
 - Realtime subscribe: `app/composables/useAppRealtime.ts`
 - Pages: `app/pages/(app)/`
 - App chrome: `app/composables/useAppChrome.ts` and `app/components/shell/`
-- Control corners: fields and buttons at least 44px tall use `rounded-control` (14px). Short controls (about 30px, including project Upload video, Connect, and the projects chrome) use `rounded-chrome` (8px). Upload icon wells are 40×40 at 11px. `--radius-lg` is 14px and `--radius-xl` is 18px here, and `UButton` forces `rounded-control`, so `rounded-lg` / `rounded-xl` turn those short controls into pills. Full rule: `.cursor/rules/frontend-ui.mdc`.
+- Control corners: use the named radius classes, never `rounded-lg` / `rounded-xl` (`--radius-lg` is 14px and `--radius-xl` is 18px here, so they turn short controls into pills; `UButton` forces `rounded-control`). `rounded-chrome-xs` 6px, `rounded-chrome-sm` 7px, `rounded-chrome` 8px (28–34px controls), `rounded-cover` 10px (Home covers, small fields), `rounded-chrome-menu` 12px (dropdowns, review video), `rounded-control` 14px (44px+ fields and buttons), `rounded-composer` 16px (review composer). Upload icon wells are 40×40 at 11px. Full rule: `.cursor/rules/frontend-ui.mdc`.
+- Colors: light and dark themes follow the system. Use theme tokens (`text-fg`, `bg-panel`, `border-hairline`, `var(--av-*)`), never hard-coded neutral hex. Token table: `.cursor/rules/frontend-ui.mdc`.
 
 ## Rules and skills
 

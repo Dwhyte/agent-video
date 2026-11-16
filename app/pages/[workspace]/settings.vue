@@ -5,6 +5,7 @@ import SettingsAccount from "~/components/settings/SettingsAccount.vue";
 import SettingsConfirm from "~/components/settings/SettingsConfirm.vue";
 import SettingsReconnect from "~/components/settings/SettingsReconnect.vue";
 import SettingsConnections from "~/components/settings/SettingsConnections.vue";
+import SettingsPreferences from "~/components/settings/SettingsPreferences.vue";
 import { useDeleteAccount, useUpdateAccountName } from "~/features/account/mutations";
 import { useAccountSummary } from "~/features/account/queries";
 import { useLogout } from "~/features/auth/mutations";
@@ -26,7 +27,7 @@ definePageMeta({
   middleware: ["auth", "workspace"],
 });
 
-type SettingsTab = "account" | "connections";
+type SettingsTab = "account" | "preferences" | "connections";
 type DrawerPurpose = "new" | "edit" | "instructions" | "reconnect";
 type DrawerPhase = "form" | "instructions";
 
@@ -79,14 +80,21 @@ const reconnect = ref<{
 } | null>(null);
 const drawer = ref<DrawerState | null>(null);
 
-const tab = computed<SettingsTab>(() => (route.query.tab === "connections" ? "connections" : "account"));
+const tab = computed<SettingsTab>(() =>
+  route.query.tab === "connections" ? "connections" : route.query.tab === "preferences" ? "preferences" : "account",
+);
+const sectionLabels: Record<SettingsTab, "Account" | "Preferences" | "Connections"> = {
+  account: "Account",
+  preferences: "Preferences",
+  connections: "Connections",
+};
 const homeTo = computed(() => (user.value?.workspaceSlug ? workspaceHome(user.value.workspaceSlug) : "/"));
 const endpointUrl = computed(() => resolveMcpUrl(String(config.public.siteUrl ?? ""), String(config.public.mcpUrl ?? "")));
 const listed = computed(() => connections.value ?? []);
 const revokeTarget = computed(() => listed.value.find((connection) => connection.id === revokeId.value) ?? null);
 const topBar = computed<AppTopBar>(() => ({
   kind: "settings",
-  section: tab.value === "connections" ? "Connections" : "Account",
+  section: sectionLabels[tab.value],
   email: user.value?.email ?? "",
 }));
 const drawerOpen = computed({
@@ -485,33 +493,34 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="absolute inset-x-0 top-0 bottom-[calc(44px+env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-[#0a0a0a] text-[#fafafa] md:inset-0">
+  <div class="absolute inset-x-0 top-0 bottom-[calc(44px+env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-page text-fg md:inset-0">
     <div class="flex h-11 shrink-0 items-center px-3 md:hidden">
-      <NuxtLink :to="homeTo" aria-label="Back" class="flex size-10 items-center justify-center rounded-[12px] bg-[#262626] text-[#fafafa] no-underline">
+      <NuxtLink :to="homeTo" aria-label="Back" class="flex size-10 items-center justify-center rounded-[12px] bg-line text-fg no-underline">
         <UIcon name="i-lucide-chevron-left" class="size-5" />
       </NuxtLink>
     </div>
     <div class="flex flex-col gap-1 px-4 pt-2 md:gap-1.5 md:px-8 md:pt-14">
       <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[22px] md:font-semibold">Settings</h1>
-      <p class="text-[13px] text-[#a3a3a3] md:hidden">{{ user?.email }}</p>
-      <p class="hidden text-[13px] text-[#a3a3a3] md:block">Your account and the agents that can open your projects.</p>
+      <p class="text-[13px] text-fg-3 md:hidden">{{ user?.email }}</p>
+      <p class="hidden text-[13px] text-fg-3 md:block">Your account, preferences and the agents that can open your projects.</p>
     </div>
-    <div class="mt-3.5 flex gap-[22px] border-b border-[#1a1a1a] px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
+    <div class="mt-3.5 flex gap-[22px] border-b border-subtle px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
       <button
         v-for="item in [
           { id: 'account', label: 'Account', count: '' },
+          { id: 'preferences', label: 'Preferences', count: '' },
           { id: 'connections', label: 'Connections', count: String(listed.length) },
         ]"
         :key="item.id"
         type="button"
         role="tab"
         class="flex h-10 items-center gap-1.5 text-sm font-medium md:h-8"
-        :class="tab === item.id ? 'text-[#fafafa] shadow-[inset_0_-2px_0_#6a78ff]' : 'text-[#a3a3a3]'"
+        :class="tab === item.id ? 'text-fg shadow-[inset_0_-2px_0_var(--av-link)]' : 'text-fg-3'"
         :aria-selected="tab === item.id"
         @click="setTab(item.id as SettingsTab)"
       >
         {{ item.label }}
-        <span v-if="item.count !== ''" class="text-xs text-[#737373]">{{ item.count }}</span>
+        <span v-if="item.count !== ''" class="text-xs text-fg-4">{{ item.count }}</span>
       </button>
     </div>
     <SettingsAccount
@@ -529,6 +538,7 @@ onMounted(() => {
       @logout="logout()"
       @delete="deleteOpen = true"
     />
+    <SettingsPreferences v-else-if="tab === 'preferences'" />
     <SettingsConnections
       v-else
       :connections="listed"

@@ -361,11 +361,11 @@ function removeSelected(): void {
       <div class="pointer-events-auto flex h-14 items-center gap-1 rounded-full bg-white px-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
         <button
           type="button"
-          class="flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-[#0a0a0a]"
+          class="flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-page"
           @click="toggleSelectMode"
         >
           Done
-          <span class="flex size-5 items-center justify-center rounded-full bg-[#0a0a0a] text-[11px] font-semibold text-white tabular-nums">
+          <span class="flex size-5 items-center justify-center rounded-full bg-page text-[11px] font-semibold text-white tabular-nums">
             {{ draft.selectedAssetCount }}
           </span>
         </button>

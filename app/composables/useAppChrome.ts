@@ -2,7 +2,7 @@ import type { MaybeRefOrGetter } from "vue";
 
 export type AppTopBarTitleTool = "filter" | "sort" | "view" | "new-project";
 
-export type AppProjectTabId = "all" | "ready" | "with-agent" | "shared";
+export type AppProjectTabId = "all" | "needs-you" | "with-agent" | "posted";
 
 export type AppTopBarTab = {
   id: AppProjectTabId;
@@ -76,7 +76,7 @@ export type AppTopBar =
     }
   | {
       kind: "settings";
-      section: "Account" | "Connections";
+      section: "Account" | "Preferences" | "Connections";
       email: string;
     }
   | {

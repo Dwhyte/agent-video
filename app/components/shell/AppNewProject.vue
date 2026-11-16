@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { menuUi } from "~/lib/menuUi";
 import {
   MAX_UPLOAD_BYTES_MESSAGE,
   MAX_UPLOAD_FILES,
@@ -641,11 +642,11 @@ onUnmounted(() => {
 const modalUi = computed(() => ({
   overlay: "z-[90] bg-black/55!",
   content:
-    "z-[100] w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-[#141414]! p-3.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_30px_80px_rgba(0,0,0,0.6)]! ring-0!",
+    "z-[100] w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-menu! p-3.5 shadow-[inset_0_0_0_1px_var(--av-menu-ring),0_30px_80px_rgb(0_0_0/0.25)]! dark:shadow-[inset_0_0_0_1px_var(--av-menu-ring),0_30px_80px_rgb(0_0_0/0.6)]! ring-0!",
   header: "min-h-0! gap-2! border-0! p-0! pl-0.5! sm:px-0!",
   wrapper: "flex min-w-0 flex-1 items-center gap-2",
   title:
-    "flex min-w-0 flex-1 items-center gap-2 text-[15px]! font-semibold! text-[#fafafa]!",
+    "flex min-w-0 flex-1 items-center gap-2 text-[15px]! font-semibold! text-fg!",
   close: "static!",
   body: "flex flex-col gap-2.5 overflow-visible! p-0! sm:p-0!",
   footer: "justify-start! gap-2! border-0! p-0! pt-0.5! sm:px-0!",
@@ -662,7 +663,7 @@ const modalUi = computed(() => ({
     <template #title>
       <UIcon
         name="i-lucide-folder-plus"
-        class="size-4 shrink-0 text-[#fafafa]"
+        class="size-4 shrink-0 text-fg"
       />
       New project
     </template>
@@ -731,7 +732,7 @@ const modalUi = computed(() => ({
             :ui="{ leadingIcon: 'size-[13px]' }"
             @click="onUploadFolder"
           />
-          <span class="pl-1 text-[12px] text-[#737373]">or drop anywhere</span>
+          <span class="pl-1 text-[12px] text-fg-4">or drop anywhere</span>
         </div>
 
         <div
@@ -744,16 +745,16 @@ const modalUi = computed(() => ({
           <div class="flex items-center gap-2">
             <UIcon
               :name="selectionIcon"
-              class="size-[15px] shrink-0 text-[#a3a3a3]"
+              class="size-[15px] shrink-0 text-fg-3"
             />
             <div
-              class="min-w-0 flex-1 truncate text-[13px] leading-none text-[#fafafa]"
+              class="min-w-0 flex-1 truncate text-[13px] leading-none text-fg"
             >
               <template v-if="readingFolder">
                 {{ readingLabel }}
               </template>
               <template v-else-if="folder">
-                {{ folder.name }}<span class="text-[#737373]">/</span>
+                {{ folder.name }}<span class="text-fg-4">/</span>
               </template>
               <template v-else-if="files.length === 1">
                 {{ files[0]?.name }}
@@ -764,7 +765,7 @@ const modalUi = computed(() => ({
             </div>
             <span
               v-if="sheetMeta"
-              class="shrink-0 text-[12px] text-[#737373]"
+              class="shrink-0 text-[12px] text-fg-4"
               >{{ sheetMeta }}</span
             >
             <UButton
@@ -812,12 +813,10 @@ const modalUi = computed(() => ({
         :items="agentItems"
         :content="{ align: 'start', side: 'top' }"
         :ui="{
-          content:
-            'dark z-[110] max-h-[40dvh] min-w-56 overflow-y-auto bg-[#141414]! text-[#fafafa]! ring-[#2e2e2e]!',
-          item: 'text-[#fafafa]',
-          itemLeadingIcon: 'text-[#a3a3a3]',
+          ...menuUi,
+          content: `${menuUi.content} z-[110] max-h-[40dvh] min-w-56 overflow-y-auto`,
           itemLeadingAvatar: 'rounded-none! bg-transparent!',
-          itemLabelExternalIcon: 'text-[#737373]',
+          itemLabelExternalIcon: 'text-fg-4',
         }"
       >
         <UButton
@@ -832,10 +831,10 @@ const modalUi = computed(() => ({
             :src="agentMark.src"
             alt=""
             class="size-4 shrink-0 object-contain"
-            :class="agentMark.invert ? 'invert' : ''"
+            :class="agentMark.invert ? 'dark:invert' : ''"
           />
           {{ agentLabel }}
-          <UIcon name="i-lucide-chevron-down" class="size-3 text-[#737373]" />
+          <UIcon name="i-lucide-chevron-down" class="size-3 text-fg-4" />
         </UButton>
       </UDropdownMenu>
 
@@ -883,7 +882,7 @@ const modalUi = computed(() => ({
 
 .np-card {
   border-radius: 10px;
-  background: #1a1a1a;
+  background: var(--av-subtle);
   padding: 8px 6px 10px 12px;
 }
 
@@ -893,19 +892,19 @@ const modalUi = computed(() => ({
   align-items: center;
   gap: 5px;
   border-radius: 6px;
-  background: #262626;
+  background: var(--av-line);
   padding: 0 7px;
   font-size: 12px;
-  color: #d4d4d4;
+  color: var(--av-fg-2);
 }
 
 .np-field {
   width: 100%;
   border-radius: 10px;
-  background: #1a1a1a;
-  box-shadow: inset 0 0 0 1px #333333;
-  font-size: 13px;
-  color: #fafafa;
+  background: var(--av-subtle);
+  box-shadow: inset 0 0 0 1px transparent;
+  font-size: 14px;
+  color: var(--av-fg);
   outline: none;
 }
 
@@ -914,7 +913,7 @@ const modalUi = computed(() => ({
 }
 
 .np-field::placeholder {
-  color: #737373;
+  color: var(--av-fg-4);
 }
 
 .np-close,
@@ -934,24 +933,24 @@ const modalUi = computed(() => ({
 .np-agent:hover,
 .np-cancel:hover,
 .np-next:hover:not(:disabled) {
-  box-shadow: inset 0 0 10rem rgba(238, 238, 238, 0.1) !important;
+  box-shadow: inset 0 0 10rem color-mix(in srgb, var(--av-fg) 6%, transparent) !important;
 }
 
 .np-close {
   border-radius: 8px !important;
-  background: #1f1f1f !important;
-  color: #d4d4d4 !important;
+  background: var(--av-raised) !important;
+  color: var(--av-fg-2) !important;
 }
 
 .np-close:hover {
-  background: #1f1f1f !important;
+  background: var(--av-subtle) !important;
 }
 
 .np-upload {
   border-radius: 8px !important;
   background: transparent !important;
-  box-shadow: inset 0 0 0 1px #262626 !important;
-  color: #d4d4d4 !important;
+  box-shadow: inset 0 0 0 1px var(--av-line) !important;
+  color: var(--av-fg-2) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   gap: 6px !important;
@@ -959,16 +958,16 @@ const modalUi = computed(() => ({
 
 .np-upload:hover {
   background: transparent !important;
-  color: #d4d4d4 !important;
+  color: var(--av-fg-2) !important;
   box-shadow:
-    inset 0 0 0 1px #262626,
-    inset 0 0 10rem rgba(238, 238, 238, 0.1) !important;
+    inset 0 0 0 1px var(--av-line),
+    inset 0 0 10rem color-mix(in srgb, var(--av-fg) 6%, transparent) !important;
 }
 
 .np-remove {
   border-radius: 7px !important;
   background: transparent !important;
-  color: #a3a3a3 !important;
+  color: var(--av-fg-3) !important;
 }
 
 .np-remove:hover {
@@ -977,26 +976,26 @@ const modalUi = computed(() => ({
 
 .np-agent {
   border-radius: 8px !important;
-  background: #1a1a1a !important;
-  color: #d4d4d4 !important;
+  background: var(--av-subtle) !important;
+  color: var(--av-fg-2) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
 }
 
 .np-agent:hover {
-  background: #1a1a1a !important;
+  background: var(--av-subtle) !important;
 }
 
 .np-cancel {
   border-radius: 8px !important;
-  background: #1f1f1f !important;
-  color: #fafafa !important;
+  background: var(--av-subtle) !important;
+  color: var(--av-fg) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
 }
 
 .np-cancel:hover {
-  background: #1f1f1f !important;
+  background: var(--av-hairline) !important;
 }
 
 .np-next {
@@ -1009,8 +1008,8 @@ const modalUi = computed(() => ({
 .np-next-off,
 .np-next-off:hover,
 .np-next-off:disabled {
-  background: #262626 !important;
-  color: #737373 !important;
+  background: var(--av-subtle) !important;
+  color: var(--av-fg-4) !important;
   opacity: 1 !important;
 }
 
@@ -1029,11 +1028,11 @@ const modalUi = computed(() => ({
   align-items: center;
   justify-content: center;
   border-radius: 5px;
-  background: #333333;
+  background: color-mix(in srgb, var(--av-fg) 8%, transparent);
   padding: 0 5px;
   font-size: 12px;
   font-weight: 500;
-  color: #a3a3a3;
+  color: var(--av-fg-3);
   transition:
     background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
     color 420ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1046,7 +1045,7 @@ const modalUi = computed(() => ({
 
 .np-dragging {
   border-radius: 10px;
-  box-shadow: inset 0 0 0 1px #404040;
+  box-shadow: inset 0 0 0 1px var(--av-fg-6);
 }
 
 @media (prefers-reduced-motion: reduce) {

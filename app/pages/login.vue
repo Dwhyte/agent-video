@@ -15,7 +15,7 @@ async function signInWithGoogle(): Promise<void> {
 }
 
 const inputClass =
-    'h-[52px] min-[960px]:h-12 rounded-control bg-[#1a1a1a] px-4 text-base min-[960px]:text-[15px] text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] ring-0 placeholder:text-[#737373] focus:ring-0 focus-visible:ring-0';
+    'h-[52px] min-[960px]:h-12 rounded-control bg-subtle px-4 text-base min-[960px]:text-[15px] text-fg shadow-[inset_0_0_0_1px_var(--av-line-2)] ring-0 placeholder:text-fg-4 focus:ring-0 focus-visible:ring-0';
 
 async function submit(): Promise<void> {
     errorMessage.value = '';
@@ -40,7 +40,7 @@ async function submit(): Promise<void> {
                 color="neutral"
                 variant="ghost"
                 aria-label="Back"
-                class="-ml-2 size-10 rounded-full text-[#fafafa] hover:bg-white/5 active:bg-white/5"
+                class="-ml-2 size-10 rounded-full text-fg hover:bg-fg-max/5 active:bg-fg-max/5"
                 :ui="{ leadingIcon: 'size-[22px]' }"
                 @click="emailStep = false"
             />
@@ -48,7 +48,7 @@ async function submit(): Promise<void> {
         </template>
 
         <div class="flex flex-col gap-7">
-            <div class="hidden size-10 items-center justify-center rounded-[11px] bg-[#fafafa] text-[20px] font-bold text-black min-[960px]:flex">
+            <div class="hidden size-10 items-center justify-center rounded-[11px] bg-fg text-[20px] font-bold text-black min-[960px]:flex">
                 E
             </div>
 
@@ -56,7 +56,7 @@ async function submit(): Promise<void> {
                 <h1 class="text-pretty text-[32px] font-semibold leading-[1.1] tracking-[-0.02em] min-[960px]:text-[36px]">
                     Leave the notes. Your agent makes the cut.
                 </h1>
-                <p class="text-pretty text-[15px] leading-[1.45] text-[#d4d4d4] min-[960px]:text-[#a3a3a3]">
+                <p class="text-pretty text-[15px] leading-[1.45] text-fg-2 min-[960px]:text-fg-3">
                     Pin notes to moments in your video. Evie sends them to your AI agent, which edits, checks its own work, and hands back a new
                     version.
                 </p>
@@ -79,7 +79,7 @@ async function submit(): Promise<void> {
                     <p v-if="errorMessage" class="rounded-[14px] bg-[#2a1215] px-4 py-3 text-sm text-[#ff8a80]" role="alert">
                         {{ errorMessage }}
                     </p>
-                    <p v-else-if="status" class="rounded-[14px] bg-[#052e16] px-4 py-3 text-sm text-[#4ade80]" role="status">
+                    <p v-else-if="status" class="rounded-[14px] bg-[#052e16] px-4 py-3 text-sm text-ok" role="status">
                         {{ status }}
                     </p>
                     <UButton variant="solid"
@@ -87,7 +87,7 @@ async function submit(): Promise<void> {
                         block
                         label="Email me a sign-in link"
                         :loading="pending"
-                        class="h-[52px] justify-center rounded-control bg-[#fafafa] text-base font-semibold text-[#0a0a0a] shadow-none ring-0 hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:text-[15px]"
+                        class="h-[52px] justify-center rounded-control bg-fg text-base font-semibold text-page shadow-none ring-0 hover:bg-fg-max active:bg-fg-max min-[960px]:h-12 min-[960px]:text-[15px]"
                         :ui="{ base: 'rounded-control' }"
                     />
                 </form>
@@ -104,7 +104,7 @@ async function submit(): Promise<void> {
                     color="neutral"
                     variant="solid"
                     label="Continue with Google"
-                    class="h-[52px] justify-center rounded-control bg-[#fafafa] text-base font-semibold text-[#0a0a0a] shadow-none ring-0 hover:bg-white active:bg-white min-[960px]:h-12 min-[960px]:text-[15px]"
+                    class="h-[52px] justify-center rounded-control bg-fg text-base font-semibold text-page shadow-none ring-0 hover:bg-fg-max active:bg-fg-max min-[960px]:h-12 min-[960px]:text-[15px]"
                     :ui="{ base: 'gap-2.5 rounded-control' }"
                 >
                     <template #leading>
@@ -118,14 +118,14 @@ async function submit(): Promise<void> {
                     variant="solid"
                     leading-icon="i-lucide-mail"
                     label="Continue with email"
-                    class="h-[52px] justify-center rounded-control bg-[#1f1f1f] text-base font-semibold text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] ring-0 hover:bg-[#262626] active:bg-[#262626] min-[960px]:h-12 min-[960px]:text-[15px]"
+                    class="h-[52px] justify-center rounded-control bg-hairline text-base font-semibold text-fg shadow-[inset_0_0_0_1px_var(--av-line-2)] ring-0 hover:bg-line active:bg-line min-[960px]:h-12 min-[960px]:text-[15px]"
                     :ui="{
                         base: 'gap-2 rounded-control',
                         leadingIcon: 'size-[18px]',
                     }"
                     @click="emailStep = true"
                 />
-                <p class="pt-1 text-center text-xs text-[#737373]">By continuing you agree to the Terms and Privacy Policy.</p>
+                <p class="pt-1 text-center text-xs text-fg-4">By continuing you agree to the Terms and Privacy Policy.</p>
             </div>
         </div>
     </OnboardingFrame>

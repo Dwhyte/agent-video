@@ -38,6 +38,6 @@ const sizeClass = computed(() => {
 </script>
 
 <template>
-    <img v-if="logo" :src="logo.src" :alt="logo.name" class="shrink-0 object-contain" :class="[sizeClass, logo.invert && surface !== 'light' ? 'invert' : '']" />
-    <UIcon v-else name="i-lucide-laptop" class="shrink-0 text-[#a3a3a3]" :class="size === 'header' ? 'size-6' : 'size-[18px]'" />
+    <img v-if="logo" :src="logo.src" :alt="logo.name" class="shrink-0 object-contain" :class="[sizeClass, !logo.invert || surface === 'light' ? '' : surface === 'dark' ? 'invert' : 'dark:invert']" />
+    <UIcon v-else name="i-lucide-laptop" class="shrink-0 text-fg-3" :class="size === 'header' ? 'size-6' : 'size-[18px]'" />
 </template>

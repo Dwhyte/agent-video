@@ -39,7 +39,7 @@ defineProps<{
   width: 250%;
   aspect-ratio: 1;
   translate: -50% -50%;
-  background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, #6a78ff 340deg, #c7cdff 360deg);
+  background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, var(--av-link) 340deg, #c7cdff 360deg);
   animation: preview-spin 1.8s linear infinite;
 }
 

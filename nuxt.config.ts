@@ -60,7 +60,7 @@ export default defineNuxtConfig({
   ],
 
   colorMode: {
-    preference: "dark",
+    preference: "system",
     fallback: "dark",
     storageKey: "agentvideo-color-mode",
   },

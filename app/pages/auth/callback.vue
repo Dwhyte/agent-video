@@ -44,14 +44,14 @@ watch(
     <OnboardingFrame mode="center" :content-width="400">
         <div class="flex flex-col items-center gap-7 text-center">
             <div class="relative flex size-20 items-center justify-center min-[960px]:size-[72px]">
-                <span class="absolute inset-0 rounded-full shadow-[inset_0_0_0_2px_#262626]" />
-                <span class="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-[#fafafa] motion-reduce:animate-none" />
+                <span class="absolute inset-0 rounded-full shadow-[inset_0_0_0_2px_var(--av-line)]" />
+                <span class="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-fg motion-reduce:animate-none" />
                 <span v-if="isGoogle" class="flex size-12 items-center justify-center rounded-full bg-white min-[960px]:size-11">
                     <GoogleMark class="size-6" />
                 </span>
                 <span
                     v-else
-                    class="flex size-12 items-center justify-center rounded-full bg-[#1a1a1a] text-[#fafafa] shadow-[inset_0_0_0_1px_#2e2e2e] min-[960px]:size-11"
+                    class="flex size-12 items-center justify-center rounded-full bg-subtle text-fg shadow-[inset_0_0_0_1px_var(--av-line-2)] min-[960px]:size-11"
                 >
                     <UIcon name="i-lucide-mail" class="size-5" />
                 </span>
@@ -60,7 +60,7 @@ watch(
                 <h1 class="text-[26px] font-semibold tracking-[-0.02em] min-[960px]:text-[28px]">
                     Signing you in…
                 </h1>
-                <p class="text-pretty text-[15px] leading-snug text-[#a3a3a3]">
+                <p class="text-pretty text-[15px] leading-snug text-fg-3">
                     Confirming your account and opening Evie.
                 </p>
             </div>
@@ -72,7 +72,7 @@ watch(
                 label="Taking too long? Back to sign in"
                 color="neutral"
                 variant="ghost"
-                class="h-11 justify-center p-0 text-[14px] font-normal text-[#737373] hover:bg-white/5 active:bg-white/5 min-[960px]:h-auto min-[960px]:text-[13px]"
+                class="h-11 justify-center p-0 text-[14px] font-normal text-fg-4 hover:bg-fg-max/5 active:bg-fg-max/5 min-[960px]:h-auto min-[960px]:text-[13px]"
         /></template>
     </OnboardingFrame>
 </template>

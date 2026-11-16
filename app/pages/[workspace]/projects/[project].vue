@@ -584,22 +584,22 @@ const allVisiblePicked = computed(() => {
 </script>
 
 <template>
-  <div class="absolute inset-0 flex flex-col overflow-hidden bg-[#0a0a0a]">
+  <div class="absolute inset-0 flex flex-col overflow-hidden bg-page">
     <div v-if="missing" class="flex flex-1 flex-col px-4 pt-16 md:px-8">
       <h1 class="text-[22px] font-semibold tracking-tight">Project was not found</h1>
-      <p class="mt-2 max-w-sm text-sm text-[#a3a3a3]">It may have been deleted, or this link is out of date.</p>
+      <p class="mt-2 max-w-sm text-sm text-fg-3">It may have been deleted, or this link is out of date.</p>
       <UButton :to="homeTo" color="primary" variant="solid" class="mt-6 h-11 self-start px-4">
         Back to projects
       </UButton>
     </div>
     <div v-else-if="loadFailed" class="flex flex-1 flex-col px-4 pt-16 md:px-8">
       <h1 class="text-[22px] font-semibold tracking-tight">Could not load this project</h1>
-      <p class="mt-2 max-w-sm text-sm text-[#a3a3a3]">{{ loadErrorMessage }}</p>
+      <p class="mt-2 max-w-sm text-sm text-fg-3">{{ loadErrorMessage }}</p>
       <UButton type="button" color="primary" variant="solid" class="mt-6 h-11 self-start px-4" @click="retryProject">
         Try again
       </UButton>
     </div>
-    <p v-else-if="!model || !review" class="px-6 pt-6 text-sm text-[#a3a3a3]">
+    <p v-else-if="!model || !review" class="px-6 pt-6 text-sm text-fg-3">
       Loading project
     </p>
     <template v-else>
@@ -607,33 +607,33 @@ const allVisiblePicked = computed(() => {
         <div class="flex flex-col gap-1.5 px-4 pt-4 md:px-8 md:pt-7">
           <h1 class="text-[26px] leading-tight font-bold tracking-tight md:text-[22px] md:font-semibold">{{ displayName }}</h1>
           <div class="flex flex-wrap items-center gap-3.5">
-            <span v-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
-              <span class="size-1.5 rounded-full bg-[#facc15]" />
+            <span v-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-warn">
+              <span class="size-1.5 rounded-full bg-warn-fill" />
               Working
             </span>
-            <span v-else-if="model.needsAgent" class="flex items-center gap-1.5 text-[13px] font-medium text-[#facc15]">
-              <span class="size-1.5 rounded-full bg-[#facc15]" />
+            <span v-else-if="model.needsAgent" class="flex items-center gap-1.5 text-[13px] font-medium text-warn">
+              <span class="size-1.5 rounded-full bg-warn-fill" />
               Needs an agent
             </span>
-            <span v-else-if="firstCutPhase === 'making'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#6a78ff]">
-              <span class="size-1.5 rounded-full bg-[#6a78ff]" />
+            <span v-else-if="firstCutPhase === 'making'" class="flex items-center gap-1.5 text-[13px] font-medium text-link">
+              <span class="size-1.5 rounded-full bg-link" />
               {{ model.agent?.name ?? "Your agent" }} is making V1
             </span>
-            <span v-else-if="firstCutPhase === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#6a78ff]">
-              <span class="size-1.5 rounded-full bg-[#6a78ff]" />
+            <span v-else-if="firstCutPhase === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-link">
+              <span class="size-1.5 rounded-full bg-link" />
               Ready for a first cut
             </span>
-            <span v-else-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-[#4ade80]">
-              <span class="size-1.5 rounded-full bg-[#4ade80]" />
+            <span v-else-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-ok">
+              <span class="size-1.5 rounded-full bg-ok" />
               Ready
             </span>
-            <span v-else class="flex items-center gap-1.5 text-[13px] font-medium text-[#737373]">
-              <span class="size-1.5 rounded-full bg-[#737373]" />
+            <span v-else class="flex items-center gap-1.5 text-[13px] font-medium text-fg-4">
+              <span class="size-1.5 rounded-full bg-fg-4" />
               Not started
             </span>
           </div>
         </div>
-        <div class="mt-3 flex gap-5 border-b border-[#1a1a1a] px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
+        <div class="mt-3 flex gap-5 border-b border-subtle px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
           <button
             v-for="item in [
               { id: 'overview', label: 'Overview', count: '' },
@@ -645,12 +645,12 @@ const allVisiblePicked = computed(() => {
             type="button"
             role="tab"
             class="flex h-8 items-center gap-1.5 text-sm font-medium md:h-8"
-            :class="tab === item.id ? 'text-[#fafafa] shadow-[inset_0_-2px_0_#6a78ff]' : 'text-[#737373]'"
+            :class="tab === item.id ? 'text-fg shadow-[inset_0_-2px_0_var(--av-link)]' : 'text-fg-4'"
             :aria-selected="tab === item.id"
             @click="setTab(item.id as ProjectTab)"
           >
             {{ item.label }}
-            <span v-if="item.count !== '' && item.count !== '0'" class="text-xs text-[#737373]">{{ item.count }}</span>
+            <span v-if="item.count !== '' && item.count !== '0'" class="text-xs text-fg-4">{{ item.count }}</span>
           </button>
         </div>
 
@@ -733,15 +733,15 @@ const allVisiblePicked = computed(() => {
       <Transition name="selection-bar">
         <div
           v-if="tab === 'assets' && selecting && picked.length > 0"
-          class="selection-bar absolute bottom-10 left-1/2 z-20 flex items-center gap-2 rounded-[14px] bg-[#141414] px-4 py-2.5 shadow-[inset_0_0_0_1px_#2a2a2a,0_16px_40px_rgba(0,0,0,0.6)] max-md:inset-x-3 max-md:bottom-8 max-md:rounded-[18px] max-md:bg-[#1a1a1a]"
+          class="selection-bar absolute bottom-10 left-1/2 z-20 flex items-center gap-2 rounded-[14px] bg-well px-4 py-2.5 shadow-[inset_0_0_0_1px_var(--av-line-2),0_16px_40px_rgba(0,0,0,0.6)] max-md:inset-x-3 max-md:bottom-8 max-md:rounded-[18px] max-md:bg-subtle"
         >
-          <span class="me-1 text-[13px] text-[#a3a3a3] max-md:flex-1 max-md:text-base">
-            <span class="font-semibold text-[#fafafa]">{{ picked.length }}</span> selected
+          <span class="me-1 text-[13px] text-fg-3 max-md:flex-1 max-md:text-base">
+            <span class="font-semibold text-fg">{{ picked.length }}</span> selected
           </span>
           <UButton type="button" color="neutral" variant="ghost" size="sm" class="selection-action hidden h-8 md:inline-flex" @click="selectAllVisible">
             {{ allVisiblePicked ? "Deselect all" : "Select all" }}
           </UButton>
-          <UButton type="button" icon="i-lucide-download" color="neutral" variant="solid" class="selection-action size-11 justify-center bg-[#262626] md:h-8 md:w-auto md:px-3" aria-label="Download" @click="downloadIds(picked)">
+          <UButton type="button" icon="i-lucide-download" color="neutral" variant="solid" class="selection-action size-11 justify-center bg-line md:h-8 md:w-auto md:px-3" aria-label="Download" @click="downloadIds(picked)">
             <span class="hidden md:inline">Download</span>
           </UButton>
           <UButton type="button" icon="i-lucide-trash-2" color="error" variant="solid" class="selection-action trash-danger h-11 bg-[#dc2626] px-4 text-white md:h-8" @click="askTrash('assets')">

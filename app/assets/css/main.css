@@ -24,41 +24,152 @@
   }
 }
 
-:root {
-  --ui-radius: 10px;
-  --ui-primary: #0011ff;
+/*
+ * Theme tokens. Each token is one step on a scale that flips between themes.
+ * Dark values are the exact colors the app used before light mode existed.
+ * Use the Tailwind names (text-fg, bg-panel, border-hairline, ...) in classes
+ * and var(--av-*) inside arbitrary values and <style> blocks.
+ * Brand and status colors (#0011ff, yellow, green, red) do not flip.
+ */
+:root,
+.light {
+  color-scheme: light;
+
+  --av-fg-max: #000000;
+  --av-fg: #111111;
+  --av-fg-soft: #222222;
+  --av-fg-2: #333333;
+  --av-fg-3: #555555;
+  --av-fg-4: #8a8a8a;
+  --av-fg-5: #b0b0b0;
+  --av-fg-6: #c4c4c4;
+  --av-line-strong: #d4d4d4;
+  --av-line-2: #e3e3e3;
+  --av-line: #e6e6e6;
+  --av-hairline: #ececec;
+  --av-subtle: #f0f0f0;
+  --av-well: #f5f5f5;
+  --av-raised: #f9f9f9;
+  --av-panel: #fafafa;
+  --av-page: #ffffff;
+  --av-menu: #ffffff;
+  --av-menu-ring: #e6e6e6;
+  --av-menu-shadow: 0 12px 32px rgb(0 0 0 / 0.1);
+
+  --av-warn: #b45309;
+  --av-warn-fill: #fbbf24;
+  --av-ok: #16a34a;
+  --av-ok-soft: #15803d;
+  --av-bad: #dc2626;
+  --av-link: #0011ff;
+  --av-link-soft: #3344ff;
 }
 
-.light {
-  --ui-bg: var(--ui-color-neutral-50);
-  --ui-bg-muted: var(--ui-color-neutral-100);
-  --ui-text-inverted: var(--ui-color-neutral-50);
+.dark {
+  color-scheme: dark;
+
+  --av-fg-max: #ffffff;
+  --av-fg: #fafafa;
+  --av-fg-soft: #e5e5e5;
+  --av-fg-2: #d4d4d4;
+  --av-fg-3: #a3a3a3;
+  --av-fg-4: #737373;
+  --av-fg-5: #525252;
+  --av-fg-6: #404040;
+  --av-line-strong: #333333;
+  --av-line-2: #2e2e2e;
+  --av-line: #262626;
+  --av-hairline: #1f1f1f;
+  --av-subtle: #1a1a1a;
+  --av-well: #141414;
+  --av-raised: #121212;
+  --av-panel: #111111;
+  --av-page: #0a0a0a;
+  --av-menu: #141414;
+  --av-menu-ring: #262626;
+  --av-menu-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+
+  --av-warn: #facc15;
+  --av-warn-fill: #facc15;
+  --av-ok: #4ade80;
+  --av-ok-soft: #86efac;
+  --av-bad: #f87171;
+  --av-link: #6a78ff;
+  --av-link-soft: #8fa2ff;
+}
+
+@theme inline {
+  --color-fg-max: var(--av-fg-max);
+  --color-fg: var(--av-fg);
+  --color-fg-soft: var(--av-fg-soft);
+  --color-fg-2: var(--av-fg-2);
+  --color-fg-3: var(--av-fg-3);
+  --color-fg-4: var(--av-fg-4);
+  --color-fg-5: var(--av-fg-5);
+  --color-fg-6: var(--av-fg-6);
+  --color-line-strong: var(--av-line-strong);
+  --color-line-2: var(--av-line-2);
+  --color-line: var(--av-line);
+  --color-hairline: var(--av-hairline);
+  --color-subtle: var(--av-subtle);
+  --color-well: var(--av-well);
+  --color-raised: var(--av-raised);
+  --color-panel: var(--av-panel);
+  --color-page: var(--av-page);
+  --color-menu: var(--av-menu);
+  --color-menu-ring: var(--av-menu-ring);
+  --color-warn: var(--av-warn);
+  --color-warn-fill: var(--av-warn-fill);
+  --color-ok: var(--av-ok);
+  --color-ok-soft: var(--av-ok-soft);
+  --color-bad: var(--av-bad);
+  --color-link: var(--av-link);
+  --color-link-soft: var(--av-link-soft);
+}
+
+:root {
+  --ui-radius: 10px;
 }
 
 :root,
+.light,
 .dark {
   --ui-primary: #0011ff;
-  --ui-bg: #0a0a0a;
-  --ui-bg-muted: #0f0f0f;
-  --ui-bg-elevated: #0f0f0f;
-  --ui-bg-accented: #1f1f1f;
-  --ui-bg-inverted: #fafafa;
+  --ui-bg: var(--av-page);
+  --ui-bg-muted: var(--av-panel);
+  --ui-bg-elevated: var(--av-menu);
+  --ui-bg-accented: var(--av-hairline);
+  --ui-bg-inverted: var(--av-fg);
 
-  --ui-border: #262626;
-  --ui-border-muted: #262626;
-  --ui-border-accented: #262626;
-  --ui-border-inverted: #fafafa;
+  --ui-border: var(--av-line);
+  --ui-border-muted: var(--av-line);
+  --ui-border-accented: var(--av-line);
+  --ui-border-inverted: var(--av-fg);
 
-  --ui-text-highlighted: #fafafa;
-  --ui-text: #fafafa;
-  --ui-text-toned: #a3a3a3;
-  --ui-text-muted: #737373;
-  --ui-text-dimmed: #737373;
-  --ui-text-inverted: #0a0a0a;
+  --ui-text-highlighted: var(--av-fg);
+  --ui-text: var(--av-fg);
+  --ui-text-toned: var(--av-fg-3);
+  --ui-text-muted: var(--av-fg-4);
+  --ui-text-dimmed: var(--av-fg-4);
+  --ui-text-inverted: var(--av-page);
+}
 
+:root,
+.light {
+  --ui-success: #16a34a;
+  --ui-warning: #b45309;
+  --ui-error: #dc2626;
+}
+
+.dark {
   --ui-success: #4ade80;
   --ui-warning: #facc15;
   --ui-error: #f87171;
+}
+
+body {
+  background-color: var(--av-page);
+  color: var(--av-fg);
 }
 
 .onboarding-view-enter-active .onboarding-content,
@@ -123,6 +234,16 @@
   border-radius: 12px !important;
 }
 
+/* Small 9:16 covers on Home and 36–40px fields on light surfaces. */
+.rounded-cover {
+  border-radius: 10px !important;
+}
+
+/* The review composer: a two-row field about 90px tall. */
+.rounded-composer {
+  border-radius: 16px !important;
+}
+
 .rounded-chrome-none {
   border-radius: 0 !important;
 }
@@ -134,19 +255,19 @@
   width: 34px !important;
   height: 34px !important;
   padding: 0 !important;
-  color: #a3a3a3 !important;
+  color: var(--av-fg-3) !important;
   background-color: transparent !important;
 }
 
 .chrome-nav-btn:hover {
-  color: #fafafa !important;
-  background-color: #1f1f1f !important;
+  color: var(--av-fg) !important;
+  background-color: var(--av-hairline) !important;
 }
 
 .chrome-nav-on,
 .chrome-nav-on:hover {
-  color: #fafafa !important;
-  background-color: #1f1f1f !important;
+  color: var(--av-fg) !important;
+  background-color: var(--av-hairline) !important;
 }
 
 .chrome-mark,
@@ -157,8 +278,8 @@
   width: 26px !important;
   height: 26px !important;
   padding: 0 !important;
-  color: #0a0a0a !important;
-  background-color: #fafafa !important;
+  color: var(--av-page) !important;
+  background-color: var(--av-fg) !important;
   font-size: 13px !important;
   font-weight: 700 !important;
   line-height: 1 !important;
@@ -193,13 +314,13 @@
   width: 28px !important;
   height: 28px !important;
   padding: 0 !important;
-  color: #a3a3a3 !important;
+  color: var(--av-fg-3) !important;
   background-color: transparent !important;
 }
 
 .chrome-tool:hover {
-  color: #fafafa !important;
-  background-color: #1f1f1f !important;
+  color: var(--av-fg) !important;
+  background-color: var(--av-hairline) !important;
 }
 
 .chrome-back {
@@ -209,13 +330,13 @@
   width: 28px;
   height: 28px;
   flex: none;
-  color: #d4d4d4;
-  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--av-fg-2);
+  background-color: color-mix(in srgb, var(--av-fg) 6%, transparent);
 }
 
 .chrome-back:hover {
-  color: #fafafa;
-  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--av-fg);
+  background-color: color-mix(in srgb, var(--av-fg) 10%, transparent);
 }
 
 .chrome-segment {
@@ -225,15 +346,15 @@
   width: 24px !important;
   height: 24px !important;
   padding: 0 !important;
-  color: #737373 !important;
+  color: var(--av-fg-4) !important;
   background-color: transparent !important;
 }
 
 .chrome-segment:hover,
 .chrome-segment-on,
 .chrome-segment-on:hover {
-  color: #fafafa !important;
-  background-color: #262626 !important;
+  color: var(--av-fg) !important;
+  background-color: var(--av-line) !important;
 }
 
 .chrome-tab {
@@ -245,19 +366,19 @@
   font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 1 !important;
-  color: #a3a3a3 !important;
+  color: var(--av-fg-3) !important;
   background-color: transparent !important;
 }
 
 .chrome-tab:hover,
 .chrome-tab-on,
 .chrome-tab-on:hover {
-  color: #fafafa !important;
-  background-color: #1f1f1f !important;
+  color: var(--av-fg) !important;
+  background-color: var(--av-hairline) !important;
 }
 
 .chrome-count {
-  color: #737373 !important;
+  color: var(--av-fg-4) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   line-height: 1 !important;
@@ -265,14 +386,14 @@
 
 .chrome-filter {
   height: 28px !important;
-  background-color: #141414 !important;
-  color: #737373 !important;
+  background-color: var(--av-well) !important;
+  color: var(--av-fg-4) !important;
   font-size: 12px !important;
-  box-shadow: inset 0 0 0 1px #262626 !important;
+  box-shadow: inset 0 0 0 1px var(--av-line) !important;
 }
 
 .chrome-filter::placeholder {
-  color: #737373 !important;
+  color: var(--av-fg-4) !important;
 }
 
 .chrome-on-light,
@@ -283,7 +404,7 @@
   height: 28px !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
-  color: #0a0a0a !important;
+  color: var(--av-page) !important;
   background-color: transparent !important;
 }
 

@@ -5,8 +5,8 @@ withDefaults(defineProps<{ size?: number; tone?: "working" | "muted" }>(), { siz
 <template>
   <span
     aria-hidden="true"
-    class="player-spin inline-block shrink-0 rounded-full border-2 border-[#333333]"
-    :class="tone === 'working' ? 'border-t-[#facc15]' : 'border-t-[#a3a3a3]'"
+    class="player-spin inline-block shrink-0 rounded-full border-2 border-line-strong"
+    :class="tone === 'working' ? 'border-t-warn-fill' : 'border-t-fg-3'"
     :style="{ width: `${size}px`, height: `${size}px` }"
   />
 </template>

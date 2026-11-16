@@ -56,33 +56,33 @@ const line = computed(() => {
       class="flex min-w-0 items-center gap-2.5 text-xs"
     >
       <PlayerSpinner v-if="chip.tone === 'working'" :size="13" />
-      <span v-else class="size-[7px] shrink-0 rounded-full" :class="chip.tone === 'failed' ? 'bg-[#f87171]' : 'bg-[#737373]'" />
+      <span v-else class="size-[7px] shrink-0 rounded-full" :class="chip.tone === 'failed' ? 'bg-bad' : 'bg-fg-4'" />
       <span class="font-semibold">{{ active.targetLabel }}</span>
-      <span class="min-w-0 truncate text-[#a3a3a3]">{{ line.text }}</span>
-      <span v-if="line.state" class="shrink-0 text-[#facc15]">{{ line.state }}</span>
-      <span v-if="chip.tone === 'working'" class="relative h-0.5 w-16 shrink-0 rounded-[1px] bg-[#1f1f1f]">
-        <span class="absolute inset-y-0 left-0 rounded-[1px] bg-[#facc15] transition-[width] duration-500" :style="{ width: `${active.status.progress * 100}%` }" />
+      <span class="min-w-0 truncate text-fg-3">{{ line.text }}</span>
+      <span v-if="line.state" class="shrink-0 text-warn">{{ line.state }}</span>
+      <span v-if="chip.tone === 'working'" class="relative h-0.5 w-16 shrink-0 rounded-[1px] bg-hairline">
+        <span class="absolute inset-y-0 left-0 rounded-[1px] bg-warn-fill transition-[width] duration-500" :style="{ width: `${active.status.progress * 100}%` }" />
       </span>
     </div>
     <div
       v-else
       role="status"
-      class="flex h-[26px] shrink-0 items-center gap-[7px] rounded-full bg-[#141414] pr-2.5 pl-2 text-xs"
+      class="flex h-[26px] shrink-0 items-center gap-[7px] rounded-full bg-well pr-2.5 pl-2 text-xs"
     >
       <PlayerSpinner v-if="chip.tone === 'working'" />
-      <span v-else class="size-[7px] rounded-full" :class="chip.tone === 'failed' ? 'bg-[#f87171]' : 'bg-[#737373]'" />
+      <span v-else class="size-[7px] rounded-full" :class="chip.tone === 'failed' ? 'bg-bad' : 'bg-fg-4'" />
       <span class="font-semibold">{{ active.targetLabel }}</span>
-      <span class="tabular-nums" :class="chip.tone === 'working' ? 'text-[#facc15]' : chip.tone === 'failed' ? 'text-[#f87171]' : 'text-[#a3a3a3]'">{{ chip.text }}</span>
+      <span class="tabular-nums" :class="chip.tone === 'working' ? 'text-warn' : chip.tone === 'failed' ? 'text-bad' : 'text-fg-3'">{{ chip.text }}</span>
     </div>
   </template>
   <button
     v-else-if="noAgent"
     type="button"
     class="flex shrink-0 items-center gap-[7px] text-xs"
-    :class="variant === 'chip' ? 'h-[26px] rounded-full bg-[#141414] pr-2.5 pl-2' : 'h-7 rounded-chrome px-2 text-[#a3a3a3] hover:bg-[#141414] hover:text-[#fafafa]'"
+    :class="variant === 'chip' ? 'h-[26px] rounded-full bg-well pr-2.5 pl-2' : 'h-7 rounded-chrome px-2 text-fg-3 hover:bg-well hover:text-fg'"
     @click="emit('pick')"
   >
-    <span class="size-[7px] rounded-full bg-[#facc15]" />
+    <span class="size-[7px] rounded-full bg-warn-fill" />
     No agent
   </button>
 </template>

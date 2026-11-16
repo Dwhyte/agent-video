@@ -36,22 +36,22 @@ onMounted(() => {
 
 <template>
   <StudioUploadProvider>
-    <div class="dark flex min-h-svh bg-[#0a0a0a] text-[#fafafa]">
+    <div class="flex min-h-svh bg-page text-fg">
       <AppRail />
       <div class="flex min-w-0 flex-1 flex-col">
         <header
           v-if="draft.visible"
-          class="flex h-11 shrink-0 items-center gap-2 border-b border-[#1a1a1a] bg-[#0a0a0a] px-5"
+          class="flex h-11 shrink-0 items-center gap-2 border-b border-subtle bg-page px-5"
         >
           <button
             type="button"
-            class="text-sm font-semibold text-[#fafafa]"
+            class="text-sm font-semibold text-fg"
             @click="leaveDraft"
           >
             Projects
           </button>
-          <span class="text-sm text-[#737373]">/</span>
-          <span class="min-w-0 truncate text-sm font-semibold text-[#fafafa]">
+          <span class="text-sm text-fg-4">/</span>
+          <span class="min-w-0 truncate text-sm font-semibold text-fg">
             {{ draft.name }}
           </span>
         </header>

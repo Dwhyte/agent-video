@@ -75,8 +75,8 @@ const fieldClass = computed(() => {
   const phonePadding = props.saving ? "ps-3.5 pe-9" : "px-3.5";
 
   return props.desktop
-    ? `project-settings-field h-[34px] border-0 bg-transparent ${padding} text-sm text-[#fafafa] ring-0`
-    : `project-settings-field h-12 border-0 bg-[#141414] ${phonePadding} text-base text-[#fafafa] ring-0`;
+    ? `project-settings-field h-[34px] border-0 bg-transparent ${padding} text-sm text-fg ring-0`
+    : `project-settings-field h-12 border-0 bg-well ${phonePadding} text-base text-fg ring-0`;
 });
 </script>
 
@@ -88,11 +88,11 @@ const fieldClass = computed(() => {
           <div class="flex items-end gap-4">
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <h2 class="font-semibold">Agent</h2>
-              <p class="text-xs text-pretty text-[#a3a3a3]">{{ agentDescription }}</p>
+              <p class="text-xs text-pretty text-fg-3">{{ agentDescription }}</p>
             </div>
             <NuxtLink
               :to="connectionsTo"
-              class="flex shrink-0 items-center gap-1 text-xs text-[#a3a3a3] no-underline hover:text-[#fafafa]"
+              class="flex shrink-0 items-center gap-1 text-xs text-fg-3 no-underline hover:text-fg"
             >
               Agent connections
               <UIcon name="i-lucide-arrow-up-right" class="size-3" />
@@ -108,35 +108,35 @@ const fieldClass = computed(() => {
                 class="relative flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] p-3.5 text-start"
                 :class="
                   connection.id === currentId
-                    ? 'bg-[#141414] shadow-[inset_0_0_0_1.5px_#fafafa]'
-                    : 'bg-transparent shadow-[inset_0_0_0_1px_#222222] hover:shadow-[inset_0_0_0_1px_#525252]'
+                    ? 'bg-well shadow-[inset_0_0_0_1.5px_var(--av-fg)]'
+                    : 'bg-transparent shadow-[inset_0_0_0_1px_var(--av-line)] hover:shadow-[inset_0_0_0_1px_var(--av-fg-5)]'
                 "
                 @click="emit('pick', connection.id)"
               >
-                <span class="flex size-8 items-center justify-center rounded-[9px] bg-[#fafafa]">
+                <span class="flex size-8 items-center justify-center rounded-[9px] bg-fg">
                   <AgentMark :kind="connection.kind" size="row" surface="light" />
                 </span>
                 <span
                   v-if="connection.id === currentId"
-                  class="absolute top-3 right-3 flex size-[18px] items-center justify-center rounded-[9px] bg-[#fafafa] text-[#0a0a0a]"
+                  class="absolute top-3 right-3 flex size-[18px] items-center justify-center rounded-[9px] bg-fg text-page"
                 >
                   <UIcon name="i-lucide-check" class="size-3" />
                 </span>
                 <span class="flex flex-col leading-snug">
                   <span class="font-medium">{{ connection.name }}</span>
-                  <span class="text-pretty text-xs text-[#737373]">{{ agentMade(review, connection.id) }}</span>
+                  <span class="text-pretty text-xs text-fg-4">{{ agentMade(review, connection.id) }}</span>
                 </span>
               </button>
               <NuxtLink
                 :to="connectionsTo"
-                class="flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] border border-dashed border-[#2e2e2e] p-3.5 text-[#d4d4d4] no-underline hover:border-[#525252] hover:bg-[#121212] hover:text-[#fafafa]"
+                class="flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] border border-dashed border-line-2 p-3.5 text-fg-2 no-underline hover:border-fg-5 hover:bg-raised hover:text-fg"
               >
-                <span class="flex size-8 items-center justify-center rounded-[9px] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333333]">
+                <span class="flex size-8 items-center justify-center rounded-[9px] text-fg-3 shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
                   <UIcon name="i-lucide-plus" class="size-4" />
                 </span>
                 <span class="flex flex-col leading-snug">
                   <span class="font-medium">Connect agent</span>
-                  <span class="text-xs text-[#737373]">Add another</span>
+                  <span class="text-xs text-fg-4">Add another</span>
                 </span>
               </NuxtLink>
             </template>
@@ -145,17 +145,17 @@ const fieldClass = computed(() => {
               v-for="agent in catalog"
               :key="agent.kind"
               :to="connectionsTo"
-              class="relative flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] bg-transparent p-3.5 no-underline shadow-[inset_0_0_0_1px_#222222] hover:shadow-[inset_0_0_0_1px_#525252]"
+              class="relative flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] bg-transparent p-3.5 no-underline shadow-[inset_0_0_0_1px_var(--av-line)] hover:shadow-[inset_0_0_0_1px_var(--av-fg-5)]"
             >
-              <span class="flex size-8 items-center justify-center rounded-[9px] bg-[#fafafa]">
+              <span class="flex size-8 items-center justify-center rounded-[9px] bg-fg">
                 <AgentMark :kind="agent.kind" size="row" surface="light" class="opacity-55" />
               </span>
-              <span class="absolute top-3 right-3 flex h-6 items-center rounded-[7px] bg-[#262626] px-2.5 text-xs font-medium text-[#fafafa]">
+              <span class="absolute top-3 right-3 flex h-6 items-center rounded-[7px] bg-line px-2.5 text-xs font-medium text-fg">
                 Connect
               </span>
               <span class="flex flex-col leading-snug">
-                <span class="font-medium text-[#fafafa]">{{ agent.name }}</span>
-                <span class="text-xs text-[#737373]">Not connected</span>
+                <span class="font-medium text-fg">{{ agent.name }}</span>
+                <span class="text-xs text-fg-4">Not connected</span>
               </span>
             </NuxtLink>
             </template>
@@ -165,19 +165,19 @@ const fieldClass = computed(() => {
         <div class="flex flex-col gap-3 md:hidden">
           <div>
             <h2 class="font-semibold">Agent</h2>
-            <p class="text-[13px] text-pretty text-[#a3a3a3]">{{ phoneAgentDescription }}</p>
+            <p class="text-[13px] text-pretty text-fg-3">{{ phoneAgentDescription }}</p>
           </div>
           <div v-if="current" class="flex items-center gap-3">
             <AgentMark :kind="current.kind" size="header" />
             <span class="min-w-0 flex-1 leading-snug">
               <span class="block font-medium">{{ current.name }}</span>
-              <span class="block text-[13px] text-[#737373]">{{ agentMade(review, current.id) }}</span>
+              <span class="block text-[13px] text-fg-4">{{ agentMade(review, current.id) }}</span>
             </span>
             <UButton
               type="button"
               color="neutral"
               variant="solid"
-              class="project-settings-change h-9 bg-[#262626] px-3.5 text-sm font-medium"
+              class="project-settings-change h-9 bg-line px-3.5 text-sm font-medium"
               @click="emit('change')"
             >
               Change
@@ -188,39 +188,39 @@ const fieldClass = computed(() => {
               <span
                 v-for="connection in review.connections.slice(0, 3)"
                 :key="connection.id"
-                class="flex size-8 items-center justify-center rounded-[9px] bg-[#fafafa] ring-2 ring-[#0a0a0a]"
+                class="flex size-8 items-center justify-center rounded-[9px] bg-fg ring-2 ring-page"
               >
                 <AgentMark :kind="connection.kind" size="row" surface="light" />
               </span>
             </span>
             <span class="min-w-0 flex-1 leading-snug">
               <span class="block font-medium">Choose an agent</span>
-              <span class="block text-[13px] text-[#737373]">{{ phoneNullDetail }}</span>
+              <span class="block text-[13px] text-fg-4">{{ phoneNullDetail }}</span>
             </span>
-            <span class="project-settings-change flex h-9 items-center bg-[#262626] px-3.5 text-sm font-medium text-[#fafafa]">Choose</span>
+            <span class="project-settings-change flex h-9 items-center bg-line px-3.5 text-sm font-medium text-fg">Choose</span>
           </button>
           <button
             v-else
             type="button"
-            class="flex items-center gap-3 rounded-[12px] border border-dashed border-[#2e2e2e] px-3.5 py-3 text-start"
+            class="flex items-center gap-3 rounded-[12px] border border-dashed border-line-2 px-3.5 py-3 text-start"
             @click="emit('change')"
           >
-            <span class="flex size-8 items-center justify-center rounded-[9px] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333333]">
+            <span class="flex size-8 items-center justify-center rounded-[9px] text-fg-3 shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
               <UIcon name="i-lucide-plus" class="size-4" />
             </span>
             <span class="min-w-0 flex-1 leading-snug">
               <span class="block font-medium">Connect an agent</span>
-              <span class="block text-[13px] text-[#737373]">None connected yet</span>
+              <span class="block text-[13px] text-fg-4">None connected yet</span>
             </span>
           </button>
-          <NuxtLink :to="connectionsTo" class="flex items-center gap-1.5 text-[13px] text-[#6a78ff] no-underline">
+          <NuxtLink :to="connectionsTo" class="flex items-center gap-1.5 text-[13px] text-link no-underline">
             <UIcon name="i-lucide-plug" class="size-3.5" />
-            <span class="underline decoration-[#6a78ff]/40 underline-offset-[3px]">Manage agent connections</span>
+            <span class="underline decoration-link/40 underline-offset-[3px]">Manage agent connections</span>
           </NuxtLink>
         </div>
       </section>
 
-      <label class="flex flex-col gap-2 border-t border-[#1a1a1a] pt-5 md:gap-2.5">
+      <label class="flex flex-col gap-2 border-t border-subtle pt-5 md:gap-2.5">
         <span class="font-semibold">{{ desktop ? "Name" : "Project name" }}</span>
         <UInput
           :model-value="name"
@@ -235,7 +235,7 @@ const fieldClass = computed(() => {
             root: 'bg-transparent',
             base: fieldClass,
             trailing: 'pe-2.5',
-            trailingIcon: 'size-4 animate-spin text-[#a3a3a3]',
+            trailingIcon: 'size-4 animate-spin text-fg-3',
           }"
           @update:model-value="emit('update:name', String($event ?? ''))"
           @blur="emit('rename')"
@@ -243,10 +243,10 @@ const fieldClass = computed(() => {
         />
       </label>
 
-      <section class="flex flex-col gap-3 border-t border-[#1a1a1a] pt-5 md:flex-row md:items-center md:gap-3">
+      <section class="flex flex-col gap-3 border-t border-subtle pt-5 md:flex-row md:items-center md:gap-3">
         <div class="min-w-0 flex-1">
           <h2 class="font-semibold">Delete project</h2>
-          <p class="text-[13px] text-[#a3a3a3] md:text-xs">{{ deleteDescription }}</p>
+          <p class="text-[13px] text-fg-3 md:text-xs">{{ deleteDescription }}</p>
         </div>
         <UButton
           type="button"
@@ -267,7 +267,7 @@ const fieldClass = computed(() => {
 <style>
 input.project-settings-field {
   border-radius: 12px !important;
-  box-shadow: inset 0 0 0 1px #2a2a2a !important;
+  box-shadow: inset 0 0 0 1px var(--av-line-2) !important;
   outline: none !important;
 }
 
@@ -293,7 +293,7 @@ button.project-settings-delete {
 @media (min-width: 768px) {
   input.project-settings-field {
     border-radius: 8px !important;
-    box-shadow: inset 0 0 0 1px #262626 !important;
+    box-shadow: inset 0 0 0 1px var(--av-line) !important;
   }
 
   input.project-settings-field:focus,

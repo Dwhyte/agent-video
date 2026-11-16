@@ -4,7 +4,7 @@ import { useProjectDraftStore, type DraftAsset } from "~/stores/projectDraft";
 const draft = useProjectDraftStore();
 
 const trayUi = {
-  content: "dark bg-elevated text-default",
+  content: "bg-elevated text-default",
 };
 
 const confirmOpen = ref(false);
@@ -124,7 +124,7 @@ onUnmounted(() => {
       <template #content>
         <div
           ref="trayContent"
-          class="dark flex max-h-[50vh] flex-col border-t border-default bg-elevated text-default"
+          class="flex max-h-[50vh] flex-col border-t border-default bg-elevated text-default"
         >
           <div class="flex h-[46px] items-center gap-3.5 px-5">
             <p class="min-w-0 truncate text-[13px] font-semibold text-highlighted">
@@ -231,7 +231,7 @@ onUnmounted(() => {
 
     <div
       v-if="toastVisible"
-      class="dark fixed right-6 bottom-6 z-[80] flex w-[min(420px,calc(100vw-2rem))] items-center gap-3 rounded-control bg-elevated px-3.5 py-2.5 text-default shadow-[0_16px_40px_rgba(0,0,0,0.45)] ring ring-default"
+      class="fixed right-6 bottom-6 z-[80] flex w-[min(420px,calc(100vw-2rem))] items-center gap-3 rounded-control bg-elevated px-3.5 py-2.5 text-default shadow-[0_16px_40px_rgba(0,0,0,0.45)] ring ring-default"
     >
       <UIcon name="i-lucide-upload" class="size-4 shrink-0 text-muted" />
       <span class="min-w-0 flex-1 truncate text-sm text-muted">{{ toastLabel }}</span>
@@ -303,7 +303,7 @@ onUnmounted(() => {
 
 .dark .tray-row:hover,
 .dark .tray-row.is-active {
-  border-color: #1a1a1a;
+  border-color: var(--av-subtle);
   background-color: #1b1b22;
 }
 

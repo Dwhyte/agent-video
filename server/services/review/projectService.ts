@@ -24,6 +24,11 @@ async function previewUrl(take: {
   return null
 }
 
+/** The prompt the user pastes into an MCP agent to start a round. */
+export function reviewHandoffPrompt(batchId: string): string {
+  return `Use the Evie MCP connection to call get_review_batch with review_batch_id ${batchId}. Process every note, report progress and replies, then upload and link the finished render.`
+}
+
 export async function createReviewProject(userId: string, name: string, agentConnectionId?: string | null) {
   if (!name.trim() || name.trim().length > 255) throw new ServiceError('BAD_USER_INPUT', 'Enter a project name of up to 255 characters.')
   return reviewTransaction(userId, async tx => {
@@ -160,7 +165,7 @@ export async function projectReview(userId: string, projectId: string) {
       delivery: deliveredDetail.get(batch.id) ?? null,
       notes: checks.filter(check => check.reviewBatchId === batch.id),
       handoffPrompt: batch.deliveryMode === 'mcp' && ['queued','working'].includes(batch.status)
-        ? `Use the Evie MCP connection to call get_review_batch with review_batch_id ${batch.id}. Process every note, report progress and replies, then upload and link the finished render.` : null,
+        ? reviewHandoffPrompt(batch.id) : null,
     })),
   }
 }

@@ -43,12 +43,12 @@ const steps = computed(() => [
           v-for="step in steps"
           :key="step.label"
           class="flex items-center gap-[9px] text-[13px]"
-          :class="step.done ? 'text-[#a3a3a3]' : step.active ? 'text-[#fafafa]' : 'text-[#525252]'"
+          :class="step.done ? 'text-fg-3' : step.active ? 'text-fg' : 'text-fg-5'"
         >
           <UIcon
             :name="step.done ? 'i-lucide-circle-check' : step.active ? 'i-lucide-circle-dot' : 'i-lucide-circle'"
             class="size-3.5"
-            :class="step.done ? 'text-[#4ade80]' : step.active ? 'text-[#6a78ff]' : 'text-[#404040]'"
+            :class="step.done ? 'text-ok' : step.active ? 'text-link' : 'text-fg-6'"
           />
           {{ step.label }}
         </span>

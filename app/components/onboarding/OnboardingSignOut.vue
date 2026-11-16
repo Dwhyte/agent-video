@@ -22,7 +22,7 @@ async function leave(): Promise<void> {
             variant="solid"
             :loading="isPending"
             :disabled="isPending"
-            class="min-h-11 rounded-control px-3 text-[13px] bg-[#262626] text-[#fafafa] hover:bg-[#333333] active:bg-[#333333] disabled:bg-[#262626]"
+            class="min-h-11 rounded-control px-3 text-[13px] bg-line text-fg hover:bg-line-strong active:bg-line-strong disabled:bg-line"
             :ui="{ leadingIcon: 'size-4' }"
             @click="leave"
         />

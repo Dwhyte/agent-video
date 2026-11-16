@@ -47,23 +47,23 @@ const howItWorks = computed(() => [
     <section v-if="needsAgent" class="flex flex-col gap-3">
       <div class="flex flex-col gap-0.5">
         <h2 class="text-[13px] font-semibold">Who gets your notes?</h2>
-        <p class="text-xs text-[#737373]">Pick one now or after you've written them.</p>
+        <p class="text-xs text-fg-4">Pick one now or after you've written them.</p>
       </div>
       <div
         v-for="connection in connections"
         :key="connection.id"
-        class="flex items-center gap-3 rounded-[12px] bg-[#141414] py-2.5 pr-2.5 pl-3 shadow-[inset_0_0_0_1px_#262626]"
+        class="flex items-center gap-3 rounded-[12px] bg-well py-2.5 pr-2.5 pl-3 shadow-[inset_0_0_0_1px_var(--av-line)]"
       >
-        <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[#fafafa]">
+        <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-fg">
           <AgentMark :kind="connection.kind" size="well" surface="light" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
           <span class="truncate text-[13px] font-semibold">{{ connection.name }}</span>
-          <span class="truncate text-xs text-[#737373]">{{ connectionPlatform(connection.kind) }} · Connected</span>
+          <span class="truncate text-xs text-fg-4">{{ connectionPlatform(connection.kind) }} · Connected</span>
         </span>
         <button
           type="button"
-          class="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#fafafa] px-3.5 text-xs font-semibold text-[#0a0a0a] transition-colors hover:bg-[#e5e5e5] disabled:opacity-60"
+          class="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-fg px-3.5 text-xs font-semibold text-page transition-colors hover:bg-fg-soft disabled:opacity-60"
           :disabled="picking !== null"
           @click="emit('pick', connection.id)"
         >
@@ -73,7 +73,7 @@ const howItWorks = computed(() => [
       </div>
       <NuxtLink
         :to="connectionsTo"
-        class="flex min-h-11 items-center gap-2 self-start text-xs text-[#a3a3a3] no-underline hover:text-[#fafafa] lg:min-h-0"
+        class="flex min-h-11 items-center gap-2 self-start text-xs text-fg-3 no-underline hover:text-fg lg:min-h-0"
       >
         <UIcon name="i-lucide-plus" class="size-3.5" />
         {{ connections.length ? "Connect another agent" : "Connect an agent" }}
@@ -82,16 +82,16 @@ const howItWorks = computed(() => [
 
     <!-- Notes written before an agent is picked stay right here. -->
     <section v-if="queue.length && needsAgent" class="flex flex-col gap-2">
-      <h3 class="text-xs font-semibold text-[#a3a3a3]">{{ notesLabel }}</h3>
+      <h3 class="text-xs font-semibold text-fg-3">{{ notesLabel }}</h3>
       <div class="flex flex-col gap-1.5">
         <div
           v-for="note in queue"
           :key="note.id"
-          class="flex items-start gap-3 rounded-[10px] bg-[#1a1a1a] py-2.5 pr-1 pl-3"
+          class="flex items-start gap-3 rounded-[10px] bg-subtle py-2.5 pr-1 pl-3"
         >
           <button
             type="button"
-            class="w-8 shrink-0 pt-px text-left text-xs text-[#737373] tabular-nums hover:text-[#fafafa]"
+            class="w-8 shrink-0 pt-px text-left text-xs text-fg-4 tabular-nums hover:text-fg"
             @click="emit('seek', note.timeSeconds)"
           >
             {{ formatTimestamp(note.timeSeconds) }}
@@ -101,7 +101,7 @@ const howItWorks = computed(() => [
             type="button"
             aria-label="Remove note"
             :disabled="removing === note.id"
-            class="-my-2 flex size-9 shrink-0 items-center justify-center text-[#737373] hover:text-[#fafafa]"
+            class="-my-2 flex size-9 shrink-0 items-center justify-center text-fg-4 hover:text-fg"
             @click="emit('remove', note.id)"
           >
             <UIcon name="i-lucide-x" class="size-3" />
@@ -113,7 +113,7 @@ const howItWorks = computed(() => [
     <section v-else-if="!queue.length" class="flex flex-col gap-3">
       <div class="flex flex-col gap-1">
         <h2 class="text-[15px] font-semibold">Leave notes on {{ onLabel }}</h2>
-        <p class="text-[13px] leading-[1.5] text-pretty text-[#a3a3a3]">
+        <p class="text-[13px] leading-[1.5] text-pretty text-fg-3">
           Pause where something should change and type it. Your agent gets them all at once.
         </p>
       </div>
@@ -121,12 +121,12 @@ const howItWorks = computed(() => [
         <div
           v-for="row in howItWorks"
           :key="row.title"
-          class="flex gap-3 border-t border-[#1f1f1f] py-2.5"
+          class="flex gap-3 border-t border-hairline py-2.5"
         >
-          <UIcon :name="row.icon" class="mt-0.5 size-3.5 shrink-0 text-[#737373]" />
+          <UIcon :name="row.icon" class="mt-0.5 size-3.5 shrink-0 text-fg-4" />
           <span class="flex flex-col leading-[1.4]">
             <span class="text-[13px]">{{ row.title }}</span>
-            <span class="text-xs text-[#737373]">{{ row.sub }}</span>
+            <span class="text-xs text-fg-4">{{ row.sub }}</span>
           </span>
         </div>
       </div>

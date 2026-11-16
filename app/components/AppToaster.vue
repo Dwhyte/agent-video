@@ -11,7 +11,7 @@ const { message, visible } = useSnackbar();
         class="absolute inset-x-0 top-3 flex justify-center"
       >
         <p
-          class="flex h-9 max-w-[calc(100%-2rem)] items-center rounded-chrome bg-[#333] px-6 text-sm font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+          class="flex h-9 max-w-[calc(100%-2rem)] items-center rounded-chrome bg-line-strong px-6 text-sm font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
         >
           <span class="truncate">{{ message }}</span>
         </p>

@@ -89,7 +89,7 @@ const tabClass = "size-11 rounded-full! p-0";
       >
         <span
           class="flex size-7 items-center justify-center rounded-full bg-accented text-xs font-semibold text-default"
-          :class="accountActive ? 'ring-2 ring-[#fafafa]' : undefined"
+          :class="accountActive ? 'ring-2 ring-fg' : undefined"
         >
           {{ initial }}
         </span>

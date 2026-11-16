@@ -8,7 +8,7 @@ const draft = useProjectDraftStore();
 const drawerUi = {
   overlay: "bg-black/55",
   content:
-    "dark z-[80] !flex !w-[520px] !max-w-[calc(100vw-1.5rem)] !flex-col !bg-[#141414] !text-[#fafafa]",
+    "z-[80] !flex !w-[520px] !max-w-[calc(100vw-1.5rem)] !flex-col !bg-well !text-fg",
 };
 
 const videos = computed(() =>
@@ -88,7 +88,7 @@ function durationLabel(seconds: number | null): string {
     @after:leave="draft.finishPickExit()"
   >
     <template #content>
-      <div class="dark flex h-full min-h-0 w-full flex-col bg-[#141414] text-[#fafafa]">
+      <div class="flex h-full min-h-0 w-full flex-col bg-well text-fg">
         <div class="flex flex-col gap-1 px-5 pt-5 pb-3">
           <p class="text-xs text-dimmed">{{ stepLabel }}</p>
           <h2 class="text-[22px] font-semibold tracking-tight text-highlighted">

@@ -30,9 +30,9 @@ usePageTopBar({ kind: "player" });
     :workspace="workspace"
   />
   <div v-else class="flex h-svh flex-col items-center justify-center gap-3 px-6 text-center">
-    <p class="text-sm text-[#a3a3a3]">
+    <p class="text-sm text-fg-3">
       {{ error && isNotFoundError(error) ? "This version was not found." : error ? "Something went wrong loading this version." : "Loading" }}
     </p>
-    <NuxtLink v-if="error" :to="workspaceHome(workspace)" class="text-sm font-medium text-[#fafafa]">Back to projects</NuxtLink>
+    <NuxtLink v-if="error" :to="workspaceHome(workspace)" class="text-sm font-medium text-fg">Back to projects</NuxtLink>
   </div>
 </template>

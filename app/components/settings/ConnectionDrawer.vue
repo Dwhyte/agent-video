@@ -221,29 +221,29 @@ onScopeDispose(() => {
     :ui="{
       overlay: 'bg-black/55',
       content: desktop
-        ? 'settings-drawer bg-[#111111]! ring-0 shadow-[inset_0_0_0_1px_#222222,-24px_0_60px_rgba(0,0,0,0.5)]'
-        : 'settings-tall-sheet bg-[#141414]! ring-0',
+        ? 'settings-drawer bg-panel! ring-0 shadow-[inset_0_0_0_1px_var(--av-line),-24px_0_60px_rgba(0,0,0,0.5)]'
+        : 'settings-tall-sheet bg-well! ring-0',
       container: 'flex h-full min-h-0 w-full flex-col gap-0 overflow-hidden p-0',
-      header: 'shrink-0 items-center gap-3 border-0 px-4 pt-1 pb-0 md:border-b md:border-[#1c1c1c] md:px-5 md:pt-5 md:pb-4',
+      header: 'shrink-0 items-center gap-3 border-0 px-4 pt-1 pb-0 md:border-b md:border-hairline md:px-5 md:pt-5 md:pb-4',
       body: 'flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-4 [scrollbar-width:none] md:gap-6 md:px-5 md:py-5',
-      footer: 'flex-row! shrink-0 items-center gap-2 border-0 px-4 pt-4 pb-[34px] md:border-t md:border-[#1c1c1c] md:px-5 md:py-4',
+      footer: 'flex-row! shrink-0 items-center gap-2 border-0 px-4 pt-4 pb-[34px] md:border-t md:border-hairline md:px-5 md:py-4',
     }"
   >
     <template #header>
         <header class="flex min-w-0 flex-1 items-center gap-3">
           <span
             v-if="phase !== 'form'"
-            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#fafafa] md:size-8 md:rounded-[9px]"
+            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fg md:size-8 md:rounded-[9px]"
           >
             <AgentMark :kind="shownKind" :size="desktop ? 'well' : 'row'" surface="light" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[17px] leading-snug font-semibold md:text-[15px]">{{ heading }}</span>
-            <span class="block text-[13px] text-pretty text-[#737373] md:text-xs">{{ subtitle }}</span>
+            <span class="block text-[13px] text-pretty text-fg-4 md:text-xs">{{ subtitle }}</span>
           </span>
           <button
             type="button"
-            class="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#262626] text-[#fafafa] md:size-7 md:rounded-[8px] md:bg-[#1f1f1f] md:text-[#a3a3a3] md:hover:bg-[#262626] md:hover:text-[#fafafa]"
+            class="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-line text-fg md:size-7 md:rounded-[8px] md:bg-hairline md:text-fg-3 md:hover:bg-line md:hover:text-fg"
             aria-label="Close"
             @click="open = false"
           >
@@ -254,23 +254,23 @@ onScopeDispose(() => {
     <template #body>
           <template v-if="phase === 'form'">
             <div class="flex flex-col gap-2">
-              <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Agent</span>
+              <span class="text-[13px] font-semibold text-fg-3 md:text-xs">Agent</span>
               <div class="flex flex-col gap-2 md:hidden">
                 <button
                   v-for="option in options"
                   :key="option.id"
                   type="button"
                   class="flex min-h-14 items-center gap-3 rounded-[12px] py-0 pr-3.5 pl-3 text-left"
-                  :class="kind === option.id ? 'shadow-[inset_0_0_0_2px_#6a78ff]' : 'shadow-[inset_0_0_0_1px_#222222]'"
+                  :class="kind === option.id ? 'shadow-[inset_0_0_0_2px_var(--av-link)]' : 'shadow-[inset_0_0_0_1px_var(--av-line)]'"
                   :style="locked && kind !== option.id ? { opacity: 0.35 } : undefined"
                   :aria-pressed="kind === option.id"
                   @click="selectKind(option.id)"
                 >
-                  <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[#fafafa]">
+                  <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-fg">
                     <AgentMark :kind="option.id" size="well" surface="light" />
                   </span>
                   <span class="min-w-0 flex-1 font-medium">{{ option.label }}</span>
-                  <span class="text-[13px] text-[#737373]">{{ methodLabel(option.id) }}</span>
+                  <span class="text-[13px] text-fg-4">{{ methodLabel(option.id) }}</span>
                 </button>
               </div>
               <div class="hidden grid-cols-3 gap-2 md:grid">
@@ -280,27 +280,27 @@ onScopeDispose(() => {
                   type="button"
                   class="flex min-h-24 flex-col justify-between gap-3 rounded-[12px] p-3 text-left"
                   :class="[
-                    kind === option.id ? 'shadow-[inset_0_0_0_2px_#6a78ff]' : 'shadow-[inset_0_0_0_1px_#222222]',
+                    kind === option.id ? 'shadow-[inset_0_0_0_2px_var(--av-link)]' : 'shadow-[inset_0_0_0_1px_var(--av-line)]',
                     locked ? 'cursor-default' : 'cursor-pointer',
                   ]"
                   :style="locked && kind !== option.id ? { opacity: 0.35 } : undefined"
                   :aria-pressed="kind === option.id"
                   @click="selectKind(option.id)"
                 >
-                  <span class="flex size-7 items-center justify-center rounded-[8px] bg-[#fafafa]">
+                  <span class="flex size-7 items-center justify-center rounded-[8px] bg-fg">
                     <AgentMark :kind="option.id" size="tile" surface="light" />
                   </span>
                   <span class="leading-snug">
                     <span class="block font-medium">{{ option.label }}</span>
-                    <span class="block text-xs text-[#737373]">{{ methodLabel(option.id) }}</span>
+                    <span class="block text-xs text-fg-4">{{ methodLabel(option.id) }}</span>
                   </span>
                 </button>
               </div>
             </div>
             <label class="flex flex-col gap-1.5">
               <span class="flex items-baseline">
-                <span class="flex-1 text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Name</span>
-                <span class="text-xs text-[#525252]">Optional</span>
+                <span class="flex-1 text-[13px] font-semibold text-fg-3 md:text-xs">Name</span>
+                <span class="text-xs text-fg-5">Optional</span>
               </span>
               <input
                 v-model="draftName"
@@ -311,8 +311,8 @@ onScopeDispose(() => {
             </label>
             <label class="flex flex-col gap-1.5">
               <span class="flex items-baseline">
-                <span class="flex-1 text-[13px] font-semibold text-[#a3a3a3] md:text-xs">Note</span>
-                <span class="text-xs text-[#525252]">Optional</span>
+                <span class="flex-1 text-[13px] font-semibold text-fg-3 md:text-xs">Note</span>
+                <span class="text-xs text-fg-5">Optional</span>
               </span>
               <textarea
                 v-model="draftNote"
@@ -323,25 +323,25 @@ onScopeDispose(() => {
             </label>
           </template>
           <template v-else>
-            <p v-if="infoNote" class="flex gap-2 text-[13px] leading-normal text-[#facc15] md:text-xs">
+            <p v-if="infoNote" class="flex gap-2 text-[13px] leading-normal text-warn md:text-xs">
               <UIcon name="i-lucide-info" class="mt-px size-[15px] shrink-0 md:size-3.5" />
               <span class="text-pretty">{{ infoNote }}</span>
             </p>
             <div class="flex flex-col">
-              <div v-for="(step, index) in steps" :key="step" class="flex gap-3.5 border-t border-[#1f1f1f] py-3 md:border-[#1a1a1a]">
-                <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-[#a3a3a3] shadow-[inset_0_0_0_1px_#333333] md:size-[22px] md:text-[11px]">
+              <div v-for="(step, index) in steps" :key="step" class="flex gap-3.5 border-t border-hairline py-3 md:border-subtle">
+                <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-fg-3 shadow-[inset_0_0_0_1px_var(--av-line-strong)] md:size-[22px] md:text-[11px]">
                   {{ index + 1 }}
                 </span>
-                <span class="text-pretty text-[#d4d4d4]">{{ step }}</span>
+                <span class="text-pretty text-fg-2">{{ step }}</span>
               </div>
-              <div class="border-t border-[#1f1f1f] md:border-[#1a1a1a]" />
+              <div class="border-t border-hairline md:border-subtle" />
             </div>
             <div class="flex flex-col gap-1.5">
-              <span class="text-[13px] font-semibold text-[#a3a3a3] md:text-xs">{{ codeLabel }}</span>
-              <pre class="rounded-[12px] bg-[#0a0a0a] px-3.5 py-3 font-mono text-xs leading-[1.7] whitespace-pre-wrap break-all text-[#d4d4d4] shadow-[inset_0_0_0_1px_#222222] md:rounded-[10px]">{{ codeText }}</pre>
+              <span class="text-[13px] font-semibold text-fg-3 md:text-xs">{{ codeLabel }}</span>
+              <pre class="rounded-[12px] bg-page px-3.5 py-3 font-mono text-xs leading-[1.7] whitespace-pre-wrap break-all text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line)] md:rounded-[10px]">{{ codeText }}</pre>
             </div>
           </template>
-          <p v-if="error" class="text-[13px] text-[#f87171]">{{ error }}</p>
+          <p v-if="error" class="text-[13px] text-bad">{{ error }}</p>
     </template>
     <template #footer>
           <button
@@ -384,8 +384,8 @@ onScopeDispose(() => {
   height: auto !important;
   max-height: none !important;
   border-radius: 24px 24px 0 0 !important;
-  background: #141414 !important;
-  box-shadow: 0 -1px 0 #2e2e2e !important;
+  background: var(--av-well) !important;
+  box-shadow: 0 -1px 0 var(--av-line-2) !important;
 }
 
 .settings-tall-sheet::before {
@@ -395,7 +395,7 @@ onScopeDispose(() => {
   height: 5px;
   margin: 8px auto 0;
   border-radius: 3px;
-  background: #404040;
+  background: var(--av-fg-6);
   flex: none;
 }
 
@@ -405,13 +405,13 @@ onScopeDispose(() => {
   border: 0;
   border-radius: 10px !important;
   background: transparent;
-  color: #fafafa;
-  box-shadow: inset 0 0 0 1px #262626 !important;
+  color: var(--av-fg);
+  box-shadow: inset 0 0 0 1px var(--av-line) !important;
   outline: none !important;
 }
 
 .settings-panel-field::placeholder {
-  color: #525252;
+  color: var(--av-fg-5);
 }
 
 .settings-panel-field:focus,
@@ -428,12 +428,12 @@ onScopeDispose(() => {
 button.settings-panel-primary {
   border: 0;
   border-radius: 12px !important;
-  background: #fafafa;
-  color: #0a0a0a;
+  background: var(--av-fg);
+  color: var(--av-page);
 }
 
 button.settings-panel-primary:hover {
-  background: #ffffff;
+  background: var(--av-fg-max);
 }
 
 button.settings-panel-primary:disabled {
@@ -449,11 +449,11 @@ button.settings-panel-primary:disabled {
 button.settings-panel-quiet {
   border: 0;
   border-radius: 9px !important;
-  background: #262626;
-  color: #fafafa;
+  background: var(--av-line);
+  color: var(--av-fg);
 }
 
 button.settings-panel-quiet:hover {
-  background: #2e2e2e;
+  background: var(--av-line-2);
 }
 </style>

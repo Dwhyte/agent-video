@@ -168,7 +168,7 @@ watch(
 <template>
   <section
     v-if="desktop"
-    class="relative flex min-h-0 flex-none flex-col border-l border-[#1c1c1c]"
+    class="relative flex min-h-0 flex-none flex-col border-l border-hairline"
     :class="resizing ? 'select-none' : ''"
     :style="{ width: `${shownWidth}px` }"
   >
@@ -188,7 +188,7 @@ watch(
     >
       <span
         class="h-9 w-1 rounded-full transition-colors duration-200"
-        :class="resizing ? 'bg-[#0011ff]' : 'bg-[#333333] group-hover:bg-[#525252] group-focus-visible:bg-[#0011ff]'"
+        :class="resizing ? 'bg-[#0011ff]' : 'bg-line-strong group-hover:bg-fg-5 group-focus-visible:bg-[#0011ff]'"
       />
     </div>
     <slot name="thread" />
@@ -208,7 +208,7 @@ watch(
       :handle="false"
       title="Review thread"
       :ui="{
-        content: 'z-30 inset-x-0 bottom-0 mt-0 h-lvh max-h-none rounded-t-[16px] bg-[#111111] text-[#fafafa] ring-0 shadow-[inset_0_1px_0_#262626]',
+        content: 'z-30 inset-x-0 bottom-0 mt-0 h-lvh max-h-none rounded-t-[16px] bg-panel text-fg ring-0 shadow-[inset_0_1px_0_var(--av-line)]',
       }"
     >
       <template #content>
@@ -221,7 +221,7 @@ watch(
             :aria-label="down ? 'Show the thread' : 'Hide the thread'"
             @click="down = !down"
           >
-            <span class="h-1 w-9 rounded-[2px] bg-[#404040]" />
+            <span class="h-1 w-9 rounded-[2px] bg-fg-6" />
           </button>
           <div class="relative flex min-h-0 flex-1 flex-col">
             <div
@@ -248,7 +248,7 @@ watch(
     <Teleport to="body">
       <div
         ref="bottom"
-        class="fixed inset-x-0 z-40 flex flex-col bg-[#111111] transition-[bottom] duration-150"
+        class="fixed inset-x-0 z-40 flex flex-col bg-panel transition-[bottom] duration-150"
         :style="{ bottom: `${keyboardInset}px` }"
       >
         <slot name="bottom" />
