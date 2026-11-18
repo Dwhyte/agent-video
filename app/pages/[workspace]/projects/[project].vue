@@ -2,6 +2,7 @@
 import { downloadFiles } from "~/lib/downloadFile";
 import type { AppTopBar } from "~/composables/useAppChrome";
 import AgentMark from "~/components/onboarding/AgentMark.vue";
+import CrumbBar from "~/components/shell/CrumbBar.vue";
 import { useQueryCache } from "@pinia/colada";
 import { UploadCancelledError } from "~/lib/directUpload";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
@@ -618,15 +619,12 @@ const allVisiblePicked = computed(() => {
     </p>
     <template v-else>
       <div class="flex min-h-0 flex-1 flex-col">
-        <div class="box-content flex h-14 shrink-0 items-center gap-1 px-3 pt-[env(safe-area-inset-top)] md:hidden">
-          <NuxtLink :to="homeTo" aria-label="Back to projects" class="chrome-back rounded-chrome !size-[34px] no-underline">
-            <UIcon name="i-lucide-arrow-left" class="size-4" />
-          </NuxtLink>
-          <div class="flex-1" />
+        <div class="md:hidden">
+          <CrumbBar safe :history="false" :title="displayName" icon="i-lucide-folder" :fallback="homeTo">
           <button
             type="button"
             :aria-label="model.agent ? `Agent: ${model.agent.name}` : 'Pick an agent'"
-            class="flex size-10 items-center justify-center rounded-chrome text-fg-3 active:bg-hairline"
+            class="flex size-8 items-center justify-center text-fg-3"
             @click="agentOpen = true"
           >
             <AgentMark v-if="model.agent" :kind="model.agent.kind" size="row" class="!size-[18px]" />
@@ -635,12 +633,13 @@ const allVisiblePicked = computed(() => {
           <button
             type="button"
             aria-label="More"
-            class="flex size-10 items-center justify-center rounded-chrome text-fg active:bg-hairline"
-            :class="moreOpen ? 'bg-hairline' : undefined"
+            class="flex size-8 items-center justify-center rounded-chrome bg-subtle text-fg"
+            :class="moreOpen ? 'bg-line' : undefined"
             @click="moreOpen = true"
           >
-            <UIcon name="i-lucide-ellipsis" class="size-5" />
+            <UIcon name="i-lucide-ellipsis-vertical" class="size-4" />
           </button>
+          </CrumbBar>
         </div>
         <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
           <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">{{ displayName }}</h1>

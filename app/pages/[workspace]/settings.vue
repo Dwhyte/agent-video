@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppTopBar } from "~/composables/useAppChrome";
+import CrumbBar from "~/components/shell/CrumbBar.vue";
 import ConnectionDrawer from "~/components/settings/ConnectionDrawer.vue";
 import SettingsAccount from "~/components/settings/SettingsAccount.vue";
 import SettingsConfirm from "~/components/settings/SettingsConfirm.vue";
@@ -494,10 +495,8 @@ onMounted(() => {
 
 <template>
   <div class="absolute inset-0 flex flex-col overflow-hidden bg-page text-fg">
-    <div class="box-content flex h-14 shrink-0 items-center gap-1 px-3 pt-[env(safe-area-inset-top)] md:hidden">
-      <NuxtLink :to="homeTo" aria-label="Back to projects" class="chrome-back rounded-chrome !size-[34px] no-underline">
-        <UIcon name="i-lucide-arrow-left" class="size-4" />
-      </NuxtLink>
+    <div class="md:hidden">
+      <CrumbBar safe title="Settings" icon="i-lucide-settings" :fallback="homeTo" />
     </div>
     <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
       <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">Settings</h1>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
+import CrumbBar from "~/components/shell/CrumbBar.vue";
 import type { AppTopBar, AppTopBarTitleTool } from "~/composables/useAppChrome";
 import { createMenuItems } from "~/composables/useAppChrome";
+import { workspaceHome } from "#shared/workspacePaths";
 
 const props = defineProps<{
   topBar: Exclude<AppTopBar, { kind: "hidden" }>;
@@ -18,6 +20,12 @@ const {
   setProjectView,
   toggleProjectSort,
 } = useAppChrome();
+
+const route = useRoute();
+const settingsHome = computed(() => {
+  const slug = String(route.params.workspace ?? "");
+  return slug ? workspaceHome(slug) : "/";
+});
 
 const filterRoot = ref<HTMLElement | null>(null);
 
@@ -62,28 +70,8 @@ const menuItems = computed(() => [
 </script>
 
 <template>
-  <header
-    v-if="topBar.kind === 'project'"
-    class="hidden h-11 shrink-0 items-center gap-2 border-b border-subtle bg-page px-5 md:flex"
-  >
-    <NuxtLink
-      :to="topBar.homeTo"
-      aria-label="Back to projects"
-      class="chrome-back rounded-chrome no-underline"
-    >
-      <UIcon name="i-lucide-arrow-left" class="size-4" />
-    </NuxtLink>
-    <NuxtLink
-      :to="topBar.homeTo"
-      class="shrink-0 text-sm font-medium text-fg-3 no-underline hover:text-fg"
-    >
-      Projects
-    </NuxtLink>
-    <span class="text-sm text-fg-5">/</span>
-    <span
-      class="min-w-0 flex-1 truncate text-sm font-semibold text-fg"
-      >{{ topBar.name }}</span
-    >
+  <div v-if="topBar.kind === 'project'" class="hidden md:block">
+    <CrumbBar :history="false" :title="topBar.name" icon="i-lucide-folder" :fallback="topBar.homeTo">
     <UButton
       v-if="topBar.agent"
       type="button"
@@ -91,38 +79,21 @@ const menuItems = computed(() => [
       variant="ghost"
       size="xs"
       :aria-label="topBar.agent.name"
-      class="size-7 shrink-0 justify-center gap-1.5 rounded-lg px-0 text-xs text-fg-3 md:h-7 md:w-auto md:shrink-0 md:px-2"
+      class="h-7 shrink-0 gap-1.5 px-2 text-xs text-fg-3"
       @click="requestProjectSettings"
     >
       <AgentMark :kind="topBar.agent.kind" size="row" />
-      <span class="hidden truncate font-medium text-fg-2 md:inline">{{
-        topBar.agent.name
-      }}</span>
-      <span class="hidden md:inline">{{ topBar.agent.detail }}</span>
+      <span class="truncate font-medium text-fg-2">{{ topBar.agent.name }}</span>
+      <span>{{ topBar.agent.detail }}</span>
     </UButton>
-    <template v-else-if="topBar.emptyAgent">
-      <button
-        type="button"
-        class="flex size-7 shrink-0 items-center justify-center rounded-chrome text-fg-3 md:hidden"
-        :aria-label="topBar.emptyAgent"
-        @click="requestProjectSettings"
-      >
-        <UIcon name="i-lucide-unplug" class="size-4" />
-      </button>
-      <span class="hidden shrink-0 text-xs text-fg-4 md:inline">{{
-        topBar.emptyAgent
-      }}</span>
-    </template>
-  </header>
-  <header
-    v-else-if="topBar.kind === 'settings'"
-    class="hidden h-11 shrink-0 items-center gap-2 border-b border-subtle bg-page px-5 md:flex"
-  >
-    <span class="shrink-0 text-sm font-medium text-fg-3">Settings</span>
-    <span class="text-sm text-fg-5">/</span>
-    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{{ topBar.section }}</span>
+    <span v-else-if="topBar.emptyAgent" class="shrink-0 text-xs text-fg-4">{{ topBar.emptyAgent }}</span>
+    </CrumbBar>
+  </div>
+  <div v-else-if="topBar.kind === 'settings'" class="hidden md:block">
+    <CrumbBar title="Settings" icon="i-lucide-settings" :fallback="settingsHome">
     <span class="hidden max-w-[40%] shrink-0 truncate text-xs text-fg-4 sm:inline">{{ topBar.email }}</span>
-  </header>
+    </CrumbBar>
+  </div>
   <header
     v-else-if="topBar.kind === 'title'"
     class="hidden h-11 shrink-0 items-center gap-1.5 border-b border-subtle bg-page px-5 md:flex"
