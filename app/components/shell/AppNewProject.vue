@@ -28,7 +28,7 @@ import { useProjectDraftStore } from "~/stores/projectDraft";
 
 const folderLimitMessage = "You can add up to 1 folder per upload.";
 
-const { newProjectOpen } = useAppChrome();
+const { newProjectOpen, takePendingPick } = useAppChrome();
 const draft = useProjectDraftStore();
 const connections = useConnections();
 const me = useMe();
@@ -595,6 +595,15 @@ watch(newProjectOpen, (open) => {
       restoreDraft();
     } else {
       resetState();
+    }
+
+    // Picked from the phone's create overlay before the sheet opened.
+    const pick = takePendingPick();
+
+    if (pick?.kind === "folder" && pick.files.length > 0) {
+      acceptFolder(summarizeFolder(folderNameFromFiles(pick.files), pick.files));
+    } else if (pick) {
+      addFiles(pick.files);
     }
 
     window.addEventListener("keydown", onWindowKeydown);

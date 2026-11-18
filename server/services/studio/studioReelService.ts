@@ -408,6 +408,8 @@ export async function listProjects(userId: string) {
       return {
         ...project,
         coverUrl: coverKey ? await resolveMediaReadUrl(coverKey) : null,
+        // Same numbering as review versions: the nth agent render is Vn; the original has none.
+        versionLabel: renders.length > 0 ? `V${renders.length}` : null,
         agent: agentConnection && !agentConnection.revokedAt ? { name: agentConnection.name, kind: agentConnection.kind } : null,
         unsent: {
           count: notes.length,

@@ -87,6 +87,9 @@ export type AppTopBar =
       kind: "player";
     };
 
+/** Files picked from the phone's create overlay, handed to New project when it opens. */
+export type PendingPick = { kind: "files" | "folder"; files: File[] };
+
 const PROJECT_VIEW_KEY = "evie-project-view";
 
 export function useAppChrome() {
@@ -95,6 +98,11 @@ export function useAppChrome() {
   const newProjectOpen = useState("app-new-project-open", () => false);
   const startSomethingOpen = useState("app-start-something-open", () => false);
   const needsYouOpen = useState("app-needs-you-open", () => false);
+  /** Phone chrome: the side menu (05), the create overlay (06) and home search. */
+  const menuOpen = useState("app-menu-open", () => false);
+  const createOpen = useState("app-create-open", () => false);
+  const searchOpen = useState("app-search-open", () => false);
+  const pendingPick = useState<PendingPick | null>("app-pending-pick", () => null);
   const activeTab = useState<AppProjectTabId>("app-project-tab", () => "all");
   const projectView = useState<AppProjectView>("app-project-view", () => "grid");
   const projectQuery = useState("app-project-query", () => "");
@@ -103,6 +111,18 @@ export function useAppChrome() {
 
   function openNewProject(): void {
     newProjectOpen.value = true;
+  }
+
+  function openNewProjectWith(pick: PendingPick): void {
+    pendingPick.value = pick;
+    createOpen.value = false;
+    newProjectOpen.value = true;
+  }
+
+  function takePendingPick(): PendingPick | null {
+    const pick = pendingPick.value;
+    pendingPick.value = null;
+    return pick;
   }
 
   function requestProjectSettings(): void {
@@ -147,6 +167,11 @@ export function useAppChrome() {
     newProjectOpen,
     startSomethingOpen,
     needsYouOpen,
+    menuOpen,
+    createOpen,
+    searchOpen,
+    openNewProjectWith,
+    takePendingPick,
     activeTab,
     projectView,
     projectQuery,

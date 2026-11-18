@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import AppBottomNav from "~/components/shell/AppBottomNav.vue";
 import AppNeedsYou from "~/components/shell/AppNeedsYou.vue";
 import AppNewProject from "~/components/shell/AppNewProject.vue";
 import AppRail from "~/components/shell/AppRail.vue";
 import AppToaster from "~/components/AppToaster.vue";
 import AppTopBar from "~/components/shell/AppTopBar.vue";
+import MobileMenu from "~/components/shell/MobileMenu.vue";
+import MobileTray from "~/components/shell/MobileTray.vue";
 import ProjectDraftShell from "~/components/shell/ProjectDraftShell.vue";
 import StudioUploadProvider from "~/components/studio/StudioUploadProvider.vue";
 import { useProjectDraftStore } from "~/stores/projectDraft";
@@ -24,6 +25,8 @@ const titleBar = computed(() => {
   return bar;
 });
 const projectPage = computed(() => topBar.value?.kind === "project" || topBar.value?.kind === "player");
+// Phone: the floating menu · search pill and blue + (04) wherever the old tab bar was.
+const showTray = computed(() => !draft.visible && !projectPage.value);
 
 function leaveDraft(): void {
   draft.clear();
@@ -60,13 +63,14 @@ onMounted(() => {
         <AppToaster />
         <main
           class="relative min-h-0 flex-1 md:pb-0"
-          :class="projectPage ? 'pb-0' : 'pb-[calc(44px+env(safe-area-inset-bottom,0px))]'"
+          :class="showTray ? 'pb-[calc(max(20px,env(safe-area-inset-bottom,0px))+84px)]' : 'pb-0'"
         >
           <slot />
           <ProjectDraftShell v-if="draft.visible" />
         </main>
       </div>
-      <AppBottomNav v-if="!draft.visible && !projectPage" />
+      <MobileTray v-if="showTray" />
+      <MobileMenu />
       <AppNewProject />
       <AppNeedsYou />
     </div>

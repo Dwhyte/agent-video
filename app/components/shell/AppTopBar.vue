@@ -125,7 +125,7 @@ const menuItems = computed(() => [
   </header>
   <header
     v-else-if="topBar.kind === 'title'"
-    class="flex h-11 shrink-0 items-center gap-1.5 border-b border-subtle bg-page px-5"
+    class="hidden h-11 shrink-0 items-center gap-1.5 border-b border-subtle bg-page px-5 md:flex"
   >
     <h1
       class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-fg"

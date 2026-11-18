@@ -8,6 +8,8 @@ export type HomeCard = {
   href: string;
   name: string;
   coverUrl: string | null;
+  /** Latest agent version (V3), or null for the original. */
+  version: string | null;
   updated: string;
   status: HomeStatus;
 };
@@ -58,7 +60,7 @@ const dotClass = { warn: "bg-warn-fill", ok: "bg-ok", bad: "bg-bad" } as const;
 
   <div
     v-else
-    class="grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] sm:gap-x-[18px]"
+    class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] sm:gap-x-[18px]"
   >
     <NuxtLink
       v-for="card in cards"
@@ -68,7 +70,7 @@ const dotClass = { warn: "bg-warn-fill", ok: "bg-ok", bad: "bg-bad" } as const;
       @click="emit('open', card)"
     >
       <div
-        class="relative aspect-[9/16] overflow-hidden rounded-cover bg-well transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] group-focus-visible:shadow-[0_0_24px_rgba(0,17,255,0.35)]"
+        class="relative aspect-[9/16] overflow-hidden rounded-cover bg-well max-md:rounded-[12px]! transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] group-focus-visible:shadow-[0_0_24px_rgba(0,17,255,0.35)]"
       >
         <img
           v-if="card.coverUrl"
@@ -77,6 +79,12 @@ const dotClass = { warn: "bg-warn-fill", ok: "bg-ok", bad: "bg-bad" } as const;
           class="size-full object-cover"
           draggable="false"
         />
+        <span
+          v-if="card.version"
+          class="absolute top-2 left-2 flex h-[22px] items-center rounded-chrome-sm bg-black/65 px-[7px] text-xs font-semibold text-white backdrop-blur-[10px]"
+        >
+          {{ card.version }}
+        </span>
         <div
           v-if="card.status.progress !== null"
           class="absolute inset-x-0 bottom-0 h-[3px] bg-black/30"
@@ -95,8 +103,8 @@ const dotClass = { warn: "bg-warn-fill", ok: "bg-ok", bad: "bg-bad" } as const;
           class="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_transparent] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:shadow-[inset_0_0_0_1px_#0011ff] group-focus-visible:shadow-[inset_0_0_0_1px_#0011ff]"
         />
       </div>
-      <div class="flex min-w-0 flex-col leading-snug">
-        <span class="truncate text-[13px] font-semibold text-fg">{{ card.name }}</span>
+      <div class="flex min-w-0 flex-col gap-px px-0.5 leading-[1.35] md:gap-0 md:px-0 md:leading-snug">
+        <span class="truncate text-sm font-semibold text-fg md:text-[13px]">{{ card.name }}</span>
         <span class="flex min-w-0 items-center gap-1.5 text-xs" :class="card.status.muted ? 'text-fg-4' : 'text-fg-3'">
           <AgentMark v-if="card.status.agentKind" :kind="card.status.agentKind" size="tile" class="!size-3" />
           <span v-else-if="card.status.dot" class="size-1.5 shrink-0 rounded-full" :class="dotClass[card.status.dot]" />
