@@ -367,7 +367,7 @@ const rootStyle = computed(() => {
 </script>
 
 <template>
-  <div ref="root" class="rv fixed inset-x-0 top-0 overflow-hidden bg-[var(--av-rv-root)]" :class="{ 'is-dragging': dragging }" :style="rootStyle">
+  <div ref="root" :data-open="snap > 0 || undefined" class="rv fixed inset-x-0 top-0 overflow-hidden bg-[var(--av-rv-root)]" :class="{ 'is-dragging': dragging }" :style="rootStyle">
     <!-- Card: header + video -->
     <div ref="card" class="rv-card absolute inset-x-0 top-0 z-[1] flex flex-col overflow-hidden bg-[var(--av-rv-head)] pt-[env(safe-area-inset-top)] text-fg">
       <slot name="header" />
@@ -483,6 +483,10 @@ const rootStyle = computed(() => {
   --c: calc(var(--c0) - (var(--c0) - var(--c1)) * var(--q) - (var(--c1) - var(--c2)) * var(--full));
 
   transition: --sheet-p 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.rv[data-open] {
+  --rv-fit: contain;
 }
 
 .rv.is-dragging {

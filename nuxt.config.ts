@@ -25,8 +25,17 @@ const localHttps =
       }
     : null;
 
+// Video.js 10 player tags (web components), so Vue doesn't try to resolve them as components.
+const videoJsElements = new Set(["video-player", "video-skin"]);
+
 export default defineNuxtConfig({
   ssr: false,
+
+  vue: {
+    compilerOptions: {
+      isCustomElement: (tag) => videoJsElements.has(tag),
+    },
+  },
 
   app: {
     head: {

@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import IconifyIcon from "~/components/IconifyIcon.vue";
+import "@videojs/html/video/player";
+import "@videojs/html/video/skin";
 
 /**
- * The only place that touches the media element. Everything else reads currentTime / duration
- * from here, so the engine (native <video> today) can be swapped without touching the page.
+ * The review player: Video.js 10 (`<video-player>` + its packaged `<video-skin>`) around a
+ * native `<video>`. The skin draws every control (play, scrubber, time, volume, speed,
+ * captions, full screen, keyboard shortcuts). This component stays the only place that touches
+ * the media: the page reads currentTime / duration from its events and drives it through the
+ * exposed methods.
+ *
+ * HLS later: swap the `<video>` for `<hlsjs-video>` (or `<lazy-video>`, which picks the engine
+ * from the URL) from `@videojs/html/media/*`. Nothing outside this file changes.
  */
 const props = defineProps<{
   src: string | null;
@@ -24,6 +31,10 @@ const emit = defineEmits<{
   playing: [value: boolean];
 }>();
 
+type PlayerStore = { requestFullscreen?: () => Promise<void> };
+type PlayerElement = HTMLElement & { store?: PlayerStore };
+
+const player = ref<PlayerElement | null>(null);
 const video = ref<HTMLVideoElement | null>(null);
 const currentTime = ref(0);
 const duration = ref(0);
@@ -54,6 +65,15 @@ function syncDuration(): void {
   }
 
   emit("durationchange", value);
+}
+
+// The skin changes speed and mute itself; keep our copies in step with the media.
+function syncRate(): void {
+  rate.value = video.value?.playbackRate ?? 1;
+}
+
+function syncMuted(): void {
+  muted.value = video.value?.muted ?? false;
 }
 
 function setPlaying(value: boolean): void {
@@ -96,7 +116,6 @@ function seek(seconds: number): void {
 function cycleRate(): void {
   const rates = [1, 1.5, 2, 0.5];
   const next = rates[(rates.indexOf(rate.value) + 1) % rates.length] ?? 1;
-  rate.value = next;
 
   if (video.value) {
     video.value.playbackRate = next;
@@ -104,25 +123,13 @@ function cycleRate(): void {
 }
 
 function toggleMute(): void {
-  muted.value = !muted.value;
-
   if (video.value) {
-    video.value.muted = muted.value;
+    video.value.muted = !video.value.muted;
   }
 }
 
 function fullscreen(): void {
-  const el = video.value as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
-
-  if (!el) {
-    return;
-  }
-
-  if (el.requestFullscreen) {
-    void el.requestFullscreen().catch(() => undefined);
-  } else {
-    el.webkitEnterFullscreen?.();
-  }
+  void player.value?.store?.requestFullscreen?.().catch(() => undefined);
 }
 
 watch(
@@ -139,75 +146,57 @@ defineExpose({ currentTime, duration, isPlaying, rate, muted, play, pause, toggl
 
 <template>
   <div
-    class="group relative overflow-hidden"
-    :class="fill ? 'size-full bg-black' : 'h-full max-w-full rounded-[10px] bg-[#141414] aspect-[9/16] lg:rounded-chrome-menu'"
+    class="relative overflow-hidden"
+    :class="fill ? 'player-fill size-full bg-black' : 'h-full max-w-full rounded-[10px] bg-[#141414] aspect-[9/16] lg:rounded-chrome-menu'"
     :style="fill ? { '--aspect': String(aspect) } : undefined"
   >
-    <video
-      v-if="src"
-      ref="video"
-      :key="src"
-      :src="src"
-      :poster="poster ?? undefined"
-      playsinline
-      preload="metadata"
-      class="object-cover"
-      :class="fill ? 'fill-media' : 'absolute inset-0 size-full'"
-      @click="toggle"
-      @timeupdate="syncTime"
-      @seeked="syncTime"
-      @loadedmetadata="syncDuration"
-      @durationchange="syncDuration"
-      @play="setPlaying(true)"
-      @pause="setPlaying(false)"
-      @ended="setPlaying(false)"
-    />
+    <video-player v-if="src" ref="player" :key="src" :poster="poster ?? undefined" class="block size-full">
+      <video-skin class="block size-full">
+        <video
+          ref="video"
+          :src="src"
+          playsinline
+          preload="metadata"
+          :class="fill ? 'fill-media' : ''"
+          @timeupdate="syncTime"
+          @seeked="syncTime"
+          @loadedmetadata="syncDuration"
+          @durationchange="syncDuration"
+          @ratechange="syncRate"
+          @volumechange="syncMuted"
+          @play="setPlaying(true)"
+          @pause="setPlaying(false)"
+          @ended="setPlaying(false)"
+        />
+      </video-skin>
+    </video-player>
     <template v-else>
-      <img v-if="poster" :src="poster" alt="" class="object-cover opacity-60" :class="fill ? 'fill-media' : 'absolute inset-0 size-full'" />
+      <img v-if="poster" :src="poster" alt="" class="absolute inset-0 size-full object-cover opacity-60" />
       <p class="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-[#a3a3a3]">
         {{ emptyText ?? "Preparing preview" }}
       </p>
     </template>
-    <span v-if="!fill" class="absolute top-2 left-2 flex h-[22px] items-center rounded-[6px] bg-[#0a0a0a]/70 px-2 text-[11px] font-bold backdrop-blur-md lg:hidden">
-      {{ label }}
-    </span>
-    <button
-      v-if="src && !isPlaying"
-      type="button"
-      :aria-label="`Play ${label}`"
-      class="absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center outline-none"
-      :class="fill ? 'fill-play' : 'size-11 lg:size-16'"
-      @click="play"
-    >
-      <!-- Same mark as the home and project cards: bare icon, fills blue and settles on hover. -->
-      <IconifyIcon
-        name="andrsrxn:play"
-        class="pointer-events-none origin-center scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-hover:[--play-fill:#0011ff] group-hover:[--play-fill-opacity:1] group-focus-visible:scale-[0.84] group-focus-visible:[--play-fill:#0011ff] group-focus-visible:[--play-fill-opacity:1] group-has-[:focus-visible]:scale-[0.84] group-has-[:focus-visible]:[--play-fill:#0011ff] group-has-[:focus-visible]:[--play-fill-opacity:1]"
-        :class="fill ? 'size-full' : 'size-8 lg:size-12'"
-      />
-    </button>
-    <!-- Desktop controls drawn inside the frame (speed, sound, markers, time, scrubber). -->
-    <slot v-if="src" name="overlay" :playing="isPlaying" />
   </div>
 </template>
 
 <style>
-/*
- * Phone fill: full height of the box; width runs from the box's width (cover, sheet collapsed)
- * down to the picture's own width at that height (contain, sheet open). --q and --b come from
- * PlayerPhoneShell; the box is var(--vid-h) tall.
- */
-.fill-play {
-  width: calc(52px - 16px * var(--q, 0));
-  height: calc(52px - 16px * var(--q, 0));
+/* The skin's poster (before playback) covers the box while the phone sheet is closed. */
+.player-fill video-skin {
+  --media-object-fit: var(--rv-fit, cover);
 }
 
-.fill-media {
+/*
+ * Phone fill: full height of the box; width runs from the box's width (cover, sheet collapsed)
+ * down to the picture's own width at that height (contain, sheet open). --q comes from
+ * PlayerPhoneShell; the box is var(--vid-h) tall. Light-DOM styles beat the skin's ::slotted.
+ */
+video-skin video.fill-media {
   position: absolute;
   top: 0;
   left: 50%;
   height: 100%;
   max-width: none;
+  object-fit: cover;
   width: max(calc(100% * (1 - var(--q, 0))), calc(var(--vid-h, 0px) * var(--aspect)));
   translate: -50% 0;
 }

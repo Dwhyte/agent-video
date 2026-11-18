@@ -7,7 +7,6 @@ import PlayerHeader from "~/components/player/PlayerHeader.vue";
 import PlayerInfoPanel from "~/components/player/PlayerInfoPanel.vue";
 import PlayerPanelTabs, { type PlayerPanelTab } from "~/components/player/PlayerPanelTabs.vue";
 import PlayerVersionsPanel from "~/components/player/PlayerVersionsPanel.vue";
-import PlayerVideoControls from "~/components/player/PlayerVideoControls.vue";
 import PlayerSetup from "~/components/player/PlayerSetup.vue";
 import PlayerPhoneHeader from "~/components/player/PlayerPhoneHeader.vue";
 import PlayerPhoneShell, { type PhoneSnap } from "~/components/player/PlayerPhoneShell.vue";
@@ -26,7 +25,6 @@ import {
 import {
   agentChatUrl,
   buildPlayer,
-  scrubberDots,
   versionHandoff,
   type PlayerVersion,
   type QueuedNote,
@@ -144,7 +142,6 @@ const currentTime = ref(0);
 const mediaDuration = ref(0);
 const isPlaying = ref(false);
 const duration = computed(() => mediaDuration.value || playing.value?.durationSeconds || 0);
-const dots = computed(() => (model.value && playing.value ? scrubberDots(model.value, playing.value.id) : []));
 
 watch(
   () => playing.value?.id,
@@ -201,7 +198,6 @@ watch(
 );
 
 // ---- Version actions (header, ⋮ menu, Versions tab) ----------------------------------------
-const markers = ref(true);
 const downloading = ref(false);
 
 async function download(version: PlayerVersion | null = playing.value): Promise<void> {
@@ -292,7 +288,8 @@ function onKeydown(event: KeyboardEvent): void {
 
   const target = event.target as HTMLElement | null;
 
-  if (target?.closest("input, textarea, select, button, a, [contenteditable=''], [contenteditable='true'], [role='slider'], [role='menu'], [role='dialog']")) {
+  // Inside the Video.js player its own Space shortcut already toggles playback.
+  if (target?.closest("input, textarea, select, button, a, video-player, [contenteditable=''], [contenteditable='true'], [role='slider'], [role='menu'], [role='dialog']")) {
     return;
   }
 
@@ -659,22 +656,6 @@ const missing = computed(() => isNotFoundError(error.value));
             @durationchange="onDuration"
             @playing="isPlaying = $event"
           >
-            <template #overlay>
-              <PlayerVideoControls
-                :current-time="currentTime"
-                :duration="duration"
-                :dots="dots"
-                :rate="video?.rate ?? 1"
-                :muted="video?.muted ?? false"
-                :markers="markers"
-                :playing="isPlaying"
-                @seek="seek"
-                @rate="video?.cycleRate()"
-                @mute="video?.toggleMute()"
-                @markers="markers = !markers"
-                @fullscreen="video?.fullscreen()"
-              />
-            </template>
           </PlayerVideo>
         </div>
       </section>
@@ -834,23 +815,6 @@ const missing = computed(() => isNotFoundError(error.value));
           @durationchange="onDuration"
           @playing="isPlaying = $event"
         >
-          <template #overlay>
-            <PlayerVideoControls
-              :current-time="currentTime"
-              :duration="duration"
-              :dots="dots"
-              :rate="video?.rate ?? 1"
-              :muted="video?.muted ?? false"
-              :markers="markers"
-              :playing="isPlaying"
-              phone
-              @seek="seek"
-              @rate="video?.cycleRate()"
-              @mute="video?.toggleMute()"
-              @markers="markers = !markers"
-              @fullscreen="video?.fullscreen()"
-            />
-          </template>
         </PlayerVideo>
       </template>
 
