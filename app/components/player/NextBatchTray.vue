@@ -11,6 +11,11 @@ const props = defineProps<{
   first: boolean;
   /** No agent picked: the notes wait and the button picks one instead of sending. */
   needsAgent: boolean;
+  /**
+   * Phone sheet (10d): the shell's floating send pill lands on this row, so the button here is an
+   * invisible placeholder of the same size.
+   */
+  phone?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -28,7 +33,49 @@ const sendLabel = computed(() => `Send ${countLabel.value} to ${props.agentName}
 </script>
 
 <template>
-  <div class="mx-3 mb-2 flex flex-col gap-2 border-t border-line pt-2.5 pr-0.5 pl-1 lg:mx-0 lg:mb-0 lg:border-hairline lg:px-0.5 lg:pt-3 lg:pb-1">
+  <div v-if="phone" class="flex flex-col gap-1.5 border-t border-hairline px-1 pt-2.5 pb-0.5">
+    <div class="flex items-center gap-2.5">
+      <button
+        type="button"
+        class="flex min-h-10 min-w-0 flex-1 flex-col justify-center text-left leading-[1.3] text-fg"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        <span class="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
+          {{ first ? "First batch" : "Next batch" }} · {{ countLabel }}
+          <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'" class="size-[13px] text-fg-4" />
+        </span>
+        <span class="max-w-full truncate text-xs" :class="needsAgent && !open ? 'text-warn' : 'text-fg-3'">
+          {{ open ? "Not sent yet" : needsAgent ? "Waiting for an agent" : summary }}
+        </span>
+      </button>
+      <span class="flex h-11 shrink-0 items-center" aria-hidden="true">
+        <span data-pill-slot class="invisible flex h-8 items-center gap-1.5 pr-3 pl-2.5 text-xs font-bold tabular-nums">
+          <UIcon :name="needsAgent ? 'i-lucide-user-round' : 'i-lucide-send'" class="size-[13px]" />{{ count }}
+        </span>
+      </span>
+    </div>
+    <div v-if="open" class="flex max-h-[150px] flex-col overflow-y-auto">
+      <div v-for="note in queue" :key="note.id" class="flex min-h-11 items-center gap-2.5">
+        <button type="button" class="w-10 shrink-0 text-left text-[13px] text-fg-4 tabular-nums" @click="emit('seek', note.timeSeconds)">
+          {{ formatTimestamp(note.timeSeconds) }}
+        </button>
+        <span class="min-w-0 flex-1 text-sm text-fg">
+          {{ note.text }}<span class="text-xs text-[var(--av-rv-bar-hint)]"> · {{ note.versionLabel }}</span>
+        </span>
+        <button
+          type="button"
+          aria-label="Remove note"
+          :disabled="removing === note.id"
+          class="flex size-11 shrink-0 items-center justify-center rounded-[10px] text-fg-4"
+          @click="emit('remove', note.id)"
+        >
+          <UIcon name="i-lucide-x" class="size-4" />
+        </button>
+      </div>
+    </div>
+  </div>
+  <div v-else class="mx-3 mb-2 flex flex-col gap-2 border-t border-line pt-2.5 pr-0.5 pl-1 lg:mx-0 lg:mb-0 lg:border-hairline lg:px-0.5 lg:pt-3 lg:pb-1">
     <div v-if="needsAgent" class="flex items-center gap-2.5">
       <div class="flex min-w-0 flex-1 flex-col leading-[1.3]">
         <span class="text-xs font-semibold whitespace-nowrap">{{ first ? "First batch" : "Next batch" }} · {{ countLabel }}</span>

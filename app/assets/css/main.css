@@ -63,6 +63,37 @@
   --av-bad: #dc2626;
   --av-link: #0011ff;
   --av-link-soft: #3344ff;
+
+  /* Phone review (10d/10e). rv-bar-* is the dark bar under the video, the same in both themes. */
+  --av-rv-root: #111111;
+  --av-rv-head: #ffffff;
+  --av-rv-head-btn: #f2f2f2;
+  --av-rv-head-line: #ececec;
+  --av-rv-head-ring: transparent;
+  --av-rv-card: #ffffff;
+  --av-rv-btn: #f2f2f2;
+  --av-rv-press: #e6e6e6;
+  --av-rv-grab: #e2e2e2;
+  --av-rv-sel: #f7f7f7;
+  --av-rv-seg-on: #ffffff;
+  --av-rv-dis: #e2e2e2;
+  --av-rv-dis-fg: #9a9a9a;
+  --av-rv-ring: #d4d4d4;
+  --av-rv-bar-chip: #262626;
+  --av-rv-bar-chip-press: #303030;
+  --av-rv-bar-chip-fg: #e5e5e5;
+  --av-rv-bar-grab: #4a4a4a;
+  --av-rv-bar-field: #1c1c1c;
+  --av-rv-bar-ring: #1f1f1f;
+  --av-rv-bar-ring-on: #2c2c2c;
+  --av-rv-bar-pin: #2a2a2a;
+  --av-rv-bar-fg: #fafafa;
+  --av-rv-bar-sub: #a3a3a3;
+  --av-rv-bar-hint: #9a9a9a;
+  --av-rv-bar-dis: #2a2a2a;
+  --av-rv-bar-dis-fg: #737373;
+  --av-rv-bar-pill: #ffffff;
+  --av-rv-bar-pill-fg: #111111;
 }
 
 .dark {
@@ -96,6 +127,20 @@
   --av-bad: #f87171;
   --av-link: #6a78ff;
   --av-link-soft: #8fa2ff;
+
+  --av-rv-head: #0a0a0a;
+  --av-rv-head-btn: #161616;
+  --av-rv-head-line: #1c1c1c;
+  --av-rv-head-ring: #1c1c1c;
+  --av-rv-card: #111111;
+  --av-rv-btn: #1c1c1c;
+  --av-rv-press: #262626;
+  --av-rv-grab: #4a4a4a;
+  --av-rv-sel: #1c1c1c;
+  --av-rv-seg-on: #262626;
+  --av-rv-dis: #2a2a2a;
+  --av-rv-dis-fg: #737373;
+  --av-rv-ring: #2c2c2c;
 }
 
 @theme inline {
@@ -427,4 +472,11 @@ body {
   align-items: center !important;
   gap: 10px !important;
   padding: 7px 8px !important;
+}
+
+/* Phone review sheet position: 0 collapsed, 1 open, 2 full. Registered so it can transition. */
+@property --sheet-p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }

@@ -3,17 +3,24 @@ import { formatTimestamp } from "~/lib/mediaPreview";
 
 export type ComposerScope = "moment" | "reel";
 
-const props = defineProps<{
-  /** Playhead the note will be pinned to. */
-  time: number;
-  /** batch: notes wait in Next batch. immediate: each note goes on its own. */
-  sendMode: "batch" | "immediate";
-  busy: boolean;
-  compact: boolean;
-  agentName: string;
-  /** False until an agent is picked: notes still save, they just can't go out. */
-  canSend?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** Playhead the note will be pinned to. */
+    time: number;
+    /** batch: notes wait in Next batch. immediate: each note goes on its own. */
+    sendMode: "batch" | "immediate";
+    busy: boolean;
+    /**
+     * desktop: the panel composer. bar: phone, sheet closed (one dark row: × 0:06, field, +).
+     * sheet: phone, sheet open (× Timestamp: 0:06 row, then field, batch toggle, +).
+     */
+    variant?: "desktop" | "bar" | "sheet";
+    agentName: string;
+    /** False until an agent is picked: notes still save, they just can't go out. */
+    canSend?: boolean;
+  }>(),
+  { variant: "desktop", canSend: true },
+);
 
 const emit = defineEmits<{
   submit: [payload: { text: string; scope: ComposerScope; now: boolean }];
@@ -24,19 +31,20 @@ const emit = defineEmits<{
 const draft = defineModel<string>("draft", { default: "" });
 /**
  * A note is pinned to the playhead (the time chip) unless you clear the chip: then it's about
- * the whole reel, and a clock button pins it again.
+ * the whole reel, and a clock button pins it again. A model so the phone's two composers agree.
  */
-const scope = ref<ComposerScope>("moment");
+const scope = defineModel<ComposerScope>("scope", { default: "moment" });
 const at = computed(() => formatTimestamp(props.time));
 const hasText = computed(() => draft.value.trim().length > 0);
 const batch = computed(() => props.sendMode === "batch");
+const phone = computed(() => props.variant !== "desktop");
 const showNow = computed(() => props.canSend !== false && scope.value === "reel" && batch.value && hasText.value);
 const placeholder = computed(() => {
-  if (scope.value === "reel") {
-    return props.compact ? "Change for the whole reel…" : "What should change across the reel?";
+  if (phone.value) {
+    return scope.value === "reel" ? "Change for the whole reel…" : "Note on this moment…";
   }
 
-  return props.compact ? "Note on this moment…" : "What should change here?";
+  return scope.value === "reel" ? "What should change across the reel?" : "What should change here?";
 });
 
 // The send button says what it does: + adds to the batch, ↑ goes to the agent now.
@@ -94,59 +102,110 @@ function setScope(next: ComposerScope): void {
   scope.value = next;
 }
 
+function toggleMode(): void {
+  emit("update:sendMode", batch.value ? "immediate" : "batch");
+}
+
 defineExpose({ setScope });
 </script>
 
 <template>
-  <!-- Phone: time chip, field, send. -->
-  <div v-if="compact" class="px-3 pb-[max(24px,env(safe-area-inset-bottom))]">
-    <form class="flex items-center gap-2 rounded-control bg-subtle py-2 pr-2 pl-2" @submit.prevent="submit()">
-      <span v-if="scope === 'moment'" class="flex h-7 shrink-0 items-center gap-1 rounded-chrome bg-line pr-2.5 pl-1 text-xs font-semibold text-fg tabular-nums">
-        <button
-          type="button"
-          class="relative flex size-5 items-center justify-center rounded-[6px] text-fg-3 before:absolute before:-inset-2 before:content-['']"
-          :aria-label="`Unpin from ${at}: note on the whole reel`"
-          @click="setScope('reel')"
-        >
-          <UIcon name="i-lucide-x" class="size-3.5" />
-        </button>
-        {{ at }}
-      </span>
+  <!-- Phone, sheet closed: one dark row. Same colours in both themes. -->
+  <form
+    v-if="variant === 'bar'"
+    class="flex items-center gap-1.5 rounded-composer bg-[var(--av-rv-bar-field)] p-1.5 shadow-[inset_0_0_0_1px_var(--av-rv-bar-ring)] focus-within:shadow-[inset_0_0_0_1px_var(--av-rv-bar-ring-on)]"
+    @submit.prevent="submit()"
+  >
+    <button
+      v-if="scope === 'moment'"
+      type="button"
+      aria-label="Note on the whole reel instead"
+      class="flex h-8 shrink-0 items-center gap-[5px] rounded-chrome bg-[var(--av-rv-bar-pin)] pr-2.5 pl-2 text-[13px] font-semibold text-[var(--av-rv-bar-fg)] tabular-nums"
+      @click="setScope('reel')"
+    >
+      <UIcon name="i-lucide-x" class="size-[13px] text-[var(--av-rv-bar-sub)]" />
+      {{ at }}
+    </button>
+    <button
+      v-else
+      type="button"
+      aria-label="Pin to this moment"
+      class="flex h-8 w-9 shrink-0 items-center justify-center rounded-chrome text-[var(--av-rv-bar-sub)]"
+      @click="setScope('moment')"
+    >
+      <UIcon name="i-lucide-clock" class="size-[15px]" />
+    </button>
+    <input
+      v-model="draft"
+      :placeholder="placeholder"
+      enterkeyhint="send"
+      class="h-10 min-w-0 flex-1 bg-transparent px-1 text-base text-[var(--av-rv-bar-fg)] outline-none placeholder:text-[var(--av-rv-bar-hint)]"
+      @focus="emit('focus')"
+    />
+    <button
+      type="submit"
+      :aria-label="sendLabel"
+      class="flex size-9 shrink-0 items-center justify-center rounded-full transition-colors"
+      :class="hasText ? 'bg-[#0011ff] text-white' : 'bg-[var(--av-rv-bar-dis)] text-[var(--av-rv-bar-dis-fg)]'"
+    >
+      <UIcon :name="sendIcon" class="size-[18px]" :class="busy ? 'animate-spin' : ''" />
+    </button>
+  </form>
+
+  <!-- Phone, sheet open: the timestamp row on top, then the field, batch toggle and +. -->
+  <form
+    v-else-if="variant === 'sheet'"
+    class="flex flex-col gap-1 rounded-[18px] bg-[var(--av-rv-btn)] px-2.5 pt-2.5 pb-2 focus-within:shadow-[inset_0_0_0_1px_var(--av-rv-ring)]"
+    @submit.prevent="submit()"
+  >
+    <div class="flex">
+      <button
+        v-if="scope === 'moment'"
+        type="button"
+        aria-label="Note on the whole reel instead"
+        class="flex h-8 items-center gap-1.5 rounded-chrome bg-[var(--av-rv-press)] pr-2.5 pl-2 text-[13px] font-medium whitespace-nowrap text-fg tabular-nums"
+        @click="setScope('reel')"
+      >
+        <UIcon name="i-lucide-x" class="size-3.5 text-fg-3" />
+        Timestamp: {{ at }}
+      </button>
       <button
         v-else
         type="button"
-        class="relative flex size-7 shrink-0 items-center justify-center rounded-chrome text-fg-3 before:absolute before:-inset-1.5 before:content-['']"
-        :aria-label="`Pin to ${at}`"
+        aria-label="Pin to this moment"
+        class="flex h-8 items-center gap-1.5 rounded-chrome pr-2.5 pl-2 text-[13px] font-medium whitespace-nowrap text-fg-3 shadow-[inset_0_0_0_1px_var(--av-hairline)]"
         @click="setScope('moment')"
       >
-        <UIcon name="i-lucide-clock" class="size-4" />
+        <UIcon name="i-lucide-clock" class="size-3.5" />
+        Whole reel · pin to {{ at }}
       </button>
+    </div>
+    <div class="flex items-center gap-1">
       <input
         v-model="draft"
         :placeholder="placeholder"
         enterkeyhint="send"
-        class="min-w-0 flex-1 bg-transparent p-0 text-base text-fg outline-none placeholder:text-fg-4"
+        class="h-11 min-w-0 flex-1 bg-transparent px-1 text-base text-fg outline-none placeholder:text-[var(--av-rv-bar-hint)]"
         @focus="emit('focus')"
       />
       <button
-        v-if="showNow"
         type="button"
-        aria-label="Send now, skip the batch"
-        class="relative flex size-8 shrink-0 items-center justify-center rounded-full text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line-strong)] before:absolute before:-inset-1.5 before:content-['']"
-        @click="submit(true)"
+        :aria-label="modeLabel"
+        class="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-fg-3 active:bg-[var(--av-rv-press)]"
+        @click="toggleMode"
       >
-        <UIcon name="i-lucide-zap" class="size-3.5" />
+        <UIcon :name="batch ? 'i-lucide-layers' : 'i-lucide-zap'" class="size-[18px]" />
       </button>
       <button
         type="submit"
         :aria-label="sendLabel"
-        class="relative flex size-8 shrink-0 items-center justify-center rounded-full transition-colors before:absolute before:-inset-1.5 before:content-['']"
-        :class="hasText ? 'bg-primary text-white' : 'bg-line text-fg-4'"
+        class="flex size-9 shrink-0 items-center justify-center rounded-full transition-colors"
+        :class="hasText ? 'bg-[#0011ff] text-white' : 'bg-[var(--av-rv-dis)] text-[var(--av-rv-dis-fg)]'"
       >
-        <UIcon :name="sendIcon" class="size-4" :class="busy ? 'animate-spin' : ''" />
+        <UIcon :name="sendIcon" class="size-[18px]" :class="busy ? 'animate-spin' : ''" />
       </button>
-    </form>
-  </div>
+    </div>
+  </form>
 
   <!-- Desktop: the time chip on top, then the field with its few icons and Send on one line. -->
   <form

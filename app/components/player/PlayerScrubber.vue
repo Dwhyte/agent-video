@@ -10,8 +10,10 @@ const props = withDefaults(
     compact?: boolean;
     /** Drawn over the video: white track and playhead, fixed colors in both themes. */
     overlay?: boolean;
+    /** Phone video (10d): 24px row, 4px track, 12px markers, 14px playhead. */
+    phone?: boolean;
   }>(),
-  { compact: false, overlay: false },
+  { compact: false, overlay: false, phone: false },
 );
 
 const emit = defineEmits<{ seek: [seconds: number] }>();
@@ -72,7 +74,7 @@ function key(event: KeyboardEvent): void {
     :aria-valuenow="Math.round(currentTime)"
     :aria-valuetext="formatTimestamp(currentTime)"
     class="relative w-full cursor-pointer touch-none select-none rounded-[2px] outline-none focus-visible:ring-1 focus-visible:ring-primary"
-    :class="compact ? 'h-[14px]' : 'h-[18px]'"
+    :class="phone ? 'h-6' : compact ? 'h-[14px]' : 'h-[18px]'"
     @pointerdown="down"
     @pointermove="move"
     @pointerup="up"
@@ -80,12 +82,12 @@ function key(event: KeyboardEvent): void {
     @keydown="key"
   >
     <div
-      class="absolute inset-x-0 h-[3px] rounded-[2px]"
-      :class="[compact ? 'top-[6px]' : 'top-2', overlay ? 'bg-white/25' : 'bg-line']"
+      class="absolute inset-x-0 rounded-[2px]"
+      :class="[phone ? 'top-2.5 h-1' : compact ? 'top-[6px] h-[3px]' : 'top-2 h-[3px]', phone ? 'bg-white/30' : overlay ? 'bg-white/25' : 'bg-line']"
     />
     <div
-      class="absolute left-0 h-[3px] rounded-[2px]"
-      :class="[compact ? 'top-[6px]' : 'top-2', overlay ? 'bg-white' : 'bg-fg']"
+      class="absolute left-0 rounded-[2px]"
+      :class="[phone ? 'top-2.5 h-1' : compact ? 'top-[6px] h-[3px]' : 'top-2 h-[3px]', overlay ? 'bg-white' : 'bg-fg']"
       :style="{ width: playhead }"
     />
     <button
@@ -93,10 +95,12 @@ function key(event: KeyboardEvent): void {
       :key="dot.id"
       type="button"
       :aria-label="`${dot.open ? 'Open note' : 'Fixed note'} at ${formatTimestamp(dot.timeSeconds)}`"
-      class="absolute box-border rounded-full border-2"
+      class="absolute box-border rounded-full"
       :class="[
-        compact ? 'top-[3px] -ml-1 size-[9px]' : 'top-1 -ml-[5px] size-[11px]',
-        dot.open
+        phone ? 'top-1.5 -ml-1.5 size-3 border-[2.5px]' : compact ? 'top-[3px] -ml-1 size-[9px] border-2' : 'top-1 -ml-[5px] size-[11px] border-2',
+        phone && dot.open
+          ? 'border-[#fbbf24] bg-black/35'
+          : dot.open
           ? overlay ? 'border-[#fbbf24] bg-transparent' : 'border-warn-fill bg-transparent'
           : overlay ? 'border-white/70 bg-white/70' : 'border-fg-4 bg-fg-4',
       ]"
@@ -107,7 +111,9 @@ function key(event: KeyboardEvent): void {
     <span
       class="pointer-events-none absolute rounded-full"
       :class="
-        overlay
+        phone
+          ? 'top-[5px] -ml-[7px] size-[14px] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.4)]'
+          : overlay
           ? 'top-[3px] -ml-1.5 size-3 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
           : compact
             ? 'top-px -ml-1.5 size-3 bg-fg shadow-[0_0_0_3px_var(--av-page)]'

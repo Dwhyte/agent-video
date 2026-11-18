@@ -3,16 +3,15 @@ import ProjectTrashDialog from "~/components/project/ProjectTrashDialog.vue";
 import Composer, { type ComposerScope } from "~/components/player/Composer.vue";
 import NextBatchTray from "~/components/player/NextBatchTray.vue";
 import PlayerAgentPanel from "~/components/player/PlayerAgentPanel.vue";
-import PlayerAgentPicker from "~/components/player/PlayerAgentPicker.vue";
 import PlayerHeader from "~/components/player/PlayerHeader.vue";
 import PlayerInfoPanel from "~/components/player/PlayerInfoPanel.vue";
 import PlayerPanelTabs, { type PlayerPanelTab } from "~/components/player/PlayerPanelTabs.vue";
 import PlayerVersionsPanel from "~/components/player/PlayerVersionsPanel.vue";
 import PlayerVideoControls from "~/components/player/PlayerVideoControls.vue";
 import PlayerSetup from "~/components/player/PlayerSetup.vue";
+import PlayerPhoneHeader from "~/components/player/PlayerPhoneHeader.vue";
+import PlayerPhoneShell, { type PhoneSnap } from "~/components/player/PlayerPhoneShell.vue";
 import PlayerThreadSheet from "~/components/player/PlayerThreadSheet.vue";
-import PlayerScrubber from "~/components/player/PlayerScrubber.vue";
-import PlayerStatus from "~/components/player/PlayerStatus.vue";
 import PlayerVideo from "~/components/player/PlayerVideo.vue";
 import ThreadList from "~/components/player/ThreadList.vue";
 import {
@@ -33,11 +32,9 @@ import {
   type QueuedNote,
   type ThreadItem,
 } from "~/features/review/player";
-import { relativeUpdated } from "~/features/review/projectPage";
 import { useProjectReview } from "~/features/review/queries";
 import { useSeenResults } from "~/features/studio/homeStatus";
 import { downloadFile } from "~/lib/downloadFile";
-import { formatTimestamp } from "~/lib/mediaPreview";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
 import { workspaceConnections, workspaceHome, workspaceProject, workspaceTake } from "#shared/workspacePaths";
 
@@ -77,24 +74,8 @@ onMounted(() => {
 });
 onBeforeUnmount(() => media?.removeEventListener("change", syncDesktop));
 
-/** Phone: the thread sheet (a Nuxt UI Drawer) can drop to a one-line peek so the video gets the screen. */
-const sheetDown = ref(false);
-const sheetHeight = ref(0);
-const viewportHeight = ref(844);
-const PHONE_BAR_PX = 42;
-const syncViewport = (): void => {
-  viewportHeight.value = window.innerHeight;
-};
-
-onMounted(() => {
-  syncViewport();
-  window.addEventListener("resize", syncViewport);
-});
-onBeforeUnmount(() => window.removeEventListener("resize", syncViewport));
-
-/** With the sheet up, the player keeps 380px (or about half a short screen). */
-const sheetUpHeight = computed(() => viewportHeight.value - PHONE_BAR_PX - Math.min(380, viewportHeight.value * 0.48));
-const phonePlayerHeight = computed(() => Math.max(160, viewportHeight.value - PHONE_BAR_PX - sheetHeight.value));
+/** Phone: the sheet under the video. 0 collapsed, 1 open, 2 full. */
+const phoneSnap = ref<PhoneSnap>(0);
 
 // ---- Which version is playing -------------------------------------------------------------
 const playingId = ref<string | null>(props.takeId);
@@ -116,6 +97,17 @@ watch(
 
 function play(takeId: string): void {
   playingId.value = takeId;
+}
+
+/** Phone: picking a version (Versions tab, a reply's version, a change) closes the sheet to watch it. */
+function watchOnPhone(takeId: string, seconds?: number): void {
+  if (seconds === undefined) {
+    play(takeId);
+  } else {
+    playAt(takeId, seconds);
+  }
+
+  phoneSnap.value = 0;
 }
 
 // A change row: open that version at the moment the change landed, then play.
@@ -191,6 +183,10 @@ watch(panelHidden, (hidden) => {
 function openPanel(tab: PlayerPanelTab): void {
   panelTab.value = tab;
   panelHidden.value = false;
+
+  if (!desktop.value && phoneSnap.value === 0) {
+    phoneSnap.value = 1;
+  }
 }
 
 // Opening the newest version clears its "ready" status on Home.
@@ -312,58 +308,6 @@ const active = computed(() => model.value?.active ?? null);
 const working = computed(() => active.value?.status.stage === "working");
 const agentName = computed(() => model.value?.agent?.name ?? active.value?.agent.name ?? "your agent");
 
-const versionLine = computed(() => {
-  const version = playing.value;
-
-  if (!version) {
-    return "";
-  }
-
-  if (active.value && active.value.status.stage !== "failed") {
-    return `${latest.value?.label ?? version.label} · ${active.value.targetLabel} on the way`;
-  }
-
-  return `${version.label} · ${relativeUpdated(version.createdAt)}`;
-});
-
-const peek = computed<{ icon: string; title: string; sub: string; pick: boolean }>(() => {
-  const round = active.value;
-  const waiting = queue.value.length;
-
-  if (needsAgent.value) {
-    if (waiting) {
-      return { icon: "i-lucide-message-square-plus", title: `${waiting === 1 ? "1 note" : `${waiting} notes`} waiting`, sub: "Pick who edits them.", pick: true };
-    }
-
-    // Notes have gone out before, but the project's agent was removed since.
-    return firstRound.value
-      ? { icon: "i-lucide-message-square-plus", title: "No notes yet", sub: "Add notes now, pick who edits after.", pick: true }
-      : { icon: "i-lucide-user-round", title: "No agent connected", sub: "Pick one to keep sending notes.", pick: true };
-  }
-
-  if (round?.status.stage === "working") {
-    return { icon: "", title: `Working on ${round.status.notesTotal} ${round.status.notesTotal === 1 ? "note" : "notes"} · ${round.status.stepsDone} of ${round.status.stepsTotal} done`, sub: "", pick: false };
-  }
-
-  if (round?.status.stage === "waiting") {
-    return { icon: "", title: `Waiting for ${round.agent.name} to pick up`, sub: "", pick: false };
-  }
-
-  if (round?.status.stage === "failed") {
-    return { icon: "", title: `Couldn't reach ${round.agent.name}`, sub: "", pick: false };
-  }
-
-  const reply = [...(model.value?.thread ?? [])].reverse().find((item) => item.kind === "reply");
-
-  if (reply?.kind === "reply") {
-    return { icon: "", title: reply.text, sub: "", pick: false };
-  }
-
-  return waiting
-    ? { icon: "i-lucide-message-square-plus", title: `${waiting === 1 ? "1 note" : `${waiting} notes`} in the first batch`, sub: "Send them when you're ready.", pick: false }
-    : { icon: "i-lucide-message-square-plus", title: "No notes yet", sub: `Add notes, then send them to ${agentName.value}.`, pick: false };
-});
-
 // ---- Agent pick (notes never need one; sending does) ---------------------------------------
 const needsAgent = computed(() => Boolean(model.value && !model.value.agent));
 const thread = ref<InstanceType<typeof ThreadList> | null>(null);
@@ -374,21 +318,11 @@ const showSetup = computed(() => firstRound.value && (needsAgent.value || queue.
 const onLabel = computed(() => (playing.value?.isOriginal ? "the original" : (playing.value?.label ?? "this version")));
 const nextLabel = computed(() => `V${(model.value?.versions.filter((version) => !version.isOriginal).length ?? 0) + 1}`);
 
-const pickerOpen = ref(false);
-
 function showPicker(): void {
-  if (desktop.value) {
-    openPanel("agent");
-    return;
-  }
-
-  pickerOpen.value = true;
+  openPanel("agent");
 }
 
-/**
- * Sets the project's agent. From the Pick agent drawer, notes already waiting go out with it,
- * since that drawer says "Send N notes to…".
- */
+/** Sets the project's agent. With sendWaiting, notes already waiting go out with it. */
 async function chooseAgent(connectionId: string, sendWaiting = false): Promise<void> {
   picking.value = connectionId;
   const waiting = queue.value.map((note) => note.takeId);
@@ -409,10 +343,7 @@ async function chooseAgent(connectionId: string, sendWaiting = false): Promise<v
     } else {
       showSnackbar(waiting.length ? `${name} gets your notes. Send them when you're ready.` : `${name} gets your notes.`, "success");
     }
-
-    pickerOpen.value = false;
   } catch (caught) {
-    pickerOpen.value = false;
     fail(caught, `${name} is set, but the notes didn't send. Try again.`);
   } finally {
     picking.value = null;
@@ -421,7 +352,7 @@ async function chooseAgent(connectionId: string, sendWaiting = false): Promise<v
 
 // ---- Notes --------------------------------------------------------------------------------
 const draft = ref("");
-const composer = ref<InstanceType<typeof Composer> | null>(null);
+const noteScope = ref<ComposerScope>("moment");
 const localMode = ref<"batch" | "immediate" | null>(null);
 const sendMode = computed(() => localMode.value ?? model.value?.sendMode ?? "batch");
 const sending = ref(false);
@@ -555,7 +486,11 @@ async function sendBatch(): Promise<void> {
 
   try {
     await sendTakes(queue.value.map((note) => note.takeId));
-    sheetDown.value = false;
+
+    if (!desktop.value) {
+      panelTab.value = "notes";
+      phoneSnap.value = Math.max(phoneSnap.value, 1) as PhoneSnap;
+    }
   } catch (caught) {
     fail(caught, "The notes didn't send. Try again.");
   } finally {
@@ -673,7 +608,7 @@ onBeforeUnmount(() => chipObserver?.disconnect());
 
 function useSuggestion(label: string): void {
   draft.value = label;
-  composer.value?.setScope("reel");
+  noteScope.value = "reel";
 }
 
 const missing = computed(() => isNotFoundError(error.value));
@@ -681,33 +616,20 @@ const missing = computed(() => isNotFoundError(error.value));
 
 <template>
   <div class="flex h-svh flex-col bg-page text-fg">
-    <!-- Phone bar (4b / 4c) -->
-    <header class="flex h-10 shrink-0 items-center gap-1.5 px-3 lg:hidden">
+    <header v-if="!model" class="flex h-14 shrink-0 items-center px-2 lg:hidden">
       <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-11 items-center justify-center rounded-full text-fg no-underline">
         <UIcon name="i-lucide-chevron-left" class="size-5" />
       </NuxtLink>
-      <div class="flex min-w-0 flex-1 flex-col leading-[1.2]">
-        <span class="truncate text-sm font-semibold">{{ model?.name ?? "Project" }}</span>
-        <span class="truncate text-xs text-fg-3">{{ versionLine }}</span>
-      </div>
-      <PlayerStatus :active="active" variant="chip" :no-agent="needsAgent" @pick="showPicker" />
     </header>
-    <div class="relative mx-4 h-0.5 shrink-0 rounded-[1px] lg:hidden" :class="working ? 'bg-hairline' : 'bg-transparent'">
-      <span v-if="working" class="absolute inset-y-0 left-0 rounded-[1px] bg-warn-fill transition-[width] duration-500" :style="{ width: `${(active?.status.progress ?? 0) * 100}%` }" />
-    </div>
 
     <p v-if="missing" class="m-auto text-sm text-fg-3">This project was not found.</p>
     <p v-else-if="error && !model" class="m-auto text-sm text-fg-3">{{ toUserMessage(error, "Something went wrong loading this review.") }}</p>
     <p v-else-if="!model" class="m-auto text-sm text-fg-4">Loading</p>
 
-    <div v-else class="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <!-- Player -->
-      <section
-        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:min-w-0 lg:flex-1 lg:items-stretch lg:gap-0 lg:bg-page lg:p-0"
-        :style="desktop ? undefined : { height: `${phonePlayerHeight}px` }"
-      >
+    <!-- Desktop: player on the left, resizable thread column on the right -->
+    <div v-else-if="desktop" class="flex min-h-0 flex-1 flex-row">
+      <section class="flex min-h-0 min-w-0 flex-1 flex-col bg-page">
         <PlayerHeader
-          v-if="desktop"
           :project-name="model.name"
           :home-to="homeTo"
           :project-to="projectTo"
@@ -725,7 +647,7 @@ const missing = computed(() => isNotFoundError(error.value));
           @info="openPanel('info')"
           @remove="trashTarget = playing"
         />
-        <div class="flex min-h-0 w-full flex-1 justify-center lg:px-10 lg:pt-2 lg:pb-10">
+        <div class="flex min-h-0 w-full flex-1 justify-center px-10 pt-2 pb-10">
           <PlayerVideo
             v-if="playing"
             ref="video"
@@ -755,24 +677,9 @@ const missing = computed(() => isNotFoundError(error.value));
             </template>
           </PlayerVideo>
         </div>
-        <!-- Phone: time + scrubber in one row -->
-        <div class="flex w-full items-center gap-2.5 pb-1.5 lg:hidden">
-          <span class="text-xs text-fg-3 tabular-nums"><span class="text-fg">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
-          <div class="flex-1">
-            <PlayerScrubber compact :current-time="currentTime" :duration="duration" :dots="dots" @seek="seek" />
-          </div>
-        </div>
       </section>
 
-      <!-- Thread: a column on desktop, a Nuxt UI Drawer on the phone -->
-      <PlayerThreadSheet
-        v-model:down="sheetDown"
-        :hidden="desktop && panelHidden"
-        :desktop="desktop"
-        :up-height="sheetUpHeight"
-        :show-bottom="!desktop || panelTab === 'notes'"
-        @height="sheetHeight = $event"
-      >
+      <PlayerThreadSheet :hidden="panelHidden" :show-bottom="panelTab === 'notes'">
         <template #head>
           <PlayerPanelTabs
             v-model:tab="panelTab"
@@ -782,30 +689,9 @@ const missing = computed(() => isNotFoundError(error.value));
           />
         </template>
 
-        <template #peek>
-          <div class="mx-3 flex h-full items-center gap-2.5">
-            <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left" @click="sheetDown = false">
-              <UIcon v-if="peek.icon" :name="peek.icon" class="size-4 shrink-0 text-fg-3" />
-              <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
-                <span class="truncate text-[13px]" :class="peek.sub ? 'font-medium text-fg' : 'text-fg-2'">{{ peek.title }}</span>
-                <span v-if="peek.sub" class="truncate text-xs text-fg-4">{{ peek.sub }}</span>
-              </span>
-              <UIcon v-if="!peek.pick" name="i-lucide-chevron-up" class="size-[15px] text-fg-4" />
-            </button>
-            <button
-              v-if="peek.pick"
-              type="button"
-              class="flex h-9 shrink-0 items-center rounded-full bg-line px-3 text-xs font-semibold text-fg hover:bg-line-strong"
-              @click="showPicker"
-            >
-              Pick agent
-            </button>
-          </div>
-        </template>
-
         <template #thread>
           <PlayerVersionsPanel
-            v-if="desktop && panelTab === 'versions'"
+            v-if="panelTab === 'versions'"
             :versions="model.versions"
             :playing-id="playing?.id ?? null"
             @play="play"
@@ -814,7 +700,7 @@ const missing = computed(() => isNotFoundError(error.value));
             @remove="trashTarget = $event"
           />
           <PlayerAgentPanel
-            v-else-if="desktop && panelTab === 'agent'"
+            v-else-if="panelTab === 'agent'"
             :connections="model.connections"
             :selected-id="review?.project.agentConnectionId ?? null"
             :send-mode="sendMode"
@@ -824,13 +710,13 @@ const missing = computed(() => isNotFoundError(error.value));
             @mode="changeMode"
           />
           <PlayerInfoPanel
-            v-else-if="desktop && panelTab === 'info' && playing"
+            v-else-if="panelTab === 'info' && playing"
             :version="playing"
             :project-name="model.name"
             @copy="copyForAgent"
           />
           <ThreadList
-            v-show="!desktop || panelTab === 'notes'"
+            v-show="panelTab === 'notes'"
             ref="thread"
             :items="threadItems"
             :playing-id="playing?.id ?? null"
@@ -862,7 +748,7 @@ const missing = computed(() => isNotFoundError(error.value));
 
         <template #bottom>
           <div
-            v-if="!showSetup && desktop"
+            v-if="!showSetup"
             ref="chips"
             class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
             :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
@@ -878,9 +764,8 @@ const missing = computed(() => isNotFoundError(error.value));
               {{ label }}
             </button>
           </div>
-          <!-- Sheet down with no agent: the peek already says "N notes waiting · Pick agent". -->
           <NextBatchTray
-            v-if="queue.length > 0 && !(needsAgent && sheetDown && !desktop)"
+            v-if="queue.length > 0"
             :queue="queue"
             :agent-name="agentName"
             :sending="sending"
@@ -893,12 +778,11 @@ const missing = computed(() => isNotFoundError(error.value));
             @seek="seek"
           />
           <Composer
-            ref="composer"
             v-model:draft="draft"
             :time="currentTime"
             :send-mode="sendMode"
+            v-model:scope="noteScope"
             :busy="false"
-            :compact="!desktop"
             :agent-name="agentName"
             :can-send="!needsAgent"
             @update:send-mode="changeMode"
@@ -907,35 +791,175 @@ const missing = computed(() => isNotFoundError(error.value));
           />
         </template>
       </PlayerThreadSheet>
-
-      <PlayerAgentPicker
-        v-if="!desktop"
-        v-model:open="pickerOpen"
-        :desktop="desktop"
-        :connections="model.connections"
-        :connections-to="connectionsTo"
-        :count="queue.length"
-        :picking="picking"
-        @choose="chooseAgent($event, true)"
-      />
-      <ProjectTrashDialog
-        v-model:open="trashOpen"
-        :title="`Move ${trashTarget?.label ?? 'this version'} to trash?`"
-        description="It leaves this project. Notes on other versions stay."
-        :desktop="desktop"
-        :pending="deleteTakes.isLoading.value"
-        @confirm="confirmTrash"
-      />
     </div>
+
+    <!-- Phone: card (header + video) over a draggable sheet -->
+    <PlayerPhoneShell
+      v-else
+      v-model:tab="panelTab"
+      v-model:snap="phoneSnap"
+      :queue-count="queue.length"
+      :agent="model.agent"
+      :sending="sending"
+      :needs-agent="needsAgent"
+      @send="sendBatch"
+    >
+      <template #header>
+        <div class="relative">
+          <PlayerPhoneHeader
+            :project-name="model.name"
+            :project-to="projectTo"
+            :playing="playing"
+            :downloading="downloading"
+            @versions="openPanel('versions')"
+            @download="download()"
+            @info="openPanel('info')"
+          />
+          <span v-if="working" class="absolute inset-x-4 bottom-0 h-0.5 overflow-hidden rounded-[1px] bg-hairline">
+            <span class="absolute inset-y-0 left-0 rounded-[1px] bg-warn-fill transition-[width] duration-500" :style="{ width: `${(active?.status.progress ?? 0) * 100}%` }" />
+          </span>
+        </div>
+      </template>
+
+      <template #video>
+        <PlayerVideo
+          v-if="playing"
+          ref="video"
+          fill
+          :src="playing.mediaUrl"
+          :poster="playing.coverUrl"
+          :label="playing.label"
+          :empty-text="playing.failed ? 'This preview failed. The original is still safe.' : 'Preparing preview'"
+          @timeupdate="currentTime = $event"
+          @durationchange="onDuration"
+          @playing="isPlaying = $event"
+        >
+          <template #overlay>
+            <PlayerVideoControls
+              :current-time="currentTime"
+              :duration="duration"
+              :dots="dots"
+              :rate="video?.rate ?? 1"
+              :muted="video?.muted ?? false"
+              :markers="markers"
+              :playing="isPlaying"
+              phone
+              @seek="seek"
+              @rate="video?.cycleRate()"
+              @mute="video?.toggleMute()"
+              @markers="markers = !markers"
+              @fullscreen="video?.fullscreen()"
+            />
+          </template>
+        </PlayerVideo>
+      </template>
+
+      <template #bar>
+        <Composer
+          v-model:draft="draft"
+          v-model:scope="noteScope"
+          variant="bar"
+          :time="currentTime"
+          :send-mode="sendMode"
+          :busy="false"
+          :agent-name="agentName"
+          :can-send="!needsAgent"
+          @update:send-mode="changeMode"
+          @submit="submit"
+          @focus="pauseForNote"
+        />
+      </template>
+
+      <template #panel>
+        <PlayerVersionsPanel
+          v-if="panelTab === 'versions'"
+          phone
+          :versions="model.versions"
+          :playing-id="playing?.id ?? null"
+          @play="watchOnPhone"
+          @download="download"
+          @share="shareLink"
+          @remove="trashTarget = $event"
+        />
+        <PlayerAgentPanel
+          v-else-if="panelTab === 'agent'"
+          phone
+          :connections="model.connections"
+          :selected-id="review?.project.agentConnectionId ?? null"
+          :send-mode="sendMode"
+          :picking="picking"
+          :connections-to="connectionsTo"
+          @choose="chooseAgent($event)"
+          @mode="changeMode"
+        />
+        <PlayerInfoPanel
+          v-else-if="panelTab === 'info' && playing"
+          phone
+          :version="playing"
+          :project-name="model.name"
+          @copy="copyForAgent"
+          @download="download()"
+        />
+        <ThreadList
+          v-show="panelTab === 'notes'"
+          ref="thread"
+          :items="threadItems"
+          :playing-id="playing?.id ?? null"
+          :disputing="disputing"
+          :retrying="retrying"
+          @play="watchOnPhone"
+          @play-at="watchOnPhone"
+          @seek="seek"
+          @dispute="sendBack"
+          @copy="copyHandoff"
+          @retry="retry"
+        />
+      </template>
+
+      <template #notes>
+        <NextBatchTray
+          v-if="queue.length > 0"
+          phone
+          :queue="queue"
+          :agent-name="agentName"
+          :sending="sending"
+          :removing="removing"
+          :first="firstRound"
+          :needs-agent="needsAgent"
+          @send="sendBatch"
+          @pick="showPicker"
+          @remove="removeNote"
+          @seek="seek"
+        />
+        <Composer
+          v-model:draft="draft"
+          v-model:scope="noteScope"
+          variant="sheet"
+          :time="currentTime"
+          :send-mode="sendMode"
+          :busy="false"
+          :agent-name="agentName"
+          :can-send="!needsAgent"
+          @update:send-mode="changeMode"
+          @submit="submit"
+          @focus="pauseForNote"
+        />
+      </template>
+    </PlayerPhoneShell>
+
+    <ProjectTrashDialog
+      v-if="model"
+      v-model:open="trashOpen"
+      :title="`Move ${trashTarget?.label ?? 'this version'} to trash?`"
+      description="It leaves this project. Notes on other versions stay."
+      :desktop="desktop"
+      :pending="deleteTakes.isLoading.value"
+      @confirm="confirmTrash"
+    />
   </div>
 </template>
 
 <style>
-/* Follow the drawer: Vaul animates snaps with this curve over 0.5s. */
-.player-pane {
-  transition: height 0.5s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
 .chip-row {
   scrollbar-width: none;
   --fade-start: 0px;
@@ -953,11 +977,5 @@ const missing = computed(() => isNotFoundError(error.value));
 
 .chip-row.chip-fade-end {
   --fade-end: 40px;
-}
-
-@media (min-width: 1024px) {
-  .player-pane {
-    transition: none;
-  }
 }
 </style>

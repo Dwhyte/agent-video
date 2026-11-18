@@ -4,8 +4,9 @@ import type { ScrubberDot } from "~/features/review/player";
 import { formatTimestamp } from "~/lib/mediaPreview";
 
 /**
- * Desktop controls inside the video frame. Always white over a soft scrim, in both themes.
- * Visible while paused; while playing they fade out until the pointer is over the frame.
+ * Controls inside the video frame. Always white over a soft scrim, in both themes.
+ * Desktop: visible while paused; while playing they fade out until the pointer is over the frame.
+ * Phone (10d): always shown, with 36px touch targets.
  */
 const props = defineProps<{
   currentTime: number;
@@ -15,6 +16,7 @@ const props = defineProps<{
   muted: boolean;
   markers: boolean;
   playing: boolean;
+  phone?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -26,12 +28,47 @@ const emit = defineEmits<{
 }>();
 
 const shown = computed(() => (props.markers ? props.dots : []));
+const phoneButton =
+  "pointer-events-auto flex h-9 min-w-9 items-center justify-center rounded-[9px] px-1.5 text-[13px] font-semibold text-white outline-none active:bg-white/15";
 const button =
   "pointer-events-auto flex size-8 items-center justify-center rounded-chrome text-white outline-none transition-colors hover:bg-white/15 focus-visible:bg-white/15";
 </script>
 
 <template>
+  <div v-if="phone" class="pointer-events-none absolute inset-0">
+    <span class="absolute inset-x-0 top-0 h-[72px] bg-linear-to-b from-black/45 to-transparent" />
+    <span class="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-black/60 to-transparent" />
+    <div class="absolute top-1.5 right-1.5 flex gap-0.5">
+      <button type="button" :class="[phoneButton, 'tabular-nums']" aria-label="Playback speed" @click.stop="emit('rate')">{{ rate }}×</button>
+      <button type="button" :class="phoneButton" :aria-label="muted ? 'Unmute' : 'Mute'" @click.stop="emit('mute')">
+        <UIcon :name="muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'" class="size-[17px]" />
+      </button>
+      <button
+        type="button"
+        :class="phoneButton"
+        :aria-label="markers ? 'Hide note markers' : 'Show note markers'"
+        :aria-pressed="markers"
+        @click.stop="emit('markers')"
+      >
+        <UIcon :name="markers ? 'i-lucide-message-square' : 'i-lucide-message-square-off'" class="size-[17px]" />
+      </button>
+    </div>
+    <div class="absolute inset-x-0 bottom-0 flex flex-col pr-2 pb-1.5 pl-3">
+      <div class="flex items-center gap-2">
+        <span class="flex-1 text-[13px] text-white tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.4)]">
+          {{ formatTimestamp(currentTime) }}<span class="text-white/70"> / {{ formatTimestamp(duration) }}</span>
+        </span>
+        <button type="button" :class="phoneButton" aria-label="Full screen" @click.stop="emit('fullscreen')">
+          <UIcon name="i-lucide-maximize" class="size-4" />
+        </button>
+      </div>
+      <div class="pointer-events-auto mr-1">
+        <PlayerScrubber overlay phone :current-time="currentTime" :duration="duration" :dots="shown" @seek="emit('seek', $event)" />
+      </div>
+    </div>
+  </div>
   <div
+    v-else
     class="pointer-events-none absolute inset-0 hidden flex-col justify-between transition-opacity duration-300 lg:flex"
     :class="playing ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100' : 'opacity-100'"
   >
