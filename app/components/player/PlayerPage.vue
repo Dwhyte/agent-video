@@ -913,7 +913,24 @@ const missing = computed(() => isNotFoundError(error.value));
           @dispute="sendBack"
           @copy="copyHandoff"
           @retry="retry"
-        />
+        >
+          <!-- Nothing written or sent yet: how notes work. Picking an agent lives in the Codex tab. -->
+          <div v-if="threadItems.length === 0 && queue.length === 0" class="pt-3">
+            <PlayerSetup
+              :needs-agent="false"
+              :connections="model.connections"
+              :connections-to="connectionsTo"
+              :on-label="onLabel"
+              :next-label="nextLabel"
+              :queue="queue"
+              :picking="picking"
+              :removing="removing"
+              @pick="chooseAgent"
+              @remove="removeNote"
+              @seek="seek"
+            />
+          </div>
+        </ThreadList>
       </template>
 
       <template #notes>
