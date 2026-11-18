@@ -4,15 +4,16 @@ import { isWorkspaceSection, workspaceHome } from "#shared/workspacePaths";
 
 /**
  * Phone chrome (04 · 06): the floating menu · search pill on the left, the blue + on the right.
- * + opens the create overlay: the page dims nearly to black, the two upload choices rise in one
+ * + opens the create overlay: the page dims nearly to black, New project and the two upload choices rise in one
  * after another above the button, and + turns into ×. Each choice opens the system picker right
  * away (it has to happen inside the tap), then hands the files to New project.
  */
 const route = useRoute();
 const { data: user } = useMe();
-const { menuOpen, createOpen, searchOpen, openNewProjectWith } = useAppChrome();
+const { menuOpen, createOpen, searchOpen, openNewProject, openNewProjectWith } = useAppChrome();
 
 const createItems = [
+  { kind: "new", label: "New project", detail: "Name it, add your video and assets", icon: "i-lucide-folder-plus" },
   { kind: "files", label: "Upload files", detail: "Video, B-roll, images, sound", icon: "i-lucide-file" },
   { kind: "folder", label: "Upload folder", detail: "Everything for one project at once", icon: "i-lucide-folder" },
 ] as const;
@@ -53,7 +54,13 @@ function toggleCreate(): void {
   createOpen.value = !createOpen.value;
 }
 
-function pick(kind: "files" | "folder"): void {
+function pick(kind: "new" | "files" | "folder"): void {
+  if (kind === "new") {
+    createOpen.value = false;
+    openNewProject();
+    return;
+  }
+
   (kind === "folder" ? folderInput : fileInput).value?.click();
 }
 
@@ -133,7 +140,7 @@ onBeforeUnmount(() => {
       <div class="tray-bar pointer-events-none fixed inset-x-5 z-40 flex items-center">
         <div
           class="tray-cluster flex items-center gap-1 rounded-full p-2 shadow-[inset_0_0_0_1px_var(--av-line),0_12px_30px_rgb(0_0_0/0.35)] backdrop-blur-[20px]"
-          :class="shown ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'"
+          :class="shown || menuOpen ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'"
         >
           <button type="button" aria-label="Menu" class="tray-btn" @click="menuOpen = true">
             <UIcon name="i-lucide-menu" class="size-[22px]" />
@@ -147,6 +154,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="tray-fab fixed right-5 z-[80] flex size-16 items-center justify-center rounded-full bg-[#0011ff] text-white shadow-[0_12px_30px_rgba(0,17,255,0.35),0_4px_12px_rgba(0,0,0,0.5)] outline-none active:scale-95"
+        :class="menuOpen ? 'pointer-events-none opacity-0' : ''"
+        :inert="menuOpen || undefined"
         :aria-label="createOpen ? 'Close' : 'New project'"
         :aria-expanded="createOpen"
         @click="toggleCreate"
@@ -201,8 +210,11 @@ onBeforeUnmount(() => {
   transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* The menu (05) slides over the page: the pill and + fade out under it and back after. */
 .tray-fab {
-  transition: scale 160ms ease-out;
+  transition:
+    scale 160ms ease-out,
+    opacity 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tray-plus {
@@ -231,6 +243,7 @@ onBeforeUnmount(() => {
   .tray-scrim,
   .tray-cluster,
   .tray-plus,
+  .tray-fab,
   .tray-row,
   .tray-row.is-in {
     transition: none;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UDrawer, UModal } from "#components";
 import { menuUi } from "~/lib/menuUi";
 import {
   MAX_UPLOAD_BYTES_MESSAGE,
@@ -32,6 +33,25 @@ const { newProjectOpen, takePendingPick } = useAppChrome();
 const draft = useProjectDraftStore();
 const connections = useConnections();
 const me = useMe();
+
+/**
+ * Phones (07 · 07b) get the same form as a bottom sheet: Nuxt UI's Drawer, which drags down to
+ * close, with bigger fields and an Upload button. Desktop keeps the centred modal.
+ */
+const phone = ref(false);
+let phoneQuery: MediaQueryList | null = null;
+
+function syncPhone(): void {
+  phone.value = phoneQuery?.matches ?? false;
+}
+
+onMounted(() => {
+  phoneQuery = window.matchMedia("(max-width: 767px)");
+  syncPhone();
+  phoneQuery.addEventListener("change", syncPhone);
+});
+
+onBeforeUnmount(() => phoneQuery?.removeEventListener("change", syncPhone));
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const folderInputRef = ref<HTMLInputElement | null>(null);
@@ -265,14 +285,14 @@ const readingLabel = computed(() =>
 
 const pickerHeight = computed(() => {
   if (!showSelection.value) {
-    return "32px";
+    return phone.value ? "44px" : "32px";
   }
 
   if (pickedChips.value.length > 0) {
-    return "72px";
+    return phone.value ? "86px" : "72px";
   }
 
-  return "44px";
+  return phone.value ? "48px" : "44px";
 });
 
 const nextReady = computed(() => hasFiles.value && !readingFolder.value);
@@ -648,6 +668,26 @@ onUnmounted(() => {
   window.removeEventListener("drop", onDrop);
 });
 
+const drawerUi = {
+  overlay: "z-[90] bg-black/60",
+  content:
+    "z-[100] max-h-[94dvh] rounded-t-[24px]! bg-well! ring-0! shadow-[0_-1px_0_var(--av-line)]!",
+  handle: "mt-2! h-[5px]! w-9! bg-fg-6!",
+  container: "gap-2.5 overflow-y-auto px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]",
+  header: "min-h-0! gap-2! p-0! pt-0.5 pb-1!",
+  wrapper: "flex min-w-0 flex-1 items-center gap-2",
+  title: "flex min-w-0 flex-1 items-center gap-2 text-[17px]! font-semibold! text-fg!",
+  actions: "gap-0!",
+  body: "flex flex-col gap-2.5 overflow-visible! p-0!",
+  footer: "mt-0! flex-row! items-center gap-2 p-0! pt-1!",
+};
+
+const shell = computed(() =>
+  phone.value
+    ? { is: UDrawer, props: { ui: drawerUi, handle: true } }
+    : { is: UModal, props: { portal: false, ui: modalUi.value, content: { onFocusOutside: (event: Event) => event.preventDefault() } } },
+);
+
 const modalUi = computed(() => ({
   overlay: "z-[90] bg-black/55!",
   content:
@@ -663,16 +703,12 @@ const modalUi = computed(() => ({
 </script>
 
 <template>
-  <UModal
-    v-model:open="newProjectOpen"
-    :portal="false"
-    :ui="modalUi"
-    :content="{ onFocusOutside: (event: Event) => event.preventDefault() }"
-  >
+  <component :is="shell.is" v-model:open="newProjectOpen" v-bind="shell.props">
     <template #title>
       <UIcon
         name="i-lucide-folder-plus"
-        class="size-4 shrink-0 text-fg"
+        class="shrink-0 text-fg"
+        :class="phone ? 'size-[18px]' : 'size-4'"
       />
       New project
     </template>
@@ -683,6 +719,7 @@ const modalUi = computed(() => ({
         color="neutral"
         variant="ghost"
         class="np-close size-7 justify-center p-0"
+        :class="{ 'np-lg': phone }"
         :ui="{ leadingIcon: 'size-[15px]' }"
         aria-label="Close"
         @click="cancelNewProject"
@@ -727,7 +764,8 @@ const modalUi = computed(() => ({
             variant="ghost"
             size="xs"
             class="np-upload h-8 px-2.5"
-            :ui="{ leadingIcon: 'size-[13px]' }"
+            :class="{ 'np-lg': phone }"
+            :ui="{ leadingIcon: phone ? 'size-4' : 'size-[13px]' }"
             @click="fileInputRef?.click()"
           />
           <UButton
@@ -738,26 +776,30 @@ const modalUi = computed(() => ({
             variant="ghost"
             size="xs"
             class="np-upload h-8 px-2.5"
-            :ui="{ leadingIcon: 'size-[13px]' }"
+            :class="{ 'np-lg': phone }"
+            :ui="{ leadingIcon: phone ? 'size-4' : 'size-[13px]' }"
             @click="onUploadFolder"
           />
-          <span class="pl-1 text-[12px] text-fg-4">or drop anywhere</span>
+          <span v-if="!phone" class="pl-1 text-[12px] text-fg-4">or drop anywhere</span>
         </div>
 
         <div
           class="project-picker-layer np-card absolute inset-x-0 top-0 flex flex-col gap-1.5 overflow-hidden"
-          :class="
-            showSelection ? 'opacity-100' : 'pointer-events-none opacity-0'
-          "
+          :class="[
+            showSelection ? 'opacity-100' : 'pointer-events-none opacity-0',
+            phone ? (pickedChips.length > 0 ? 'np-lg np-lg-chips' : 'np-lg') : '',
+          ]"
           :inert="!showSelection"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex items-center" :class="phone ? 'h-10 gap-2.5' : 'gap-2'">
             <UIcon
               :name="selectionIcon"
-              class="size-[15px] shrink-0 text-fg-3"
+              class="shrink-0 text-fg-3"
+              :class="phone ? 'size-[17px]' : 'size-[15px]'"
             />
             <div
-              class="min-w-0 flex-1 truncate text-[13px] leading-none text-fg"
+              class="min-w-0 flex-1 truncate leading-none text-fg"
+              :class="phone ? 'text-[15px]' : 'text-[13px]'"
             >
               <template v-if="readingFolder">
                 {{ readingLabel }}
@@ -783,15 +825,16 @@ const modalUi = computed(() => ({
               color="neutral"
               variant="ghost"
               size="xs"
-              class="np-remove size-[26px] justify-center p-0"
-              :ui="{ leadingIcon: 'size-3.5' }"
+              class="np-remove justify-center p-0"
+              :class="phone ? 'size-10' : 'size-[26px]'"
+              :ui="{ leadingIcon: phone ? 'size-4' : 'size-3.5' }"
               aria-label="Remove"
               @click="clearSelection"
             />
           </div>
           <div v-if="pickedChips.length > 0" class="flex flex-wrap gap-1.5">
-            <span v-for="chip in pickedChips" :key="chip.label" class="np-chip">
-              <UIcon :name="chip.icon" class="size-3" />
+            <span v-for="chip in pickedChips" :key="chip.label" class="np-chip" :class="{ 'np-lg': phone }">
+              <UIcon :name="chip.icon" :class="phone ? 'size-[13px] text-fg-3' : 'size-3'" />
               {{ chip.label }}
             </span>
           </div>
@@ -805,13 +848,15 @@ const modalUi = computed(() => ({
       <input
         v-model="projectName"
         type="text"
-        class="np-field h-[38px] px-3"
+        class="np-field px-3"
+        :class="phone ? 'np-lg h-12' : 'h-[38px]'"
         placeholder="Project name"
         aria-label="Project name"
       />
       <textarea
         v-model="brief"
-        class="np-field h-24 resize-none px-3 py-2.5"
+        class="np-field resize-none px-3"
+        :class="phone ? 'np-lg h-[110px] py-3' : 'h-24 py-2.5'"
         placeholder="Brief for the agent (optional)"
         aria-label="Brief for the agent"
       />
@@ -833,7 +878,8 @@ const modalUi = computed(() => ({
           color="neutral"
           variant="ghost"
           size="xs"
-          class="np-agent h-9! gap-2 px-3!"
+          class="np-agent"
+          :class="phone ? 'np-lg h-11! gap-[7px] px-3!' : 'h-9! gap-2 px-3!'"
         >
           <img
             v-if="agentMark"
@@ -854,30 +900,31 @@ const modalUi = computed(() => ({
         color="neutral"
         variant="ghost"
         size="xs"
-        class="np-cancel h-9! gap-2.5 ps-3.5! pe-2!"
+        class="np-cancel"
+        :class="phone ? 'np-lg h-11! px-3.5!' : 'h-9! gap-2.5 ps-3.5! pe-2!'"
         @click="cancelNewProject"
       >
         Cancel
-        <span class="np-kbd">ESC</span>
+        <span v-if="!phone" class="np-kbd">ESC</span>
       </UButton>
       <UButton
         type="button"
         color="neutral"
         variant="ghost"
         size="xs"
-        class="np-next h-9! gap-2.5 ps-4! pe-2!"
-        :class="nextReady ? 'np-next-on' : 'np-next-off'"
+        class="np-next"
+        :class="[nextReady ? 'np-next-on' : 'np-next-off', phone ? 'np-lg h-11! px-[18px]!' : 'h-9! gap-2.5 ps-4! pe-2!']"
         :disabled="!canSubmit"
         @click="goNext"
       >
-        Next
-        <span class="flex items-center gap-1">
+        {{ phone ? "Upload" : "Next" }}
+        <span v-if="!phone" class="flex items-center gap-1">
           <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">⌘</span>
           <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">↵</span>
         </span>
       </UButton>
     </template>
-  </UModal>
+  </component>
 </template>
 
 <style scoped>
@@ -1055,6 +1102,49 @@ const modalUi = computed(() => ({
 .np-dragging {
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px var(--av-fg-6);
+}
+
+/* Phone sheet (07 · 07b): 44–48px controls, 16px text so iOS doesn't zoom into the fields. */
+.np-lg.np-field {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.np-lg.np-card {
+  padding: 4px 4px 4px 12px;
+}
+
+.np-lg.np-card.np-lg-chips {
+  padding-bottom: 10px;
+}
+
+.np-lg.np-chip {
+  height: 26px;
+  padding: 0 8px;
+  font-weight: 500;
+}
+
+.np-close.np-lg {
+  width: 36px !important;
+  height: 36px !important;
+  background: transparent !important;
+}
+
+.np-upload.np-lg {
+  height: 44px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 0 0 1px var(--av-line-2) !important;
+  color: var(--av-fg) !important;
+  font-size: 14px !important;
+  gap: 8px !important;
+}
+
+.np-agent.np-lg,
+.np-cancel.np-lg,
+.np-next.np-lg {
+  border-radius: 10px !important;
+  font-size: 14px !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
