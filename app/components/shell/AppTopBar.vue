@@ -64,7 +64,7 @@ const menuItems = computed(() => [
 <template>
   <header
     v-if="topBar.kind === 'project'"
-    class="flex h-11 shrink-0 items-center gap-2 border-b border-subtle bg-page py-2 md:py-0 px-3 md:px-5"
+    class="hidden h-11 shrink-0 items-center gap-2 border-b border-subtle bg-page px-5 md:flex"
   >
     <NuxtLink
       :to="topBar.homeTo"

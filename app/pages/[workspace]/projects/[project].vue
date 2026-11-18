@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { downloadFiles } from "~/lib/downloadFile";
 import type { AppTopBar } from "~/composables/useAppChrome";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import AgentMark from "~/components/onboarding/AgentMark.vue";
+import { menuDangerItem, menuUi } from "~/lib/menuUi";
 import { useQueryCache } from "@pinia/colada";
 import { UploadCancelledError } from "~/lib/directUpload";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
@@ -163,6 +166,20 @@ const topBar = computed<AppTopBar>(() => {
 });
 
 usePageTopBar(topBar);
+
+// Phone header (2d): back, then the agent mark and ⋯ with no wells behind them.
+const statusMeta = computed(() => [model.value?.agent?.name, model.value?.updatedLabel].filter(Boolean).join(" · "));
+const readyLabel = computed(() =>
+  model.value?.latest && !model.value.latest.isOriginal ? `${model.value.latest.label} ready to review` : "Ready",
+);
+const moreItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    { label: "Agent", icon: "i-lucide-bot", onSelect: () => (agentOpen.value = true) },
+    { label: "Rename", icon: "i-lucide-pencil", onSelect: () => setTab("settings") },
+    { label: "Download assets", icon: "i-lucide-download", disabled: !model.value?.assets.length, onSelect: () => model.value && downloadIds(model.value.assets.map((asset) => asset.id)) },
+  ],
+  [{ label: "Delete project", icon: "i-lucide-trash-2", class: menuDangerItem, ui: { itemLeadingIcon: "text-[#dc2626]" }, onSelect: () => askTrash("project") }],
+]);
 
 watch(projectSettingsRequest, (value, previous) => {
   if (value !== previous) {
@@ -604,9 +621,29 @@ const allVisiblePicked = computed(() => {
     </p>
     <template v-else>
       <div class="flex min-h-0 flex-1 flex-col">
-        <div class="flex flex-col gap-1.5 px-4 pt-4 md:px-8 md:pt-7">
-          <h1 class="text-[26px] leading-tight font-bold tracking-tight md:text-[22px] md:font-semibold">{{ displayName }}</h1>
-          <div class="flex flex-wrap items-center gap-3.5">
+        <div class="box-content flex h-14 shrink-0 items-center gap-1 px-3 pt-[env(safe-area-inset-top)] md:hidden">
+          <NuxtLink :to="homeTo" aria-label="Back to projects" class="chrome-back rounded-chrome !size-[34px] no-underline">
+            <UIcon name="i-lucide-arrow-left" class="size-4" />
+          </NuxtLink>
+          <div class="flex-1" />
+          <button
+            type="button"
+            :aria-label="model.agent ? `Agent: ${model.agent.name}` : 'Pick an agent'"
+            class="flex size-10 items-center justify-center rounded-chrome text-fg-3 active:bg-hairline"
+            @click="agentOpen = true"
+          >
+            <AgentMark v-if="model.agent" :kind="model.agent.kind" size="row" class="!size-[18px]" />
+            <UIcon v-else name="i-lucide-unplug" class="size-[18px]" />
+          </button>
+          <UDropdownMenu :items="moreItems" :content="{ align: 'end', sideOffset: 6 }" :ui="menuUi">
+            <button type="button" aria-label="More" class="flex size-10 items-center justify-center rounded-chrome text-fg active:bg-hairline data-[state=open]:bg-hairline">
+              <UIcon name="i-lucide-ellipsis" class="size-5" />
+            </button>
+          </UDropdownMenu>
+        </div>
+        <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
+          <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">{{ displayName }}</h1>
+          <div class="flex min-w-0 items-center gap-2 text-[13px]">
             <span v-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-warn">
               <span class="size-1.5 rounded-full bg-warn-fill" />
               Working
@@ -625,15 +662,19 @@ const allVisiblePicked = computed(() => {
             </span>
             <span v-else-if="model.status === 'ready'" class="flex items-center gap-1.5 text-[13px] font-medium text-ok">
               <span class="size-1.5 rounded-full bg-ok" />
-              Ready
+              {{ readyLabel }}
             </span>
             <span v-else class="flex items-center gap-1.5 text-[13px] font-medium text-fg-4">
               <span class="size-1.5 rounded-full bg-fg-4" />
               Not started
             </span>
+            <span v-if="statusMeta" class="min-w-0 truncate text-fg-4">· {{ statusMeta }}</span>
           </div>
         </div>
-        <div class="mt-3 flex gap-5 border-b border-subtle px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
+        <div
+          class="mx-4 mt-3.5 grid grid-cols-4 gap-0.5 rounded-chrome-menu bg-raised p-[3px] shadow-[inset_0_0_0_1px_var(--av-hairline)] md:mx-0 md:mt-3.5 md:flex md:gap-5 md:rounded-none! md:border-b md:border-subtle md:bg-transparent md:p-0 md:px-8 md:shadow-none"
+          role="tablist"
+        >
           <button
             v-for="item in [
               { id: 'overview', label: 'Overview', count: '' },
@@ -644,8 +685,8 @@ const allVisiblePicked = computed(() => {
             :key="item.id"
             type="button"
             role="tab"
-            class="flex h-8 items-center gap-1.5 text-sm font-medium md:h-8"
-            :class="tab === item.id ? 'text-fg shadow-[inset_0_-2px_0_var(--av-link)]' : 'text-fg-4'"
+            class="project-tab flex h-9 items-center justify-center gap-1 rounded-chrome text-sm font-medium whitespace-nowrap md:h-8 md:justify-start md:gap-1.5 md:rounded-none!"
+            :class="tab === item.id ? 'is-on text-fg' : 'text-fg-3 md:text-fg-4'"
             :aria-selected="tab === item.id"
             @click="setTab(item.id as ProjectTab)"
           >
@@ -799,6 +840,34 @@ const allVisiblePicked = computed(() => {
 </template>
 
 <style>
+/* Phone (2d): a segmented control, the open tab a raised pill. Desktop: underline tabs. */
+.project-tab {
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 767px) {
+  .project-tab.is-on {
+    background: var(--av-line);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+
+  :root:not(.dark) .project-tab.is-on {
+    background: var(--av-page);
+    box-shadow:
+      inset 0 0 0 1px var(--av-hairline),
+      0 1px 2px rgb(0 0 0 / 0.08);
+  }
+}
+
+@media (min-width: 768px) {
+  .project-tab.is-on {
+    box-shadow: inset 0 -2px 0 var(--av-link);
+  }
+}
+
 .selection-bar {
   translate: -50% 0;
 }

@@ -363,97 +363,62 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
       </UButton>
     </div>
 
-    <div class="flex items-center gap-1.5 md:hidden">
-      <div class="min-w-0 flex-1 leading-snug">
-        <p class="font-medium">{{ filtered ? `${visible.length} of ${assets.length} assets` : `${assets.length} assets` }}</p>
-        <p class="text-xs text-fg-4">{{ summary }}</p>
+    <!-- Phone (2e): count and sort on the left, ⋮ opens the action row under it. -->
+    <div class="flex items-center gap-2 md:hidden">
+      <div class="min-w-0 flex-1 leading-[1.3]">
+        <p class="text-[15px] font-medium text-fg">{{ filtered ? `${visible.length} of ${assets.length} assets` : `${assets.length} assets` }}</p>
+        <p class="truncate text-xs text-fg-4">{{ summary }}</p>
       </div>
-      <div
-        v-if="assets.length > 0"
-        class="flex h-8 items-center gap-0.5 rounded-chrome bg-well p-0.5"
-        role="group"
-        aria-label="Layout"
-      >
-        <UButton
-          type="button"
-          icon="i-lucide-layout-grid"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          square
-          aria-label="Grid view"
-          :aria-pressed="layout === 'grid'"
-          class="chrome-segment rounded-chrome-xs"
-          :class="layout === 'grid' ? 'chrome-segment-on' : undefined"
-          :ui="{ leadingIcon: 'chrome-icon-13' }"
-          @click="setLayout('grid')"
-        />
-        <UButton
-          type="button"
-          icon="i-lucide-list"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          square
-          aria-label="List view"
-          :aria-pressed="layout === 'list'"
-          class="chrome-segment rounded-chrome-xs"
-          :class="layout === 'list' ? 'chrome-segment-on' : undefined"
-          :ui="{ leadingIcon: 'chrome-icon-13' }"
-          @click="setLayout('list')"
-        />
-      </div>
-      <UButton
+      <button
         type="button"
-        icon="i-lucide-ellipsis-vertical"
-        color="neutral"
-        variant="solid"
-        square
         aria-label="More options"
-        class="size-10 rounded-xl"
+        :aria-expanded="rowOpen"
+        class="flex size-10 shrink-0 items-center justify-center rounded-cover transition-colors duration-200"
         :class="rowOpen ? 'bg-fg text-page' : 'bg-line text-fg'"
         @click="rowOpen = !rowOpen"
-      />
-    </div>
-    <div v-if="rowOpen" class="flex items-center md:hidden">
-      <UButton
-        type="button"
-        color="neutral"
-        variant="ghost"
-        square
-        aria-label="Select"
-        class="size-11"
-        @click="emit('selectAll')"
       >
-        <span
-          class="flex size-5 items-center justify-center rounded-[5px] shadow-[inset_0_0_0_1.5px_var(--av-fg)]"
-          :class="picked.length > 0 ? 'bg-[#0011ff] shadow-none' : 'bg-transparent'"
-        >
-          <UIcon v-if="picked.length > 0" :name="allOn ? 'i-lucide-check' : 'i-lucide-minus'" class="size-3.5 text-white" />
-        </span>
-      </UButton>
-      <div class="flex-1" />
-      <UButton
-        type="button"
-        icon="i-lucide-sliders-horizontal"
-        color="neutral"
-        variant="ghost"
-        square
-        aria-label="Filter"
-        class="relative size-11"
-        :class="filtered ? 'text-link' : 'text-fg'"
-        @click="emit('openFilter')"
-      />
-      <UButton
-        type="button"
-        icon="i-lucide-upload"
-        color="neutral"
-        variant="ghost"
-        square
-        aria-label="Upload"
-        class="size-11 text-fg"
-        @click="fileInput?.click()"
-      />
+        <UIcon name="i-lucide-ellipsis-vertical" class="size-[18px]" />
+      </button>
+    </div>
+    <div
+      class="grid transition-[grid-template-rows,margin-top,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:hidden"
+      :class="rowOpen ? 'mt-[-6px] grid-rows-[1fr] opacity-100' : '-mt-3.5 grid-rows-[0fr] opacity-0'"
+      :inert="!rowOpen || undefined"
+    >
+      <div class="min-h-0 overflow-hidden">
+        <div class="-mx-2.5 flex items-center">
+          <button type="button" aria-label="Select" class="flex size-11 items-center justify-center" @click="emit('selectAll')">
+            <span
+              class="flex size-5 items-center justify-center rounded-[5px] transition-colors"
+              :class="picked.length > 0 ? 'bg-[#0011ff]' : 'shadow-[inset_0_0_0_1.5px_var(--av-fg)]'"
+            >
+              <UIcon v-if="picked.length > 0" :name="allOn ? 'i-lucide-check' : 'i-lucide-minus'" class="size-3.5 text-white" />
+            </span>
+          </button>
+          <div class="flex-1" />
+          <button
+            type="button"
+            :aria-label="layout === 'grid' ? 'List view' : 'Grid view'"
+            class="flex size-11 items-center justify-center text-fg"
+            @click="setLayout(layout === 'grid' ? 'list' : 'grid')"
+          >
+            <UIcon :name="layout === 'grid' ? 'i-lucide-list' : 'i-lucide-layout-grid'" class="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Filter and sort"
+            class="relative flex size-11 items-center justify-center"
+            :class="filtered ? 'text-link' : 'text-fg'"
+            @click="emit('openFilter')"
+          >
+            <UIcon name="i-lucide-sliders-horizontal" class="size-5" />
+            <span v-if="filtered" class="absolute top-2.5 right-2.5 size-1.5 rounded-full bg-link" />
+          </button>
+          <button type="button" aria-label="Upload" class="flex size-11 items-center justify-center text-fg" @click="fileInput?.click()">
+            <UIcon name="i-lucide-upload" class="size-5" />
+          </button>
+        </div>
+      </div>
     </div>
 
     <input ref="fileInput" type="file" multiple class="hidden" @change="pickFiles" />
@@ -515,7 +480,7 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
           </template>
         </UTable>
       </div>
-      <TransitionGroup v-else tag="div" name="asset-in" class="grid grid-cols-3 gap-x-1.5 gap-y-3 md:grid-cols-10 md:gap-x-2 md:gap-y-3">
+      <TransitionGroup v-else tag="div" name="asset-in" class="grid grid-cols-3 gap-x-1.5 gap-y-3.5 md:grid-cols-10 md:gap-x-2 md:gap-y-3">
         <div key="drop" class="flex min-w-0 flex-col gap-1">
           <button
             type="button"
@@ -578,18 +543,18 @@ function onRowSelect(event: Event, row: TableRow<AssetRow>): void {
               </span>
             </span>
             <PreviewRing v-if="previewWorking(asset)" :dim="asset.previewState === 'pending'" />
-            <span class="absolute bottom-1 left-1 flex h-4 items-center rounded bg-black/65 px-1 text-[10px] font-semibold">{{ asset.badge }}</span>
+            <span class="absolute bottom-2 left-2 flex h-[18px] items-center rounded-[5px] bg-black/65 px-1.5 text-[11px] font-semibold text-white md:bottom-1 md:left-1 md:h-4 md:rounded md:px-1 md:text-[10px]">{{ asset.badge }}</span>
             <span v-if="asset.isMain" class="absolute top-1 left-1 flex h-4 items-center rounded bg-fg px-1 text-[10px] font-semibold text-page">Main</span>
             <span v-if="asset.used && !selecting" class="absolute top-1.5 right-1.5 size-2 rounded-full bg-link" />
             <span
               v-if="selecting"
-              class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full md:size-5"
+              class="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full md:size-5"
               :class="picked.includes(asset.id) ? 'bg-[#0011ff]' : 'bg-black/40 shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.7)]'"
             >
               <UIcon v-if="picked.includes(asset.id)" name="i-lucide-check" class="size-3 text-white" />
             </span>
           </span>
-          <span class="truncate px-0.5 text-[11px] text-fg-3 md:text-[11px]">{{ asset.filename }}</span>
+          <span class="truncate px-0.5 text-xs text-fg-3 md:text-[11px]">{{ asset.filename }}</span>
         </button>
       </TransitionGroup>
     </div>
