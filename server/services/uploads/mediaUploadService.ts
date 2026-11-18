@@ -376,6 +376,39 @@ export async function signObjectGetUrl(
   return `/api/media/${storageKey}`
 }
 
+/** "Test Edits V2.mp4" → safe for a Content-Disposition header, with an RFC 5987 UTF-8 copy. */
+export function attachmentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')
+
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+}
+
+/**
+ * A short-lived URL that downloads the object as a file instead of opening it in the browser.
+ * Always signed (even with a public bucket domain) so the attachment header can ride along.
+ */
+export async function signObjectDownloadUrl(
+  storageKey: string,
+  filename: string,
+  expiresIn = 300,
+): Promise<string> {
+  if (storageKey.startsWith('http://') || storageKey.startsWith('https://')) {
+    return storageKey
+  }
+
+  if (isR2Configured()) {
+    const command = new GetObjectCommand({
+      Bucket: getR2Config().bucket,
+      Key: storageKey,
+      ResponseContentDisposition: attachmentDisposition(filename),
+    })
+
+    return getSignedUrl(getS3Client(), command, { expiresIn })
+  }
+
+  return `/api/media/${storageKey}?download=${encodeURIComponent(filename)}`
+}
+
 export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
   return signObjectGetUrl(storageKey, DEFAULT_READ_URL_EXPIRY_SECONDS)
 }

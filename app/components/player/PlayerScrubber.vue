@@ -8,8 +8,10 @@ const props = withDefaults(
     duration: number;
     dots: ScrubberDot[];
     compact?: boolean;
+    /** Drawn over the video: white track and playhead, fixed colors in both themes. */
+    overlay?: boolean;
   }>(),
-  { compact: false },
+  { compact: false, overlay: false },
 );
 
 const emit = defineEmits<{ seek: [seconds: number] }>();
@@ -69,7 +71,7 @@ function key(event: KeyboardEvent): void {
     :aria-valuemax="Math.round(duration)"
     :aria-valuenow="Math.round(currentTime)"
     :aria-valuetext="formatTimestamp(currentTime)"
-    class="relative w-full touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-primary"
+    class="relative w-full cursor-pointer touch-none select-none rounded-[2px] outline-none focus-visible:ring-1 focus-visible:ring-primary"
     :class="compact ? 'h-[14px]' : 'h-[18px]'"
     @pointerdown="down"
     @pointermove="move"
@@ -77,8 +79,15 @@ function key(event: KeyboardEvent): void {
     @pointercancel="up"
     @keydown="key"
   >
-    <div class="absolute inset-x-0 h-[3px] rounded-[2px] bg-[#262626]" :class="compact ? 'top-[6px]' : 'top-2'" />
-    <div class="absolute left-0 h-[3px] rounded-[2px] bg-[#fafafa]" :class="compact ? 'top-[6px]' : 'top-2'" :style="{ width: playhead }" />
+    <div
+      class="absolute inset-x-0 h-[3px] rounded-[2px]"
+      :class="[compact ? 'top-[6px]' : 'top-2', overlay ? 'bg-white/25' : 'bg-line']"
+    />
+    <div
+      class="absolute left-0 h-[3px] rounded-[2px]"
+      :class="[compact ? 'top-[6px]' : 'top-2', overlay ? 'bg-white' : 'bg-fg']"
+      :style="{ width: playhead }"
+    />
     <button
       v-for="dot in dots"
       :key="dot.id"
@@ -87,15 +96,23 @@ function key(event: KeyboardEvent): void {
       class="absolute box-border rounded-full border-2"
       :class="[
         compact ? 'top-[3px] -ml-1 size-[9px]' : 'top-1 -ml-[5px] size-[11px]',
-        dot.open ? 'border-[#facc15] bg-transparent' : 'border-[#737373] bg-[#737373]',
+        dot.open
+          ? overlay ? 'border-[#fbbf24] bg-transparent' : 'border-warn-fill bg-transparent'
+          : overlay ? 'border-white/70 bg-white/70' : 'border-fg-4 bg-fg-4',
       ]"
       :style="{ left: pct(dot.timeSeconds) }"
       @pointerdown.stop
       @click="emit('seek', dot.timeSeconds)"
     />
     <span
-      class="pointer-events-none absolute rounded-full bg-[#fafafa]"
-      :class="compact ? 'top-px -ml-1.5 size-3 shadow-[0_0_0_3px_#000]' : 'top-0.5 -ml-[7px] size-[14px] shadow-[0_0_0_3px_#050505]'"
+      class="pointer-events-none absolute rounded-full"
+      :class="
+        overlay
+          ? 'top-[3px] -ml-1.5 size-3 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+          : compact
+            ? 'top-px -ml-1.5 size-3 bg-fg shadow-[0_0_0_3px_var(--av-page)]'
+            : 'top-0.5 -ml-[7px] size-[14px] bg-fg shadow-[0_0_0_3px_var(--av-page)]'
+      "
       :style="{ left: playhead }"
     />
   </div>

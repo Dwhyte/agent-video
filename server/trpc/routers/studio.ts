@@ -5,6 +5,7 @@ import {
   createLibraryReel,
   createProject,
   createReel,
+  getDownloadUrl,
   getMediaUrl,
   getOriginalUrl,
   getTakePage,
@@ -20,6 +21,7 @@ import {
   createLibraryReelInputSchema,
   createProjectInputSchema,
   createReelInputSchema,
+  downloadInputSchema,
   getProjectInputSchema,
   listReelsInputSchema,
   presignRawUploadPartInputSchema,
@@ -94,6 +96,10 @@ export const studioRouter = router({
 
   getMediaUrl: protectedProcedure.input(takeIdInputSchema).query(({ ctx, input }) =>
     withTrpcError(async () => getMediaUrl(ctx.userId, input.takeId)),
+  ),
+
+  getDownloadUrl: protectedProcedure.input(downloadInputSchema).query(({ ctx, input }) =>
+    withTrpcError(async () => getDownloadUrl(ctx.userId, input.takeId, input.name)),
   ),
 
   getOriginalUrl: protectedProcedure.input(takeIdInputSchema).query(({ ctx, input }) =>

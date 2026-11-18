@@ -13,6 +13,8 @@ const props = defineProps<{
   desktop: boolean;
   /** Screen height left for the sheet when it is up (under header + player). */
   upHeight: number;
+  /** Desktop: the tray and composer only show on the Notes tab. */
+  showBottom?: boolean;
 }>();
 
 const down = defineModel<boolean>("down", { default: false });
@@ -73,7 +75,7 @@ const activeSnap = computed<string | number | null>({
 const WIDTH_KEY = "evie.player.threadWidth";
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 640;
-const DEFAULT_WIDTH = 420;
+const DEFAULT_WIDTH = 440;
 // The player keeps at least this much so the video never gets squeezed out.
 const PLAYER_MIN = 420;
 
@@ -168,7 +170,7 @@ watch(
 <template>
   <section
     v-if="desktop"
-    class="relative flex min-h-0 flex-none flex-col border-l border-hairline"
+    class="relative flex min-h-0 flex-none flex-col border-l border-hairline bg-panel"
     :class="resizing ? 'select-none' : ''"
     :style="{ width: `${shownWidth}px` }"
   >
@@ -191,8 +193,9 @@ watch(
         :class="resizing ? 'bg-[#0011ff]' : 'bg-line-strong group-hover:bg-fg-5 group-focus-visible:bg-[#0011ff]'"
       />
     </div>
+    <slot name="head" />
     <slot name="thread" />
-    <div class="flex w-full flex-col gap-2.5 px-5 pb-3.5">
+    <div v-if="showBottom !== false" class="flex w-full flex-col gap-2.5 px-4 pb-4">
       <slot name="bottom" />
     </div>
   </section>

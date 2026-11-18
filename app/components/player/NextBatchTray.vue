@@ -46,7 +46,7 @@ const sendLabel = computed(() => `Send ${countLabel.value} to ${props.agentName}
     <div v-else class="flex items-center gap-2.5">
       <button
         type="button"
-        class="flex min-w-0 flex-1 flex-col text-left leading-[1.3] lg:flex-row lg:items-center lg:gap-2"
+        class="flex min-w-0 flex-1 flex-col gap-0.5 text-left leading-[1.3]"
         :aria-expanded="open"
         @click="open = !open"
       >
@@ -54,7 +54,7 @@ const sendLabel = computed(() => `Send ${countLabel.value} to ${props.agentName}
           {{ first ? "First batch" : "Next batch" }} · {{ countLabel }}
           <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'" class="size-3.5 text-fg-4" />
         </span>
-        <span class="min-w-0 truncate text-xs text-fg-3 lg:text-[11px] lg:text-fg-4">{{ open ? "Not sent yet" : summary }}</span>
+        <span class="min-w-0 truncate text-xs text-fg-3">{{ open ? "Not sent yet" : summary }}</span>
       </button>
       <UTooltip :text="sendLabel" :content="{ side: 'top', align: 'end' }">
         <button

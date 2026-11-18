@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { downloadFiles } from "~/lib/downloadFile";
 import type { AppTopBar } from "~/composables/useAppChrome";
 import { useQueryCache } from "@pinia/colada";
 import { UploadCancelledError } from "~/lib/directUpload";
@@ -370,12 +371,11 @@ watch(
 );
 
 async function downloadIds(ids: string[]): Promise<void> {
-  for (const takeId of ids) {
-    const result = await useNuxtApp().$trpc.studio.getOriginalUrl.query({ takeId });
-
-    if (result.url) {
-      window.open(result.url, "_blank", "noopener");
-    }
+  try {
+    const files = await Promise.all(ids.map((takeId) => useNuxtApp().$trpc.studio.getDownloadUrl.query({ takeId })));
+    await downloadFiles(files);
+  } catch (caught) {
+    showSnackbar(caught instanceof Error ? caught.message : "Couldn't download that.", "error");
   }
 }
 

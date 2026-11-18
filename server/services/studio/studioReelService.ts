@@ -24,6 +24,7 @@ import {
   isR2Configured,
   isSafeUploadStorageKey,
   resolveMediaReadUrl,
+  signObjectDownloadUrl,
   signUploadRequest,
   uploadObjectExists,
   type PresignableUploadRequest,
@@ -814,6 +815,44 @@ export async function getOriginalUrl(userId: string, takeId: string) {
     kind: 'original' as const,
     takeId: take.id,
   }
+}
+
+const EXTENSIONS: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
+  'video/x-matroska': 'mkv',
+}
+
+/** "Test Edits V2.mp4": the caller's name (or the stored filename) plus the file's real extension. */
+export function downloadFilename(take: { filename: string; mediaType: string }, name?: string): string {
+  const stored = take.filename.trim()
+  const dot = stored.lastIndexOf('.')
+  const extension = (dot > 0 ? stored.slice(dot + 1) : EXTENSIONS[take.mediaType] ?? 'mp4').toLowerCase()
+  const base = (name?.trim() || (dot > 0 ? stored.slice(0, dot) : stored) || 'video')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+
+  return `${base || 'video'}.${extension}`
+}
+
+/** Signed URL that saves the original file to disk (Content-Disposition: attachment). */
+export async function getDownloadUrl(userId: string, takeId: string, name?: string) {
+  const take = await getTakeForUser(userId, takeId)
+
+  if (take.proxyStatus === 'uploading') {
+    throw new ServiceError('FAILED_PRECONDITION', 'This video is still uploading.')
+  }
+
+  if (take.originalR2Key === '') {
+    throw new ServiceError('FAILED_PRECONDITION', 'Original file is missing.')
+  }
+
+  const filename = downloadFilename(take, name)
+
+  return { url: await signObjectDownloadUrl(take.originalR2Key, filename), filename }
 }
 
 export async function retryShadow(userId: string, takeId: string) {

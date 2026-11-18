@@ -58,6 +58,11 @@ export const takeIdInputSchema = z.object({
   takeId: z.string().min(1),
 })
 
+export const downloadInputSchema = takeIdInputSchema.extend({
+  /** File name without extension, e.g. "Test Edits V2". The server adds the real extension. */
+  name: z.string().max(200).optional(),
+})
+
 export const presignRawUploadPartInputSchema = takeIdInputSchema.extend({
   request: z.object({
     method: z.enum(['PUT', 'POST', 'GET', 'DELETE']),

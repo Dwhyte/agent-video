@@ -272,9 +272,9 @@ defineExpose({ pin, top });
       </p>
       <template v-for="item in items" :key="item.id">
         <div v-if="item.kind === 'divider'" class="flex items-center gap-2.5">
-          <span class="h-px flex-1 bg-subtle" />
-          <span class="text-[11px] text-fg-5">{{ item.label }}</span>
-          <span class="h-px flex-1 bg-subtle" />
+          <span class="h-px flex-1 bg-hairline" />
+          <span class="text-xs text-fg-4">{{ item.label }}</span>
+          <span class="h-px flex-1 bg-hairline" />
         </div>
         <ThreadNoteBubble v-else-if="item.kind === 'notes'" :data-thread-id="item.id" :label="item.label" :notes="item.notes" @seek="emit('seek', $event)" />
         <ThreadAgentReply

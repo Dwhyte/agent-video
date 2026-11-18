@@ -15,11 +15,11 @@ const initial = computed(() => name.value.charAt(0).toUpperCase());
 <template>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-2">
-      <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#1e2a5c] text-[10px] leading-none font-semibold text-link-soft">
+      <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#0011ff]/15 text-[10px] leading-none font-semibold text-link">
         {{ initial }}
       </span>
       <span class="text-[13px] font-semibold text-fg">{{ name }}</span>
-      <span class="truncate text-[11px] text-fg-4">{{ label }}</span>
+      <span class="truncate text-xs text-fg-4">{{ label }}</span>
     </div>
     <div class="flex flex-col gap-1">
       <div v-for="note in notes" :key="note.id" class="flex items-baseline gap-2.5">
@@ -31,7 +31,7 @@ const initial = computed(() => name.value.charAt(0).toUpperCase());
         >
           {{ formatTimestamp(note.timeSeconds) }}
         </button>
-        <span class="min-w-0 text-sm leading-[1.5] text-pretty break-words text-fg-soft">{{ note.text }}</span>
+        <span class="min-w-0 text-sm leading-[1.5] text-pretty break-words text-fg">{{ note.text }}</span>
       </div>
     </div>
   </div>

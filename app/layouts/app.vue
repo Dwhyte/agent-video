@@ -37,7 +37,8 @@ onMounted(() => {
 <template>
   <StudioUploadProvider>
     <div class="flex min-h-svh bg-page text-fg">
-      <AppRail />
+      <!-- The review player is full screen: no rail. -->
+      <AppRail v-if="topBar?.kind !== 'player'" />
       <div class="flex min-w-0 flex-1 flex-col">
         <header
           v-if="draft.visible"

@@ -126,7 +126,7 @@ defineExpose({ currentTime, duration, isPlaying, rate, muted, play, pause, toggl
 </script>
 
 <template>
-  <div class="group relative h-full max-w-full overflow-hidden rounded-[10px] bg-[#141414] aspect-[9/16]">
+  <div class="group relative h-full max-w-full overflow-hidden rounded-[10px] bg-[#141414] aspect-[9/16] lg:rounded-chrome-menu">
     <video
       v-if="src"
       ref="video"
@@ -158,14 +158,16 @@ defineExpose({ currentTime, duration, isPlaying, rate, muted, play, pause, toggl
       v-if="src && !isPlaying"
       type="button"
       :aria-label="`Play ${label}`"
-      class="absolute top-1/2 left-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center outline-none lg:size-20"
+      class="absolute top-1/2 left-1/2 z-10 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center outline-none lg:size-16"
       @click="play"
     >
       <!-- Same mark as the home and project cards: bare icon, fills blue and settles on hover. -->
       <IconifyIcon
         name="andrsrxn:play"
-        class="pointer-events-none size-8 origin-center lg:size-16 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-hover:[--play-fill:#0011ff] group-hover:[--play-fill-opacity:1] group-focus-visible:scale-[0.84] group-focus-visible:[--play-fill:#0011ff] group-focus-visible:[--play-fill-opacity:1] group-has-[:focus-visible]:scale-[0.84] group-has-[:focus-visible]:[--play-fill:#0011ff] group-has-[:focus-visible]:[--play-fill-opacity:1]"
+        class="pointer-events-none size-8 origin-center lg:size-12 scale-100 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] transition-[scale] duration-500 ease-[cubic-bezier(0.34,1.45,0.64,1)] group-hover:scale-[0.84] group-hover:[--play-fill:#0011ff] group-hover:[--play-fill-opacity:1] group-focus-visible:scale-[0.84] group-focus-visible:[--play-fill:#0011ff] group-focus-visible:[--play-fill-opacity:1] group-has-[:focus-visible]:scale-[0.84] group-has-[:focus-visible]:[--play-fill:#0011ff] group-has-[:focus-visible]:[--play-fill-opacity:1]"
       />
     </button>
+    <!-- Desktop controls drawn inside the frame (speed, sound, markers, time, scrubber). -->
+    <slot v-if="src" name="overlay" :playing="isPlaying" />
   </div>
 </template>

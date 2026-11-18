@@ -44,10 +44,10 @@ function openChange(change: ThreadChange): void {
     <div class="flex items-center gap-2" :class="{ 'stream-head': streaming }">
       <span class="flex size-5 shrink-0 items-center justify-center"><AgentMark :kind="agent.kind" size="well" /></span>
       <span class="text-[13px] font-semibold text-fg">{{ agent.name }}</span>
-      <span class="text-[11px] text-fg-4">{{ when }}</span>
+      <span class="text-xs text-fg-4">{{ when }}</span>
     </div>
     <div class="flex flex-col gap-3">
-      <span class="text-sm leading-[1.5] text-pretty text-fg-soft"><StreamText :text="text" :stream="streaming" /></span>
+      <span class="text-sm leading-[1.5] text-pretty text-fg"><StreamText :text="text" :stream="streaming" /></span>
       <button
         v-if="version"
         type="button"
@@ -57,7 +57,7 @@ function openChange(change: ThreadChange): void {
         @click="emit('play', version.id)"
       >
         <span
-          class="relative w-8 shrink-0 overflow-hidden rounded-[5px] bg-hairline aspect-[9/16] lg:w-11 lg:rounded-[6px]"
+          class="relative w-8 shrink-0 overflow-hidden rounded-[5px] bg-hairline aspect-[9/16] lg:w-[38px] lg:rounded-chrome-xs"
           :class="playingId === version.id ? 'shadow-[0_0_0_2px_var(--av-fg)]' : ''"
         >
           <img v-if="version.coverUrl" :src="version.coverUrl" alt="" class="absolute inset-0 size-full object-cover" />
@@ -67,17 +67,14 @@ function openChange(change: ThreadChange): void {
         </span>
         <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
           <span class="text-[13px] font-semibold">{{ version.label }}</span>
-          <span class="text-xs text-fg-4 lg:text-[11px]">
-            {{ versionMeta(version, changes.length) }}<template v-if="version.isLatest"> · <span class="text-ok">Latest</span></template>
+          <span class="text-xs text-fg-4">
+            {{ versionMeta(version, changes.length) }}<template v-if="version.isLatest"> · Latest</template>
           </span>
         </span>
         <span
           class="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
           :class="playingId === version.id ? 'text-fg' : 'text-fg-3'"
         >
-          <span v-if="playingId === version.id" class="player-eq inline-flex h-[11px] items-end gap-0.5" aria-hidden="true">
-            <span /><span /><span />
-          </span>
           {{ playingId === version.id ? "Now playing" : `Play ${version.label}` }}
         </span>
       </button>
@@ -108,11 +105,12 @@ function openChange(change: ThreadChange): void {
               <span v-else class="text-xs text-fg-4">No reply</span>
             </span>
           </button>
-          <span v-if="change.disputed" class="text-[11px] text-warn">Sent back · in the next batch</span>
+          <span v-if="change.disputed" class="text-xs text-warn" :class="change.beforeFrameUrl || change.afterFrameUrl ? 'ps-[93px] lg:ps-[95px]' : ''">Sent back · in the next batch</span>
           <button
             v-else-if="change.canDispute"
             type="button"
-            class="self-start text-[11px] text-fg-4 hover:text-fg lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+            class="self-start text-xs text-fg-4 transition-colors hover:text-fg"
+            :class="change.beforeFrameUrl || change.afterFrameUrl ? 'ps-[93px] lg:ps-[95px]' : ''"
             :disabled="disputing === change.checkId"
             @click="emit('dispute', change.checkId)"
           >
@@ -124,38 +122,3 @@ function openChange(change: ThreadChange): void {
   </div>
 </template>
 
-<style>
-.player-eq > span {
-  width: 2.5px;
-  height: 11px;
-  border-radius: 1px;
-  background: var(--av-ok);
-  transform-origin: bottom;
-  animation: player-eq 0.9s ease-in-out infinite;
-}
-
-.player-eq > span:nth-child(2) {
-  animation-delay: 0.25s;
-}
-
-.player-eq > span:nth-child(3) {
-  animation-delay: 0.5s;
-}
-
-@keyframes player-eq {
-  0%,
-  100% {
-    transform: scaleY(0.3);
-  }
-
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .player-eq > span {
-    animation: none;
-  }
-}
-</style>

@@ -21,6 +21,12 @@ export type PlayerVersion = {
   preparing: boolean;
   failed: boolean;
   noteCount: number;
+  sizeBytes: number;
+  mediaType: string;
+  width: number | null;
+  height: number | null;
+  /** The agent whose round produced this version. Null for the original upload. */
+  madeBy: PlayerAgent | null;
 };
 
 export type PlayerAgent = { name: string; kind: string };
@@ -153,6 +159,11 @@ export function versionMeta(version: PlayerVersion, changes?: number): string {
 }
 
 export function buildPlayer(review: ProjectReview): PlayerModel {
+  const authorOf = (takeId: string): PlayerAgent | null => {
+    const round = review.rounds.find((item) => item.resultTakeId === takeId);
+
+    return round ? { name: round.agentName, kind: round.agentKind ?? "" } : null;
+  };
   const versions: PlayerVersion[] = review.versions.map((version) => ({
     id: version.id,
     label: version.label,
@@ -166,6 +177,11 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
     preparing: !version.mediaUrl && version.proxyStatus !== "failed",
     failed: version.proxyStatus === "failed" && !version.mediaUrl,
     noteCount: version.noteCount,
+    sizeBytes: version.sizeBytes,
+    mediaType: version.mediaType,
+    width: version.width,
+    height: version.height,
+    madeBy: authorOf(version.id),
   }));
   const byId = new Map(versions.map((version) => [version.id, version]));
   const connection = review.connections.find((item) => item.id === review.project.agentConnectionId) ?? null;
@@ -329,4 +345,79 @@ export function scrubberDots(model: PlayerModel, takeId: string): ScrubberDot[] 
   }
 
   return [...dots.values()].sort((left, right) => left.timeSeconds - right.timeSeconds);
+}
+
+/** "Codex · yesterday · 1:02", or "Uploaded · 10d ago · 1:08" for the original. */
+export function versionByline(version: PlayerVersion): string {
+  return [
+    version.madeBy?.name ?? "Uploaded",
+    relativeUpdated(version.createdAt),
+    version.durationSeconds ? formatTimestamp(version.durationSeconds) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** File extension for the Download button: "MP4", "MOV". */
+export function fileExtension(version: PlayerVersion): string {
+  const fromName = version.filename.split(".").pop();
+
+  if (fromName && fromName !== version.filename && fromName.length <= 4) {
+    return fromName.toUpperCase();
+  }
+
+  return version.mediaType === "video/quicktime" ? "MOV" : version.mediaType === "video/webm" ? "WEBM" : "MP4";
+}
+
+export function mediaKindLabel(mediaType: string): string {
+  const known: Record<string, string> = {
+    "video/mp4": "MPEG-4 video",
+    "video/quicktime": "QuickTime video",
+    "video/webm": "WebM video",
+    "video/x-matroska": "Matroska video",
+  };
+
+  return known[mediaType] ?? (mediaType.startsWith("video/") ? "Video" : mediaType);
+}
+
+export function aspectLabel(width: number | null, height: number | null): string | null {
+  if (!width || !height) {
+    return null;
+  }
+
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const divisor = gcd(width, height);
+  const w = width / divisor;
+  const h = height / divisor;
+
+  // Odd encoder sizes (1080×1918) reduce to nonsense; fall back to the common shapes.
+  if (w > 64 || h > 64) {
+    const ratio = width / height;
+    const shapes: [number, string][] = [[9 / 16, "9:16"], [4 / 5, "4:5"], [1, "1:1"], [16 / 9, "16:9"], [4 / 3, "4:3"], [3 / 4, "3:4"]];
+    const nearest = shapes.reduce((best, shape) => (Math.abs(shape[0] - ratio) < Math.abs(best[0] - ratio) ? shape : best));
+
+    return Math.abs(nearest[0] - ratio) < 0.02 ? nearest[1] : `${(Math.round(ratio * 100) / 100).toString()}:1`;
+  }
+
+  return `${w}:${h}`;
+}
+
+/** What "Copy for agent" puts on the clipboard: a line plus the handoff block with exact ids. */
+export function versionHandoff(input: {
+  projectName: string;
+  version: PlayerVersion;
+  reel: { id: string; slug: string } | null;
+}): string {
+  const block = [
+    "--- agentvideo-handoff v1 ---",
+    `take_id: ${input.version.id}`,
+    input.reel ? `reel_id: ${input.reel.id}` : null,
+    input.reel ? `reel_slug: ${input.reel.slug}` : null,
+    `project_name: ${input.projectName}`,
+    `filename: ${input.version.filename}`,
+    `media_type: ${input.version.mediaType}`,
+    "--- end ---",
+  ].filter((line): line is string => line !== null);
+
+  return `Use the Evie MCP connection to open ${input.version.label} of ${input.projectName}.\n\n${block.join("\n")}`;
 }

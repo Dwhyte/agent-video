@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import IconifyIcon from "~/components/IconifyIcon.vue";
+import ProjectTrashDialog from "~/components/project/ProjectTrashDialog.vue";
 import Composer, { type ComposerScope } from "~/components/player/Composer.vue";
 import NextBatchTray from "~/components/player/NextBatchTray.vue";
+import PlayerAgentPanel from "~/components/player/PlayerAgentPanel.vue";
 import PlayerAgentPicker from "~/components/player/PlayerAgentPicker.vue";
+import PlayerHeader from "~/components/player/PlayerHeader.vue";
+import PlayerInfoPanel from "~/components/player/PlayerInfoPanel.vue";
+import PlayerPanelTabs, { type PlayerPanelTab } from "~/components/player/PlayerPanelTabs.vue";
+import PlayerVersionsPanel from "~/components/player/PlayerVersionsPanel.vue";
+import PlayerVideoControls from "~/components/player/PlayerVideoControls.vue";
 import PlayerSetup from "~/components/player/PlayerSetup.vue";
 import PlayerThreadSheet from "~/components/player/PlayerThreadSheet.vue";
 import PlayerScrubber from "~/components/player/PlayerScrubber.vue";
@@ -11,18 +17,29 @@ import PlayerVideo from "~/components/player/PlayerVideo.vue";
 import ThreadList from "~/components/player/ThreadList.vue";
 import {
   useCreateReviewNote,
+  useDeleteProjectTakes,
   useDeleteReviewNote,
   useDisputeReviewReply,
   useSendReviewNotes,
   useSetNotePreferences,
   useSetProjectAgent,
 } from "~/features/review/mutations";
-import { agentChatUrl, buildPlayer, scrubberDots, type PlayerVersion, type QueuedNote, type ThreadItem } from "~/features/review/player";
+import {
+  agentChatUrl,
+  buildPlayer,
+  scrubberDots,
+  versionHandoff,
+  type PlayerVersion,
+  type QueuedNote,
+  type ThreadItem,
+} from "~/features/review/player";
 import { relativeUpdated } from "~/features/review/projectPage";
 import { useProjectReview } from "~/features/review/queries";
+import { useSeenResults } from "~/features/studio/homeStatus";
+import { downloadFile } from "~/lib/downloadFile";
 import { formatTimestamp } from "~/lib/mediaPreview";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
-import { workspaceConnections, workspaceHome, workspaceProject } from "#shared/workspacePaths";
+import { workspaceConnections, workspaceHome, workspaceProject, workspaceTake } from "#shared/workspacePaths";
 
 const props = defineProps<{
   projectId: string;
@@ -38,6 +55,8 @@ const sendNotes = useSendReviewNotes();
 const setPreferences = useSetNotePreferences();
 const dispute = useDisputeReviewReply();
 const setAgent = useSetProjectAgent();
+const deleteTakes = useDeleteProjectTakes();
+const { markSeen } = useSeenResults();
 
 const model = computed(() => (review.value ? buildPlayer(review.value) : null));
 const homeTo = computed(() => workspaceHome(props.workspace));
@@ -127,26 +146,6 @@ function onDuration(value: number): void {
 
 const latest = computed(() => model.value?.versions.find((version) => version.isLatest) ?? null);
 
-function madeBy(version: PlayerVersion): string {
-  if (version.isOriginal) {
-    return "Uploaded";
-  }
-
-  return review.value?.rounds.find((round) => round.resultTakeId === version.id)?.agentName ?? "Uploaded";
-}
-
-const playingMeta = computed(() => {
-  const version = playing.value;
-
-  if (!version) {
-    return "";
-  }
-
-  return [madeBy(version), relativeUpdated(version.createdAt), version.durationSeconds ? formatTimestamp(version.durationSeconds) : null]
-    .filter(Boolean)
-    .join(" · ");
-});
-
 // ---- Video --------------------------------------------------------------------------------
 const video = ref<InstanceType<typeof PlayerVideo> | null>(null);
 const currentTime = ref(0);
@@ -167,6 +166,146 @@ function seek(seconds: number): void {
   video.value?.seek(seconds);
   currentTime.value = seconds;
 }
+
+// ---- Desktop panel ------------------------------------------------------------------------
+const PANEL_KEY = "evie.player.panelHidden";
+const panelTab = ref<PlayerPanelTab>("notes");
+const panelHidden = ref(false);
+
+onMounted(() => {
+  try {
+    panelHidden.value = window.localStorage.getItem(PANEL_KEY) === "1";
+  } catch {
+    // Storage blocked: the panel starts open.
+  }
+});
+
+watch(panelHidden, (hidden) => {
+  try {
+    window.localStorage.setItem(PANEL_KEY, hidden ? "1" : "0");
+  } catch {
+    // Not critical.
+  }
+});
+
+function openPanel(tab: PlayerPanelTab): void {
+  panelTab.value = tab;
+  panelHidden.value = false;
+}
+
+// Opening the newest version clears its "ready" status on Home.
+watch(
+  () => playing.value,
+  (version) => {
+    if (version?.isLatest && !version.isOriginal) {
+      markSeen(props.projectId, version.id);
+    }
+  },
+  { immediate: true },
+);
+
+// ---- Version actions (header, ⋮ menu, Versions tab) ----------------------------------------
+const markers = ref(true);
+const downloading = ref(false);
+
+async function download(version: PlayerVersion | null = playing.value): Promise<void> {
+  if (!version || downloading.value) {
+    return;
+  }
+
+  downloading.value = true;
+
+  try {
+    const result = await useNuxtApp().$trpc.studio.getDownloadUrl.query({
+      takeId: version.id,
+      name: `${model.value?.name ?? "Video"} ${version.label}`,
+    });
+
+    downloadFile(result.url, result.filename);
+  } catch (caught) {
+    fail(caught, "Couldn't download that version.");
+  } finally {
+    downloading.value = false;
+  }
+}
+
+async function copyText(text: string, done: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    showSnackbar(done, "success");
+  } catch {
+    showSnackbar("Couldn't copy. Try again.", "error");
+  }
+}
+
+function shareLink(version: PlayerVersion | null = playing.value): void {
+  if (version) {
+    void copyText(new URL(workspaceTake(props.workspace, version.id), window.location.origin).toString(), "Link copied.");
+  }
+}
+
+function copyForAgent(): void {
+  const version = playing.value;
+
+  if (version && review.value) {
+    void copyText(versionHandoff({ projectName: review.value.project.name, version, reel: review.value.reel }), "Copied. Paste it in your agent.");
+  }
+}
+
+const trashTarget = ref<PlayerVersion | null>(null);
+const trashOpen = computed({
+  get: () => trashTarget.value !== null,
+  set: (open: boolean) => {
+    if (!open) {
+      trashTarget.value = null;
+    }
+  },
+});
+
+async function confirmTrash(): Promise<void> {
+  const version = trashTarget.value;
+
+  if (!version) {
+    return;
+  }
+
+  try {
+    await deleteTakes.mutateAsync({ projectId: props.projectId, takeIds: [version.id] });
+  } catch (caught) {
+    fail(caught, "Couldn't move that to trash.");
+    return;
+  }
+
+  trashTarget.value = null;
+  showSnackbar(`${version.label} moved to trash.`, "success");
+
+  const next = model.value?.versions.find((item) => item.id !== version.id);
+
+  if (!next) {
+    await navigateTo(projectTo.value, { replace: true });
+  } else if (playing.value?.id === version.id) {
+    playingId.value = next.id;
+  }
+}
+
+// Space plays and pauses, except while typing or on a focused control.
+function onKeydown(event: KeyboardEvent): void {
+  if (event.code !== "Space" || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+    return;
+  }
+
+  const target = event.target as HTMLElement | null;
+
+  if (target?.closest("input, textarea, select, button, a, [contenteditable=''], [contenteditable='true'], [role='slider'], [role='menu'], [role='dialog']")) {
+    return;
+  }
+
+  event.preventDefault();
+  video.value?.toggle();
+}
+
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 // ---- Status -------------------------------------------------------------------------------
 const active = computed(() => model.value?.active ?? null);
@@ -238,6 +377,11 @@ const nextLabel = computed(() => `V${(model.value?.versions.filter((version) => 
 const pickerOpen = ref(false);
 
 function showPicker(): void {
+  if (desktop.value) {
+    openPanel("agent");
+    return;
+  }
+
   pickerOpen.value = true;
 }
 
@@ -537,20 +681,6 @@ const missing = computed(() => isNotFoundError(error.value));
 
 <template>
   <div class="flex h-svh flex-col bg-page text-fg">
-    <!-- Desktop bar (4a) -->
-    <header class="hidden h-10 shrink-0 items-center gap-2 border-b border-hairline px-3.5 lg:flex">
-      <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-7 items-center justify-center rounded-[7px] text-fg no-underline hover:bg-subtle">
-        <UIcon name="i-lucide-chevron-left" class="size-[18px]" />
-      </NuxtLink>
-      <nav class="flex min-w-0 items-center gap-2 text-[13px]">
-        <NuxtLink :to="homeTo" class="text-fg-3 no-underline hover:text-fg">Projects</NuxtLink>
-        <span class="text-fg-5">/</span>
-        <NuxtLink :to="projectTo" class="truncate font-semibold text-fg no-underline">{{ model?.name ?? "Project" }}</NuxtLink>
-      </nav>
-      <div class="flex-1" />
-      <PlayerStatus :active="active" variant="inline" :no-agent="needsAgent" @pick="showPicker" />
-    </header>
-
     <!-- Phone bar (4b / 4c) -->
     <header class="flex h-10 shrink-0 items-center gap-1.5 px-3 lg:hidden">
       <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-11 items-center justify-center rounded-full text-fg no-underline">
@@ -573,23 +703,29 @@ const missing = computed(() => isNotFoundError(error.value));
     <div v-else class="flex min-h-0 flex-1 flex-col lg:flex-row">
       <!-- Player -->
       <section
-        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:min-w-0 lg:flex-1 lg:items-stretch lg:gap-2.5 lg:bg-page lg:px-5 lg:pt-3 lg:pb-2.5"
+        class="player-pane flex min-h-0 flex-none flex-col items-center gap-2 px-4 pt-1 lg:min-w-0 lg:flex-1 lg:items-stretch lg:gap-0 lg:bg-page lg:p-0"
         :style="desktop ? undefined : { height: `${phonePlayerHeight}px` }"
       >
-        <div class="hidden items-center gap-2 lg:flex">
-          <span class="flex h-[26px] items-center rounded-[7px] bg-fg px-2.5 text-xs font-bold text-page">{{ playing?.label }}</span>
-          <span class="truncate text-xs text-fg-3">{{ playingMeta }}</span>
-          <div class="flex-1" />
-          <button
-            v-if="latest && playing && !playing.isLatest"
-            type="button"
-            class="h-[26px] shrink-0 rounded-[7px] bg-hairline px-2.5 text-[11px] font-medium text-fg-2 hover:text-fg"
-            @click="play(latest.id)"
-          >
-            Back to latest
-          </button>
-        </div>
-        <div class="flex min-h-0 w-full flex-1 justify-center">
+        <PlayerHeader
+          v-if="desktop"
+          :project-name="model.name"
+          :home-to="homeTo"
+          :project-to="projectTo"
+          :versions="model.versions"
+          :playing="playing"
+          :panel-hidden="panelHidden"
+          :note-count="queue.length"
+          :downloading="downloading"
+          @play="play"
+          @all-versions="openPanel('versions')"
+          @show-notes="openPanel('notes')"
+          @download="download()"
+          @share="shareLink()"
+          @copy="copyForAgent"
+          @info="openPanel('info')"
+          @remove="trashTarget = playing"
+        />
+        <div class="flex min-h-0 w-full flex-1 justify-center lg:px-10 lg:pt-2 lg:pb-10">
           <PlayerVideo
             v-if="playing"
             ref="video"
@@ -600,26 +736,24 @@ const missing = computed(() => isNotFoundError(error.value));
             @timeupdate="currentTime = $event"
             @durationchange="onDuration"
             @playing="isPlaying = $event"
-          />
-        </div>
-        <!-- Desktop scrubber + controls -->
-        <div class="hidden flex-col gap-2.5 lg:flex">
-          <PlayerScrubber :current-time="currentTime" :duration="duration" :dots="dots" @seek="seek" />
-          <div class="flex items-center gap-3.5 text-xs text-fg-3">
-            <button type="button" :aria-label="isPlaying ? 'Pause' : 'Play'" class="text-fg" @click="video?.toggle()">
-              <UIcon v-if="isPlaying" name="i-lucide-pause" class="size-[17px]" />
-              <IconifyIcon v-else name="andrsrxn:play" class="size-[18px]" />
-            </button>
-            <span class="tabular-nums"><span class="text-fg">{{ formatTimestamp(currentTime) }}</span> / {{ formatTimestamp(duration) }}</span>
-            <div class="flex-1" />
-            <button type="button" aria-label="Playback speed" class="tabular-nums hover:text-fg" @click="video?.cycleRate()">{{ video?.rate ?? 1 }}×</button>
-            <button type="button" :aria-label="video?.muted ? 'Unmute' : 'Mute'" class="hover:text-fg" @click="video?.toggleMute()">
-              <UIcon :name="video?.muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'" class="size-4" />
-            </button>
-            <button type="button" aria-label="Full screen" class="hover:text-fg" @click="video?.fullscreen()">
-              <UIcon name="i-lucide-maximize" class="size-[13px]" />
-            </button>
-          </div>
+          >
+            <template #overlay>
+              <PlayerVideoControls
+                :current-time="currentTime"
+                :duration="duration"
+                :dots="dots"
+                :rate="video?.rate ?? 1"
+                :muted="video?.muted ?? false"
+                :markers="markers"
+                :playing="isPlaying"
+                @seek="seek"
+                @rate="video?.cycleRate()"
+                @mute="video?.toggleMute()"
+                @markers="markers = !markers"
+                @fullscreen="video?.fullscreen()"
+              />
+            </template>
+          </PlayerVideo>
         </div>
         <!-- Phone: time + scrubber in one row -->
         <div class="flex w-full items-center gap-2.5 pb-1.5 lg:hidden">
@@ -632,11 +766,22 @@ const missing = computed(() => isNotFoundError(error.value));
 
       <!-- Thread: a column on desktop, a Nuxt UI Drawer on the phone -->
       <PlayerThreadSheet
+        v-if="!(desktop && panelHidden)"
         v-model:down="sheetDown"
         :desktop="desktop"
         :up-height="sheetUpHeight"
+        :show-bottom="!desktop || panelTab === 'notes'"
         @height="sheetHeight = $event"
       >
+        <template #head>
+          <PlayerPanelTabs
+            v-model:tab="panelTab"
+            :note-count="queue.length"
+            :agent="model.agent"
+            @hide="panelHidden = true"
+          />
+        </template>
+
         <template #peek>
           <div class="mx-3 flex h-full items-center gap-2.5">
             <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left" @click="sheetDown = false">
@@ -659,7 +804,33 @@ const missing = computed(() => isNotFoundError(error.value));
         </template>
 
         <template #thread>
+          <PlayerVersionsPanel
+            v-if="desktop && panelTab === 'versions'"
+            :versions="model.versions"
+            :playing-id="playing?.id ?? null"
+            @play="play"
+            @download="download"
+            @share="shareLink"
+            @remove="trashTarget = $event"
+          />
+          <PlayerAgentPanel
+            v-else-if="desktop && panelTab === 'agent'"
+            :connections="model.connections"
+            :selected-id="review?.project.agentConnectionId ?? null"
+            :send-mode="sendMode"
+            :picking="picking"
+            :connections-to="connectionsTo"
+            @choose="chooseAgent($event)"
+            @mode="changeMode"
+          />
+          <PlayerInfoPanel
+            v-else-if="desktop && panelTab === 'info' && playing"
+            :version="playing"
+            :project-name="model.name"
+            @copy="copyForAgent"
+          />
           <ThreadList
+            v-show="!desktop || panelTab === 'notes'"
             ref="thread"
             :items="threadItems"
             :playing-id="playing?.id ?? null"
@@ -690,6 +861,23 @@ const missing = computed(() => isNotFoundError(error.value));
         </template>
 
         <template #bottom>
+          <div
+            v-if="!showSetup && desktop"
+            ref="chips"
+            class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
+            :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
+            @scroll.passive="syncChipFade"
+          >
+            <button
+              v-for="label in suggestions"
+              :key="label"
+              type="button"
+              class="h-[30px] shrink-0 rounded-chrome bg-subtle px-2.5 text-[13px] whitespace-nowrap text-fg-2 transition-colors hover:bg-line hover:text-fg"
+              @click="useSuggestion(label)"
+            >
+              {{ label }}
+            </button>
+          </div>
           <!-- Sheet down with no agent: the peek already says "N notes waiting · Pick agent". -->
           <NextBatchTray
             v-if="queue.length > 0 && !(needsAgent && sheetDown && !desktop)"
@@ -704,23 +892,6 @@ const missing = computed(() => isNotFoundError(error.value));
             @remove="removeNote"
             @seek="seek"
           />
-          <div
-            v-else-if="!showSetup && desktop"
-            ref="chips"
-            class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
-            :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
-            @scroll.passive="syncChipFade"
-          >
-            <button
-              v-for="label in suggestions"
-              :key="label"
-              type="button"
-              class="h-[28px] shrink-0 rounded-chrome bg-subtle px-2.5 text-xs whitespace-nowrap text-fg-2 transition-colors hover:bg-line hover:text-fg"
-              @click="useSuggestion(label)"
-            >
-              {{ label }}
-            </button>
-          </div>
           <Composer
             ref="composer"
             v-model:draft="draft"
@@ -738,6 +909,7 @@ const missing = computed(() => isNotFoundError(error.value));
       </PlayerThreadSheet>
 
       <PlayerAgentPicker
+        v-if="!desktop"
         v-model:open="pickerOpen"
         :desktop="desktop"
         :connections="model.connections"
@@ -745,6 +917,14 @@ const missing = computed(() => isNotFoundError(error.value));
         :count="queue.length"
         :picking="picking"
         @choose="chooseAgent($event, true)"
+      />
+      <ProjectTrashDialog
+        v-model:open="trashOpen"
+        :title="`Move ${trashTarget?.label ?? 'this version'} to trash?`"
+        description="It leaves this project. Notes on other versions stay."
+        :desktop="desktop"
+        :pending="deleteTakes.isLoading.value"
+        @confirm="confirmTrash"
       />
     </div>
   </div>

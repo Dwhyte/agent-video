@@ -151,7 +151,7 @@ defineExpose({ setScope });
   <!-- Desktop: the time chip on top, then the field with its few icons and Send on one line. -->
   <form
     v-else
-    class="flex flex-col gap-1.5 rounded-[18px] bg-subtle p-2.5 transition-[background-color,box-shadow] duration-200 focus-within:bg-hairline focus-within:shadow-[inset_0_0_0_1px_var(--av-line-2)]"
+    class="flex flex-col gap-1.5 rounded-composer bg-subtle p-2.5 transition-[background-color,box-shadow] duration-200 focus-within:bg-hairline focus-within:shadow-[inset_0_0_0_1px_var(--av-line-2)]"
     @submit.prevent="submit()"
   >
     <div v-if="scope === 'moment'" class="flex">
@@ -173,7 +173,7 @@ defineExpose({ setScope });
       <input
         v-model="draft"
         :placeholder="placeholder"
-        class="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-[13px] text-fg outline-none placeholder:text-fg-4"
+        class="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-fg outline-none placeholder:text-fg-4"
         @focus="emit('focus')"
       />
       <UTooltip v-if="scope === 'reel'" :text="`Pin to ${at}`" :content="{ side: 'top' }">
