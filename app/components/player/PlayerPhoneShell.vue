@@ -33,6 +33,8 @@ defineSlots<{
   video(): unknown;
   /** Closed: the dark one-row composer. */
   bar(): unknown;
+  /** Closed: the Next batch row (dark), above the composer. */
+  barTray(): unknown;
   /** Open: the active tab's panel. */
   panel(): unknown;
   /** Open, Notes tab: batch tray and composer. */
@@ -77,7 +79,7 @@ const column = ref<HTMLElement | null>(null);
 const notesBottom = ref<HTMLElement | null>(null);
 const barH = ref(180);
 
-/** Where the send pill sits closed (bar chip row) and open (tray row), from the bottom-right. */
+/** Where the send pill sits closed (bar's batch row) and open (sheet's batch row), from the bottom-right. */
 const pillAt = reactive({ closed: null as Slot | null, open: null as Slot | null });
 type Slot = { right: number; bottom: number; width: number; height: number };
 
@@ -111,6 +113,7 @@ function slotFrom(rect: DOMRect, right: number, bottom: number): Slot {
 }
 
 let observer: ResizeObserver | null = null;
+
 
 onMounted(() => {
   observer = new ResizeObserver(measure);
@@ -384,12 +387,13 @@ const rootStyle = computed(() => {
         <button type="button" aria-label="Show notes" class="-mt-2 -mb-1.5 flex h-5 items-center justify-center" @click="openTab('notes')">
           <span class="h-[5px] w-10 rounded-[3px] bg-[var(--av-rv-bar-grab)]" />
         </button>
-        <div class="flex items-center gap-1.5">
+        <!-- Chips share the full row. -->
+        <div class="flex h-11 items-center gap-1.5">
           <button
             v-for="item in tabs"
             :key="item.id"
             type="button"
-            class="flex h-[34px] min-w-0 items-center gap-1.5 rounded-[10px] bg-[var(--av-rv-bar-chip)] px-2.5 text-sm font-medium whitespace-nowrap text-[var(--av-rv-bar-chip-fg)] active:bg-[var(--av-rv-bar-chip-press)]"
+            class="flex h-[34px] min-w-0 flex-auto items-center justify-center gap-1.5 rounded-[10px] bg-[var(--av-rv-bar-chip)] px-2.5 text-sm font-medium whitespace-nowrap text-[var(--av-rv-bar-chip-fg)] active:bg-[var(--av-rv-bar-chip-press)]"
             @click="openTab(item.id)"
           >
             <AgentMark v-if="item.id === 'agent' && agent" :kind="agent.kind" size="tile" surface="dark" class="!size-[15px]" />
@@ -401,12 +405,16 @@ const rootStyle = computed(() => {
               {{ queueCount }}
             </span>
           </button>
-          <div class="flex-1" />
-          <span v-if="hasPill" class="flex h-11 shrink-0 items-center" aria-hidden="true">
-            <span data-pill-slot class="invisible flex h-[30px] items-center gap-1.5 pr-[11px] pl-[9px] text-xs font-bold">
-              <UIcon :name="needsAgent ? 'i-lucide-user-round' : 'i-lucide-send'" class="size-3" />{{ queueCount }}
-            </span>
-          </span>
+        </div>
+      </div>
+      <!-- Next batch, reachable without opening the sheet. Slides open with the first note. -->
+      <div
+        class="rv-bar-tray grid"
+        :class="hasPill ? 'grid-rows-[1fr]' : '-mt-3 grid-rows-[0fr]'"
+        :inert="!hasPill || undefined"
+      >
+        <div class="min-h-0 overflow-hidden">
+          <slot name="barTray" />
         </div>
       </div>
       <slot name="bar" />
@@ -453,7 +461,7 @@ const rootStyle = computed(() => {
       </div>
     </section>
 
-    <!-- Send pill: in the bar's chip row when closed, slides down onto the tray row when open. -->
+    <!-- Send pill: on the bar's batch row when closed, slides to the sheet's batch row when open. -->
     <Transition name="rv-pill">
       <button
         v-if="hasPill"
@@ -538,11 +546,24 @@ const rootStyle = computed(() => {
   opacity: 1;
 }
 
-.rv-pill-enter-active,
+/* Same curve as the sheet. The card follows the bar's height as this opens. */
+.rv-bar-tray {
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.32, 0.72, 0, 1),
+    margin-top 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* In: lands as its room opens. Out: gone before the chips spread back. */
+.rv-pill-enter-active {
+  transition:
+    scale 0.3s cubic-bezier(0.32, 0.72, 0, 1) 0.12s,
+    opacity 0.25s ease 0.12s;
+}
+
 .rv-pill-leave-active {
   transition:
-    scale 0.2s ease,
-    opacity 0.2s ease;
+    scale 0.18s ease,
+    opacity 0.18s ease;
 }
 
 .rv-pill-enter-from,
@@ -552,7 +573,8 @@ const rootStyle = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rv {
+  .rv,
+  .rv-bar-tray {
     transition: none;
   }
 }

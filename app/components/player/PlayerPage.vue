@@ -512,6 +512,45 @@ async function removeNote(checkId: string): Promise<void> {
   }
 }
 
+/** Phone bar: the last non-empty batch, so the row can slide shut showing its notes, not blank. */
+const barQueue = ref<QueuedNote[]>([]);
+watch(
+  queue,
+  (notes) => {
+    if (notes.length > 0) {
+      barQueue.value = notes;
+    }
+  },
+  { immediate: true },
+);
+
+/** Phone batch row ×: drop every note still waiting to go out (after its "Clear all" confirm). */
+const clearing = ref(false);
+
+async function clearQueue(): Promise<void> {
+  const saved = queue.value.filter((note) => !note.id.startsWith("pending-"));
+
+  if (clearing.value || saved.length === 0) {
+    return;
+  }
+
+  clearing.value = true;
+  let cleared = 0;
+
+  try {
+    for (const note of saved) {
+      await deleteNote.mutateAsync({ checkId: note.id });
+      cleared += 1;
+    }
+
+    showSnackbar(cleared === 1 ? "Removed 1 note." : `Removed ${cleared} notes.`, "success");
+  } catch (caught) {
+    fail(caught, cleared ? `Removed ${cleared}, but the rest didn't go. Try again.` : "Couldn't remove those notes.");
+  } finally {
+    clearing.value = false;
+  }
+}
+
 async function changeMode(mode: "batch" | "immediate"): Promise<void> {
   const previous = localMode.value;
   localMode.value = mode;
@@ -897,10 +936,33 @@ const missing = computed(() => isNotFoundError(error.value));
         </ThreadList>
       </template>
 
+      <template #barTray>
+        <NextBatchTray
+          v-if="barQueue.length > 0"
+          phone
+          tone="bar"
+          :clearing="clearing"
+          :queue="queue.length ? queue : barQueue"
+          :agent-name="agentName"
+          :sending="sending"
+          :removing="removing"
+          :first="firstRound"
+          :needs-agent="needsAgent"
+          @send="sendBatch"
+          @pick="showPicker"
+          @remove="removeNote"
+          @seek="seek"
+          @clear="clearQueue"
+        />
+      </template>
+
       <template #notes>
         <NextBatchTray
           v-if="queue.length > 0"
           phone
+          tone="sheet"
+          :clearing="clearing"
+          @clear="clearQueue"
           :queue="queue"
           :agent-name="agentName"
           :sending="sending"
