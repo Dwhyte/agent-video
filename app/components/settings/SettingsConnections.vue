@@ -24,6 +24,17 @@ const emit = defineEmits<{
 
 const filter = ref<ConnectionFilter>("all");
 const menu = ref<ListedConnection | null>(null);
+const menuOpen = ref(false);
+
+const menuDetail = computed(() => {
+  const connection = menu.value;
+
+  if (!connection) {
+    return "";
+  }
+
+  return `${agentLabel(connection.kind)} · ${methodLabel(connection.kind)} · added ${addedOn(connection.createdAt)}`;
+});
 
 const chips: Array<{ id: ConnectionFilter; label: string }> = [
   { id: "all", label: "All" },
@@ -46,6 +57,11 @@ const visible = computed(() =>
   props.connections.filter((connection) => filter.value === "all" || filterForKind(connection.kind) === filter.value),
 );
 
+const countLabel = computed(() => {
+  const count = props.connections.length;
+  return count === 1 ? "1 connection" : `${count} connections`;
+});
+
 const emptyLabel = computed(() => (filter.value === "all" ? "No connections" : `No ${agentLabel(filter.value)} connections`));
 
 function addedOn(value: string | Date): string {
@@ -58,6 +74,7 @@ function noteText(connection: ListedConnection): string {
 
 function openMenu(connection: ListedConnection): void {
   menu.value = connection;
+  menuOpen.value = true;
 }
 
 function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
@@ -67,7 +84,7 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
     return;
   }
 
-  menu.value = null;
+  menuOpen.value = false;
   emit(action, connection);
 }
 </script>
@@ -76,12 +93,13 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
   <div class="relative min-h-0 flex-1">
     <div class="h-full overflow-y-auto px-4 pt-3.5 pb-32 [scrollbar-width:none] md:px-8 md:pt-5 md:pb-10">
       <div class="flex flex-col gap-2.5 md:gap-3.5">
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-3">
+          <p class="min-w-0 flex-1 text-[15px] font-medium md:hidden">{{ countLabel }}</p>
           <button
             v-for="chip in chips"
             :key="chip.id"
             type="button"
-            class="inline-flex h-8 items-center gap-[5px] rounded-full px-3 text-[13px] font-medium md:h-[26px] md:px-[9px] md:text-xs"
+            class="hidden h-[26px] items-center gap-[5px] rounded-full px-[9px] text-xs font-medium md:inline-flex"
             :class="filter === chip.id ? 'bg-fg text-page shadow-[inset_0_0_0_1px_var(--av-fg)]' : 'bg-transparent text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line)]'"
             @click="filter = chip.id"
           >
@@ -89,7 +107,7 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
             <span :class="filter === chip.id ? 'text-fg-5' : 'text-fg-4'">{{ counts[chip.id] }}</span>
           </button>
           <div class="hidden min-w-2 flex-1 md:block" />
-          <button type="button" class="settings-new hidden h-8 items-center gap-[7px] pr-3.5 pl-3 text-[13px] font-semibold md:inline-flex" @click="emit('new')">
+          <button type="button" class="settings-new inline-flex h-10 shrink-0 items-center gap-[7px] pr-3.5 pl-3 text-[13px] font-semibold md:h-8" @click="emit('new')">
             <UIcon name="i-lucide-plus" class="size-[15px]" />
             New connection
           </button>
@@ -168,51 +186,52 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
       </div>
     </div>
 
-    <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent from-0% to-page to-40% pt-6 pr-20 pb-4 pl-4 md:hidden">
-      <button type="button" class="settings-new pointer-events-auto inline-flex h-12 w-full items-center justify-center gap-2 text-[15px] font-semibold" @click="emit('new')">
-        <UIcon name="i-lucide-plus" class="size-[17px]" />
-        New connection
-      </button>
-    </div>
-
-    <Teleport to="body">
-      <div v-if="menu" class="fixed inset-0 z-[80] md:hidden">
-        <button type="button" class="absolute inset-0 bg-black/55" aria-label="Close" @click="menu = null" />
-        <div class="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 rounded-t-[22px] bg-subtle px-4 pt-2 pb-[34px] shadow-[0_-1px_0_var(--av-line-2)]">
-          <div class="mx-auto h-[5px] w-9 rounded-[3px] bg-fg-6" />
-          <div class="flex items-center gap-3 px-1">
-            <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fg">
-              <AgentMark :kind="menu.kind" size="row" surface="light" />
-            </span>
-            <span class="min-w-0 flex-1 leading-snug">
-              <span class="block truncate text-[17px] font-semibold">{{ menu.name }}</span>
-              <span class="block truncate text-[13px] text-fg-4">{{ agentLabel(menu.kind) }} · {{ methodLabel(menu.kind) }} · added {{ addedOn(menu.createdAt) }}</span>
-            </span>
-          </div>
-          <div class="flex flex-col">
-            <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('instructions')">
-              <UIcon name="i-lucide-list-ordered" class="size-[18px] text-fg-3" />
-              <span class="flex-1 font-medium">Instructions</span>
-              <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
-            </button>
-            <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('reconnect')">
-              <UIcon name="i-lucide-refresh-cw" class="size-[18px] text-fg-3" />
-              <span class="flex-1 font-medium">Reconnect</span>
-              <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
-            </button>
-            <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('edit')">
-              <UIcon name="i-lucide-pencil" class="size-[18px] text-fg-3" />
-              <span class="flex-1 font-medium">Edit name and note</span>
-              <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
-            </button>
-            <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('revoke')">
-              <UIcon name="i-lucide-trash-2" class="size-[18px] text-bad" />
-              <span class="flex-1 font-medium text-bad">Revoke</span>
-            </button>
-          </div>
+    <UDrawer
+      v-model:open="menuOpen"
+      :title="menu?.name ?? 'Connection'"
+      :ui="{
+        content: 'bg-subtle text-fg',
+        title: 'text-fg',
+        container: 'gap-1 px-4 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+        header: 'min-h-0 px-1 pb-2',
+        body: 'p-0',
+      }"
+    >
+      <template #title>
+        <span class="flex min-w-0 items-center gap-3">
+          <span v-if="menu" class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fg">
+            <AgentMark :kind="menu.kind" size="row" surface="light" />
+          </span>
+          <span class="min-w-0 leading-snug">
+            <span class="block truncate text-[17px] font-semibold">{{ menu?.name }}</span>
+            <span class="block truncate text-[13px] font-normal text-fg-4">{{ menuDetail }}</span>
+          </span>
+        </span>
+      </template>
+      <template #body>
+        <div v-if="menu" class="flex flex-col">
+          <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('instructions')">
+            <UIcon name="i-lucide-list-ordered" class="size-[18px] text-fg-3" />
+            <span class="flex-1 font-medium">Instructions</span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
+          </button>
+          <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('reconnect')">
+            <UIcon name="i-lucide-refresh-cw" class="size-[18px] text-fg-3" />
+            <span class="flex-1 font-medium">Reconnect</span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
+          </button>
+          <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('edit')">
+            <UIcon name="i-lucide-pencil" class="size-[18px] text-fg-3" />
+            <span class="flex-1 font-medium">Edit name and note</span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
+          </button>
+          <button type="button" class="flex min-h-[52px] items-center gap-3.5 border-t border-line px-1 text-left" @click="run('revoke')">
+            <UIcon name="i-lucide-trash-2" class="size-[18px] text-bad" />
+            <span class="flex-1 font-medium text-bad">Revoke</span>
+          </button>
         </div>
-      </div>
-    </Teleport>
+      </template>
+    </UDrawer>
   </div>
 </template>
 
@@ -226,12 +245,6 @@ button.settings-new {
 
 button.settings-new:hover {
   background: var(--av-fg-max);
-}
-
-@media (max-width: 767px) {
-  button.settings-new {
-    border-radius: 12px !important;
-  }
 }
 
 button.settings-row {

@@ -25,7 +25,7 @@ const previewSides: Record<ThemeChoice, ("light" | "dark")[]> = {
 </script>
 
 <template>
-  <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-10 md:px-8 md:pt-7 md:pb-10">
+  <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-28 md:px-8 md:pt-7 md:pb-10">
     <div class="flex max-w-[640px] flex-col gap-7 md:gap-8">
       <section class="flex flex-col gap-3">
         <div>

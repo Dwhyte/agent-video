@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { downloadFiles } from "~/lib/downloadFile";
 import type { AppTopBar } from "~/composables/useAppChrome";
-import type { DropdownMenuItem } from "@nuxt/ui";
 import AgentMark from "~/components/onboarding/AgentMark.vue";
-import { menuDangerItem, menuUi } from "~/lib/menuUi";
 import { useQueryCache } from "@pinia/colada";
 import { UploadCancelledError } from "~/lib/directUpload";
 import { uploadStudioFiles } from "~/lib/studioRawUpload";
@@ -65,6 +63,7 @@ const picked = ref<string[]>([]);
 const assetId = ref<string | null>(null);
 const assetOpen = ref(false);
 const agentOpen = ref(false);
+const moreOpen = ref(false);
 const filterOpen = ref(false);
 const trashOpen = ref(false);
 const trashMode = ref<"assets" | "project">("assets");
@@ -172,14 +171,12 @@ const statusMeta = computed(() => [model.value?.agent?.name, model.value?.update
 const readyLabel = computed(() =>
   model.value?.latest && !model.value.latest.isOriginal ? `${model.value.latest.label} ready to review` : "Ready",
 );
-const moreItems = computed<DropdownMenuItem[][]>(() => [
-  [
-    { label: "Agent", icon: "i-lucide-bot", onSelect: () => (agentOpen.value = true) },
-    { label: "Rename", icon: "i-lucide-pencil", onSelect: () => setTab("settings") },
-    { label: "Download assets", icon: "i-lucide-download", disabled: !model.value?.assets.length, onSelect: () => model.value && downloadIds(model.value.assets.map((asset) => asset.id)) },
-  ],
-  [{ label: "Delete project", icon: "i-lucide-trash-2", class: menuDangerItem, ui: { itemLeadingIcon: "text-[#dc2626]" }, onSelect: () => askTrash("project") }],
-]);
+const canDownloadAssets = computed(() => Boolean(model.value?.assets.length));
+
+function chooseMore(action: () => void): void {
+  moreOpen.value = false;
+  action();
+}
 
 watch(projectSettingsRequest, (value, previous) => {
   if (value !== previous) {
@@ -635,11 +632,15 @@ const allVisiblePicked = computed(() => {
             <AgentMark v-if="model.agent" :kind="model.agent.kind" size="row" class="!size-[18px]" />
             <UIcon v-else name="i-lucide-unplug" class="size-[18px]" />
           </button>
-          <UDropdownMenu :items="moreItems" :content="{ align: 'end', sideOffset: 6 }" :ui="menuUi">
-            <button type="button" aria-label="More" class="flex size-10 items-center justify-center rounded-chrome text-fg active:bg-hairline data-[state=open]:bg-hairline">
-              <UIcon name="i-lucide-ellipsis" class="size-5" />
-            </button>
-          </UDropdownMenu>
+          <button
+            type="button"
+            aria-label="More"
+            class="flex size-10 items-center justify-center rounded-chrome text-fg active:bg-hairline"
+            :class="moreOpen ? 'bg-hairline' : undefined"
+            @click="moreOpen = true"
+          >
+            <UIcon name="i-lucide-ellipsis" class="size-5" />
+          </button>
         </div>
         <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
           <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">{{ displayName }}</h1>
@@ -807,6 +808,45 @@ const allVisiblePicked = computed(() => {
         @trash="askTrash('assets')"
         @make-main="makeMain"
       />
+      <UDrawer
+        v-model:open="moreOpen"
+        :title="displayName"
+        :ui="{
+          content: 'bg-subtle text-fg',
+          title: 'truncate text-[17px] font-semibold text-fg',
+          container: 'gap-1 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]',
+          header: 'min-h-0 px-1 pb-1',
+          body: 'p-0',
+        }"
+      >
+        <template #body>
+          <div class="flex flex-col">
+            <button type="button" class="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-start text-[15px] text-fg active:bg-hairline" @click="chooseMore(() => (agentOpen = true))">
+              <UIcon name="i-lucide-bot" class="size-[18px] text-fg-3" />
+              Agent
+            </button>
+            <button type="button" class="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-start text-[15px] text-fg active:bg-hairline" @click="chooseMore(() => setTab('settings'))">
+              <UIcon name="i-lucide-pencil" class="size-[18px] text-fg-3" />
+              Rename
+            </button>
+            <button
+              type="button"
+              class="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-start text-[15px] active:bg-hairline disabled:text-fg-5"
+              :class="canDownloadAssets ? 'text-fg' : undefined"
+              :disabled="!canDownloadAssets"
+              @click="chooseMore(() => model && downloadIds(model.assets.map((asset) => asset.id)))"
+            >
+              <UIcon name="i-lucide-download" class="size-[18px]" :class="canDownloadAssets ? 'text-fg-3' : 'text-fg-5'" />
+              Download assets
+            </button>
+            <div class="mx-2 my-1 h-px bg-hairline" />
+            <button type="button" class="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-start text-[15px] text-[#dc2626] active:bg-hairline" @click="chooseMore(() => askTrash('project'))">
+              <UIcon name="i-lucide-trash-2" class="size-[18px] text-[#dc2626]" />
+              Delete project
+            </button>
+          </div>
+        </template>
+      </UDrawer>
       <ProjectAgentSheet
         v-model:open="agentOpen"
         :review="review"
@@ -840,34 +880,6 @@ const allVisiblePicked = computed(() => {
 </template>
 
 <style>
-/* Phone (2d): a segmented control, the open tab a raised pill. Desktop: underline tabs. */
-.project-tab {
-  transition:
-    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (max-width: 767px) {
-  .project-tab.is-on {
-    background: var(--av-line);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  }
-
-  :root:not(.dark) .project-tab.is-on {
-    background: var(--av-page);
-    box-shadow:
-      inset 0 0 0 1px var(--av-hairline),
-      0 1px 2px rgb(0 0 0 / 0.08);
-  }
-}
-
-@media (min-width: 768px) {
-  .project-tab.is-on {
-    box-shadow: inset 0 -2px 0 var(--av-link);
-  }
-}
-
 .selection-bar {
   translate: -50% 0;
 }

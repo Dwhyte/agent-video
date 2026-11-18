@@ -493,18 +493,21 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="absolute inset-x-0 top-0 bottom-[calc(44px+env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-page text-fg md:inset-0">
-    <div class="flex h-11 shrink-0 items-center px-3 md:hidden">
-      <NuxtLink :to="homeTo" aria-label="Back" class="flex size-10 items-center justify-center rounded-[12px] bg-line text-fg no-underline">
-        <UIcon name="i-lucide-chevron-left" class="size-5" />
+  <div class="absolute inset-0 flex flex-col overflow-hidden bg-page text-fg">
+    <div class="box-content flex h-14 shrink-0 items-center gap-1 px-3 pt-[env(safe-area-inset-top)] md:hidden">
+      <NuxtLink :to="homeTo" aria-label="Back to projects" class="chrome-back rounded-chrome !size-[34px] no-underline">
+        <UIcon name="i-lucide-arrow-left" class="size-4" />
       </NuxtLink>
     </div>
-    <div class="flex flex-col gap-1 px-4 pt-2 md:gap-1.5 md:px-8 md:pt-14">
-      <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[22px] md:font-semibold">Settings</h1>
-      <p class="text-[13px] text-fg-3 md:hidden">{{ user?.email }}</p>
+    <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
+      <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">Settings</h1>
+      <p class="truncate text-[13px] text-fg-4 md:hidden">{{ user?.email }}</p>
       <p class="hidden text-[13px] text-fg-3 md:block">Your account, preferences and the agents that can open your projects.</p>
     </div>
-    <div class="mt-3.5 flex gap-[22px] border-b border-subtle px-4 md:mt-3.5 md:gap-5 md:px-8" role="tablist">
+    <div
+      class="mx-4 mt-3.5 grid grid-cols-3 gap-0.5 rounded-chrome-menu bg-raised p-[3px] shadow-[inset_0_0_0_1px_var(--av-hairline)] md:mx-0 md:mt-3.5 md:flex md:gap-5 md:rounded-none! md:border-b md:border-subtle md:bg-transparent md:p-0 md:px-8 md:shadow-none"
+      role="tablist"
+    >
       <button
         v-for="item in [
           { id: 'account', label: 'Account', count: '' },
@@ -514,13 +517,13 @@ onMounted(() => {
         :key="item.id"
         type="button"
         role="tab"
-        class="flex h-10 items-center gap-1.5 text-sm font-medium md:h-8"
-        :class="tab === item.id ? 'text-fg shadow-[inset_0_-2px_0_var(--av-link)]' : 'text-fg-3'"
+        class="project-tab flex h-9 items-center justify-center gap-1 rounded-chrome text-sm font-medium whitespace-nowrap md:h-8 md:justify-start md:gap-1.5 md:rounded-none!"
+        :class="tab === item.id ? 'is-on text-fg' : 'text-fg-3 md:text-fg-4'"
         :aria-selected="tab === item.id"
         @click="setTab(item.id as SettingsTab)"
       >
         {{ item.label }}
-        <span v-if="item.count !== ''" class="text-xs text-fg-4">{{ item.count }}</span>
+        <span v-if="item.count !== '' && item.count !== '0'" class="text-xs text-fg-4">{{ item.count }}</span>
       </button>
     </div>
     <SettingsAccount

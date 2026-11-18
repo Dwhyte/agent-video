@@ -80,6 +80,19 @@ function onPicked(kind: "files" | "folder", event: Event): void {
 
 const slug = computed(() => user.value?.workspaceSlug ?? "");
 
+// Any bottom sheet (vaul drawers, and the few hand-built ones marked data-app-sheet) covers this chrome.
+const sheetUp = ref(false);
+
+function syncSheet(): void {
+  sheetUp.value = document.querySelector('[data-vaul-drawer][data-vaul-drawer-direction="bottom"], [data-app-sheet]') !== null;
+}
+
+watch(sheetUp, (up) => {
+  if (up) {
+    createOpen.value = false;
+  }
+});
+
 async function openSearch(): Promise<void> {
   if (slug.value && !isWorkspaceSection(route.path, slug.value, "home")) {
     await navigateTo(workspaceHome(slug.value));
@@ -94,7 +107,18 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
-onMounted(() => window.addEventListener("keydown", onKeydown));
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+  syncSheet();
+  const sheets = new MutationObserver(syncSheet);
+  sheets.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-state", "data-vaul-drawer-direction", "data-app-sheet"],
+  });
+  onScopeDispose(() => sheets.disconnect());
+});
 onBeforeUnmount(() => {
   clearTimeout(closeTimer);
   window.removeEventListener("keydown", onKeydown);
@@ -140,7 +164,7 @@ onBeforeUnmount(() => {
       <div class="tray-bar pointer-events-none fixed inset-x-5 z-40 flex items-center">
         <div
           class="tray-cluster flex items-center gap-1 rounded-full p-2 shadow-[inset_0_0_0_1px_var(--av-line),0_12px_30px_rgb(0_0_0/0.35)] backdrop-blur-[20px]"
-          :class="shown || menuOpen ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'"
+          :class="shown || menuOpen || sheetUp ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'"
         >
           <button type="button" aria-label="Menu" class="tray-btn" @click="menuOpen = true">
             <UIcon name="i-lucide-menu" class="size-[22px]" />
@@ -154,8 +178,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="tray-fab fixed right-5 z-[80] flex size-16 items-center justify-center rounded-full bg-[#0011ff] text-white shadow-[0_12px_30px_rgba(0,17,255,0.35),0_4px_12px_rgba(0,0,0,0.5)] outline-none active:scale-95"
-        :class="menuOpen ? 'pointer-events-none opacity-0' : ''"
-        :inert="menuOpen || undefined"
+        :class="menuOpen || sheetUp ? 'pointer-events-none opacity-0' : ''"
+        :inert="menuOpen || sheetUp || undefined"
         :aria-label="createOpen ? 'Close' : 'New project'"
         :aria-expanded="createOpen"
         @click="toggleCreate"
