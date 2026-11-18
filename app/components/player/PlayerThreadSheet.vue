@@ -15,6 +15,8 @@ const props = defineProps<{
   upHeight: number;
   /** Desktop: the tray and composer only show on the Notes tab. */
   showBottom?: boolean;
+  /** Desktop: the panel slides shut (› in its tab bar) instead of unmounting. */
+  hidden?: boolean;
 }>();
 
 const down = defineModel<boolean>("down", { default: false });
@@ -80,6 +82,14 @@ const DEFAULT_WIDTH = 440;
 const PLAYER_MIN = 420;
 
 const width = ref(DEFAULT_WIDTH);
+// No slide on first paint: a panel restored as hidden should just start closed.
+const animate = ref(false);
+
+onMounted(() => {
+  window.setTimeout(() => {
+    animate.value = true;
+  }, 150);
+});
 const resizing = ref(false);
 const viewportWidth = ref(1440);
 
@@ -168,14 +178,21 @@ watch(
 </script>
 
 <template>
+  <!--
+    Desktop: the column animates its width to 0 and the content, pinned to the panel's left edge,
+    slides out to the right under the clip. The video column grows into the space as it goes.
+  -->
   <section
     v-if="desktop"
-    class="relative flex min-h-0 flex-none flex-col border-l border-hairline bg-panel"
-    :class="resizing ? 'select-none' : ''"
-    :style="{ width: `${shownWidth}px` }"
+    class="panel-slide relative flex-none"
+    :class="{ 'select-none': resizing, 'panel-slide-still': resizing || !animate }"
+    :style="{ width: hidden ? '0px' : `${shownWidth}px` }"
+    :aria-hidden="hidden || undefined"
+    :inert="hidden || undefined"
   >
     <!-- Drag the left edge to resize; double-click resets. -->
     <div
+      v-if="!hidden"
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize thread"
@@ -193,10 +210,18 @@ watch(
         :class="resizing ? 'bg-[#0011ff]' : 'bg-line-strong group-hover:bg-fg-5 group-focus-visible:bg-[#0011ff]'"
       />
     </div>
-    <slot name="head" />
-    <slot name="thread" />
-    <div v-if="showBottom !== false" class="flex w-full flex-col gap-2.5 px-4 pb-4">
-      <slot name="bottom" />
+    <div class="absolute inset-0 overflow-hidden">
+      <div
+        class="panel-fade absolute inset-y-0 left-0 flex min-h-0 flex-col border-l border-hairline bg-panel"
+        :class="hidden ? 'opacity-0' : 'opacity-100'"
+        :style="{ width: `${shownWidth}px` }"
+      >
+        <slot name="head" />
+        <slot name="thread" />
+        <div v-if="showBottom !== false" class="flex w-full flex-col gap-2.5 px-4 pb-4">
+          <slot name="bottom" />
+        </div>
+      </div>
     </div>
   </section>
 
@@ -259,3 +284,25 @@ watch(
     </Teleport>
   </template>
 </template>
+
+<style>
+/* Same curve as the phone drawer (Vaul), a little longer so the slide reads. */
+.panel-slide {
+  transition: width 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.panel-slide.panel-slide-still {
+  transition: none;
+}
+
+.panel-fade {
+  transition: opacity 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-slide,
+  .panel-fade {
+    transition: none;
+  }
+}
+</style>

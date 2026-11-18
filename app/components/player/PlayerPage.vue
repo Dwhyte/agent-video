@@ -766,8 +766,8 @@ const missing = computed(() => isNotFoundError(error.value));
 
       <!-- Thread: a column on desktop, a Nuxt UI Drawer on the phone -->
       <PlayerThreadSheet
-        v-if="!(desktop && panelHidden)"
         v-model:down="sheetDown"
+        :hidden="desktop && panelHidden"
         :desktop="desktop"
         :up-height="sheetUpHeight"
         :show-bottom="!desktop || panelTab === 'notes'"
