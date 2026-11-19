@@ -100,24 +100,24 @@
   color-scheme: dark;
 
   --av-fg-max: #ffffff;
-  --av-fg: #fafafa;
+  --av-fg: #ededed;
   --av-fg-soft: #e5e5e5;
   --av-fg-2: #d4d4d4;
   --av-fg-3: #a3a3a3;
   --av-fg-4: #737373;
   --av-fg-5: #525252;
   --av-fg-6: #404040;
-  --av-line-strong: #333333;
-  --av-line-2: #2e2e2e;
-  --av-line: #262626;
-  --av-hairline: #1f1f1f;
-  --av-subtle: #1a1a1a;
-  --av-well: #141414;
-  --av-raised: #121212;
-  --av-panel: #111111;
-  --av-page: #0a0a0a;
-  --av-menu: #141414;
-  --av-menu-ring: #262626;
+  --av-line-strong: #3a3a3a;
+  --av-line-2: #333333;
+  --av-line: #2e2e2e;
+  --av-hairline: #262626;
+  --av-subtle: #212121;
+  --av-well: #1d1d1d;
+  --av-raised: #1a1a1a;
+  --av-panel: #161616;
+  --av-page: #0f0f0f;
+  --av-menu: #1d1d1d;
+  --av-menu-ring: #2e2e2e;
   --av-menu-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
 
   --av-warn: #facc15;
@@ -128,7 +128,7 @@
   --av-link: #6a78ff;
   --av-link-soft: #8fa2ff;
 
-  --av-rv-head: #0a0a0a;
+  --av-rv-head: #0f0f0f;
   --av-rv-head-btn: #161616;
   --av-rv-head-line: #1c1c1c;
   --av-rv-head-ring: #1c1c1c;

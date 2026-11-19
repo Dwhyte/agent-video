@@ -6,6 +6,7 @@ import SettingsAccount from "~/components/settings/SettingsAccount.vue";
 import SettingsConfirm from "~/components/settings/SettingsConfirm.vue";
 import SettingsReconnect from "~/components/settings/SettingsReconnect.vue";
 import SettingsConnections from "~/components/settings/SettingsConnections.vue";
+import SettingsMenu from "~/components/settings/SettingsMenu.vue";
 import SettingsPreferences from "~/components/settings/SettingsPreferences.vue";
 import { useDeleteAccount, useUpdateAccountName } from "~/features/account/mutations";
 import { useAccountSummary } from "~/features/account/queries";
@@ -81,9 +82,11 @@ const reconnect = ref<{
 } | null>(null);
 const drawer = ref<DrawerState | null>(null);
 
-const tab = computed<SettingsTab>(() =>
-  route.query.tab === "connections" ? "connections" : route.query.tab === "preferences" ? "preferences" : "account",
+/** The open section, or null for the phone's settings menu. Desktop treats null as Account. */
+const section = computed<SettingsTab | null>(() =>
+  route.query.tab === "connections" || route.query.tab === "preferences" || route.query.tab === "account" ? route.query.tab : null,
 );
+const tab = computed<SettingsTab>(() => section.value ?? "account");
 const sectionLabels: Record<SettingsTab, "Account" | "Preferences" | "Connections"> = {
   account: "Account",
   preferences: "Preferences",
@@ -179,6 +182,11 @@ function message(error: unknown, fallback: string): string {
 
 function setTab(next: SettingsTab): void {
   void router.replace({ query: { ...route.query, tab: next } });
+}
+
+/** Phone menu rows push, so Back returns to the menu. */
+function openSection(next: SettingsTab): void {
+  void router.push({ query: { ...route.query, tab: next } });
 }
 
 function blankDrawer(partial: Partial<DrawerState>): DrawerState {
@@ -496,17 +504,23 @@ onMounted(() => {
 <template>
   <div class="absolute inset-0 flex flex-col overflow-hidden bg-page text-fg">
     <div class="md:hidden">
-      <CrumbBar safe title="Settings" icon="i-lucide-settings" :fallback="homeTo" />
+      <CrumbBar v-if="section" safe parent :title="sectionLabels[section]" :fallback="route.path" />
+      <CrumbBar v-else safe title="Settings" :fallback="homeTo" />
     </div>
-    <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
-      <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">Settings</h1>
+    <div class="flex-col gap-1 px-4 pt-4 md:flex md:gap-1.5 md:px-8 md:pt-7" :class="section ? 'hidden' : 'flex'">
+      <h1 class="truncate text-[24px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">Settings</h1>
       <p class="truncate text-[13px] text-fg-4 md:hidden">{{ user?.email }}</p>
       <p class="hidden text-[13px] text-fg-3 md:block">Your account, preferences and the agents that can open your projects.</p>
     </div>
-    <div
-      class="mx-4 mt-3.5 grid grid-cols-3 gap-0.5 rounded-chrome-menu bg-raised p-[3px] shadow-[inset_0_0_0_1px_var(--av-hairline)] md:mx-0 md:mt-3.5 md:flex md:gap-5 md:rounded-none! md:border-b md:border-subtle md:bg-transparent md:p-0 md:px-8 md:shadow-none"
-      role="tablist"
-    >
+    <SettingsMenu
+      v-if="!section"
+      class="md:hidden"
+      :connection-count="listed.length"
+      :logging-out="loggingOut"
+      @open="openSection"
+      @logout="logout()"
+    />
+    <div class="hidden md:mt-3.5 md:flex md:gap-5 md:border-b md:border-subtle md:px-8" role="tablist">
       <button
         v-for="item in [
           { id: 'account', label: 'Account', count: '' },
@@ -516,8 +530,8 @@ onMounted(() => {
         :key="item.id"
         type="button"
         role="tab"
-        class="project-tab flex h-9 items-center justify-center gap-1 rounded-chrome text-sm font-medium whitespace-nowrap md:h-8 md:justify-start md:gap-1.5 md:rounded-none!"
-        :class="tab === item.id ? 'is-on text-fg' : 'text-fg-3 md:text-fg-4'"
+        class="project-tab flex h-8 items-center justify-start gap-1.5 rounded-none! text-sm font-medium whitespace-nowrap"
+        :class="tab === item.id ? 'is-on text-fg' : 'text-fg-4'"
         :aria-selected="tab === item.id"
         @click="setTab(item.id as SettingsTab)"
       >
@@ -527,6 +541,7 @@ onMounted(() => {
     </div>
     <SettingsAccount
       v-if="tab === 'account'"
+      :class="section ? undefined : 'max-md:hidden'"
       :name="nameDraft"
       :email="user?.email ?? ''"
       :avatar-url="user?.avatarUrl ?? null"

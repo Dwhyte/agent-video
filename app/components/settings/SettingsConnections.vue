@@ -57,11 +57,6 @@ const visible = computed(() =>
   props.connections.filter((connection) => filter.value === "all" || filterForKind(connection.kind) === filter.value),
 );
 
-const countLabel = computed(() => {
-  const count = props.connections.length;
-  return count === 1 ? "1 connection" : `${count} connections`;
-});
-
 const emptyLabel = computed(() => (filter.value === "all" ? "No connections" : `No ${agentLabel(filter.value)} connections`));
 
 function addedOn(value: string | Date): string {
@@ -90,11 +85,10 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
 </script>
 
 <template>
-  <div class="relative min-h-0 flex-1">
-    <div class="h-full overflow-y-auto px-4 pt-3.5 pb-32 [scrollbar-width:none] md:px-8 md:pt-5 md:pb-10">
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6 [scrollbar-width:none] md:px-8 md:pt-5 md:pb-10">
       <div class="flex flex-col gap-2.5 md:gap-3.5">
-        <div class="flex items-center gap-3">
-          <p class="min-w-0 flex-1 text-[15px] font-medium md:hidden">{{ countLabel }}</p>
+        <div class="hidden items-center gap-3 md:flex">
           <button
             v-for="chip in chips"
             :key="chip.id"
@@ -185,6 +179,12 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
         </p>
       </div>
     </div>
+    <div class="shrink-0 border-t border-subtle px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
+      <button type="button" class="settings-new is-block flex h-12 w-full items-center justify-center gap-2 text-[15px] font-semibold" @click="emit('new')">
+        <UIcon name="i-lucide-plus" class="size-[17px]" />
+        New connection
+      </button>
+    </div>
 
     <UDrawer
       v-model:open="menuOpen"
@@ -241,6 +241,10 @@ button.settings-new {
   border-radius: 8px !important;
   background: var(--av-fg);
   color: var(--av-page);
+}
+
+button.settings-new.is-block {
+  border-radius: 14px !important;
 }
 
 button.settings-new:hover {

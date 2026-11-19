@@ -641,8 +641,8 @@ const allVisiblePicked = computed(() => {
           </button>
           </CrumbBar>
         </div>
-        <div class="flex flex-col gap-1 px-4 pt-1 md:gap-1.5 md:px-8 md:pt-7">
-          <h1 class="truncate text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">{{ displayName }}</h1>
+        <div class="flex flex-col gap-1 px-4 pt-4 md:gap-1.5 md:px-8 md:pt-7">
+          <h1 class="truncate text-[24px] leading-tight font-semibold tracking-[-0.02em] md:text-[22px] md:tracking-tight">{{ displayName }}</h1>
           <div class="flex min-w-0 items-center gap-2 text-[13px]">
             <span v-if="model.status === 'working'" class="flex items-center gap-1.5 text-[13px] font-medium text-warn">
               <span class="size-1.5 rounded-full bg-warn-fill" />

@@ -26,7 +26,7 @@ const titleBar = computed(() => {
 });
 const projectPage = computed(() => topBar.value?.kind === "project" || topBar.value?.kind === "player");
 // Phone: the floating menu · search pill and blue + (04) wherever the old tab bar was.
-const showTray = computed(() => !draft.visible && !projectPage.value);
+const showTray = computed(() => !draft.visible && !projectPage.value && topBar.value?.kind !== "settings");
 
 function leaveDraft(): void {
   draft.clear();

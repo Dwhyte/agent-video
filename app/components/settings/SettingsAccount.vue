@@ -120,14 +120,6 @@ function onNameInput(event: Event): void {
       </section>
 
       <div class="flex flex-col md:hidden">
-        <button type="button" class="flex min-h-14 items-center gap-3 border-t border-subtle text-left" :disabled="loggingOut" @click="emit('logout')">
-          <UIcon name="i-lucide-log-out" class="size-[18px] text-fg-3" />
-          <span class="min-w-0 flex-1 leading-snug">
-            <span class="block font-medium">Log out</span>
-            <span class="block text-xs text-fg-4">Agents stay connected</span>
-          </span>
-          <UIcon name="i-lucide-chevron-right" class="size-4 text-fg-5" />
-        </button>
         <button type="button" class="flex min-h-14 items-center gap-3 border-t border-b border-subtle text-left" @click="emit('delete')">
           <UIcon name="i-lucide-trash-2" class="size-[18px] text-bad" />
           <span class="min-w-0 flex-1 leading-snug">
