@@ -1,5 +1,8 @@
 import type { ProjectReview } from "~/features/review/queries";
 import { formatTimestamp } from "~/lib/mediaPreview";
+import { historyRows, projectHeadline, versionWhen, type ProjectHeadline, type ProjectHistoryRow } from "~/features/review/historyView";
+
+export type { ProjectHeadline, ProjectHistoryRow };
 
 export type ProjectTab = "overview" | "versions" | "assets" | "settings";
 export type AssetFilter = "all" | "broll" | "image" | "audio" | "gif";
@@ -84,6 +87,9 @@ export type ProjectPageModel = {
   connections: ProjectReview["connections"];
   /** Agent picked, no V1 yet. Null in every other state. */
   firstCut: ProjectFirstCut | null;
+  history: ProjectHistoryRow[];
+  /** Null before V1. */
+  headline: ProjectHeadline | null;
 };
 
 export type ProjectFirstCut = {
@@ -289,39 +295,6 @@ export function relativeUpdated(value: string | Date): string {
   return days === 1 ? "yesterday" : `${days}d ago`;
 }
 
-function asDate(value: string | Date): Date {
-  return value instanceof Date ? value : new Date(value);
-}
-
-function versionWhen(value: string | Date, original: boolean, duration: number | null): string {
-  const length = duration == null ? "" : formatTimestamp(duration);
-
-  if (original) {
-    return length === "" ? "Raw" : `Raw · ${length}`;
-  }
-
-  const date = asDate(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return length;
-  }
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
-  const days = Math.round((today.getTime() - start.getTime()) / 86_400_000);
-  const when = days === 0
-    ? "Today"
-    : days === 1
-      ? "Yesterday"
-      : days < 7
-        ? date.toLocaleDateString(undefined, { weekday: "short" })
-        : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-  return length === "" ? when : `${when} · ${length}`;
-}
-
 function badgeFor(kind: AssetKind, filename: string, duration: number | null): string {
   if (kind === "gif") {
     return "GIF";
@@ -464,6 +437,8 @@ export function buildProjectPage(review: ProjectReview): ProjectPageModel {
     projectSlug: review.project.slug,
     connections: review.connections,
     firstCut: latest?.isOriginal && connection ? firstCutPrompt(review, latest) : null,
+    history: historyRows(review.history),
+    headline: projectHeadline(review.history, connection?.name ?? null),
   };
 }
 

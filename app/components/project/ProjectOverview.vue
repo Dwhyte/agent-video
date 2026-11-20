@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
+import ProjectOverviewPhone from "~/components/project/ProjectOverviewPhone.vue";
 import ProjectPreviewProgress from "~/components/project/ProjectPreviewProgress.vue";
-import type { ProjectCutRow, ProjectFirstCut, ProjectVersionView } from "~/features/review/projectPage";
+import type { ProjectCutRow, ProjectFirstCut, ProjectHeadline, ProjectHistoryRow, ProjectVersionView } from "~/features/review/projectPage";
 import { connectionPlatform, cutTicks, kindIcon } from "~/features/review/projectPage";
 
 const props = defineProps<{
@@ -25,7 +26,12 @@ const props = defineProps<{
   firstCut: ProjectFirstCut | null;
   firstCutPhase: "ready" | "making" | null;
   firstCutElapsed: string;
+  /** Phone only: status line and the version timeline. */
+  headline: ProjectHeadline | null;
+  history: ProjectHistoryRow[];
+  versionTo: (takeId: string) => string;
 }>();
+
 
 // Agent picked, no V1 yet: every section is a quiet outline saying what will fill it.
 const agentName = computed(() => props.agent?.name ?? "Your agent");
@@ -236,12 +242,27 @@ const attentionLabel = computed(() => {
     </div>
     <div
       v-else
-      class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 md:flex-row md:items-start md:gap-8 md:px-8 md:pt-7"
-      :class="needsAgent ? 'pb-10 md:pb-8' : 'pb-28 md:pb-8'"
+      class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 pb-10 md:flex-row md:items-start md:gap-8 md:px-8 md:pt-7 md:pb-8"
     >
+      <ProjectOverviewPhone
+        v-if="!needsAgent && latest"
+        class="md:hidden"
+        :latest="latest"
+        :headline="headline"
+        :history="history"
+        :review-to="reviewTo"
+        :version-to="versionTo"
+        :agent-name="agentName"
+        :first-cut="firstCut"
+        :first-cut-phase="firstCutPhase"
+        :first-cut-elapsed="firstCutElapsed"
+        :retrying="retrying"
+        @copy-prompt="emit('copyPrompt')"
+        @retry="retry"
+      />
       <div
         class="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-2xl bg-well md:aspect-[9/16] md:h-auto md:w-[300px] md:self-start md:rounded-xl"
-        :class="latest?.canPlay ? 'group shadow-[0_0_24px_rgba(0,17,255,0)] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[0_0_24px_rgba(0,17,255,0.35)]' : ''"
+        :class="[needsAgent ? undefined : 'max-md:hidden', latest?.canPlay ? 'group shadow-[0_0_24px_rgba(0,17,255,0)] transition-shadow duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-[0_0_24px_rgba(0,17,255,0.35)] focus-within:shadow-[0_0_24px_rgba(0,17,255,0.35)]' : '']"
       >
         <img v-if="latest?.coverUrl" :src="latest.coverUrl" alt="" class="preview-cover absolute inset-0 size-full object-cover" />
         <ProjectPreviewProgress
@@ -378,7 +399,7 @@ const attentionLabel = computed(() => {
         </div>
       </div>
 
-      <div v-else-if="firstCutPhase && firstCut && latest" class="flex w-full shrink-0 flex-col md:w-[380px]">
+      <div v-else-if="firstCutPhase && firstCut && latest" class="hidden w-full shrink-0 flex-col md:flex md:w-[380px]">
         <template v-if="firstCutPhase === 'ready'">
           <h2 class="text-[15px] font-semibold">Ask {{ agentName }} for the first cut</h2>
           <p class="mt-1 text-[13px] leading-snug text-fg-3">
@@ -474,8 +495,8 @@ const attentionLabel = computed(() => {
         </div>
       </div>
 
-      <div v-else class="flex w-full shrink-0 flex-col gap-4 md:w-[380px]">
-        <div v-if="notes.length > 0" class="flex flex-col gap-2">
+      <div v-else class="hidden w-full shrink-0 flex-col gap-4 md:flex md:w-[380px]">
+        <div v-if="notes.length > 0" class="hidden flex-col gap-2 md:flex">
           <p class="text-xs font-semibold text-fg-3 md:text-xs">What changed · {{ noteLabel }}</p>
           <p v-for="note in notes" :key="note" class="flex items-center gap-2 text-fg-2">
             <UIcon name="i-lucide-check" class="size-3.5 shrink-0 text-ok" />
@@ -522,7 +543,7 @@ const attentionLabel = computed(() => {
         </div>
       </div>
 
-      <div v-if="!needsAgent && cuts.length > 0 && duration" class="flex min-w-0 flex-1 flex-col gap-2">
+      <div v-if="!needsAgent && cuts.length > 0 && duration" class="hidden min-w-0 flex-1 flex-col gap-2 md:flex">
         <p class="text-xs font-semibold text-fg-3">
           In this cut
           <span class="ms-1 font-normal text-fg-5">{{ cuts.length }}</span>
@@ -637,26 +658,6 @@ const attentionLabel = computed(() => {
       </div>
     </div>
 
-    <div v-if="reviewTo && !needsAgent && latest?.canPlay" class="absolute inset-x-0 bottom-0 flex gap-2 bg-gradient-to-b from-transparent to-page px-4 pt-6 pb-8 md:hidden">
-      <UButton
-        :to="reviewTo"
-        icon="i-lucide-play"
-        color="neutral"
-        variant="solid"
-        class="h-12 flex-1 justify-center rounded-xl bg-fg text-[15px] font-semibold text-page hover:bg-fg-max"
-      >
-        Review {{ latest?.label }}
-      </UButton>
-      <UButton
-        :to="reviewTo"
-        icon="i-lucide-message-square"
-        color="neutral"
-        variant="solid"
-        square
-        aria-label="Add notes"
-        class="size-12 justify-center rounded-xl bg-line text-fg hover:bg-line-2"
-      />
-    </div>
   </div>
 </template>
 

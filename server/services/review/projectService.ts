@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { ServiceError } from "../../lib/ServiceError";
 import { afterFrameTime } from "../studio/reviewFrames";
 import { resolveMediaReadUrl } from "../uploads/mediaUploadService";
+import { buildProjectHistory } from "./projectHistory";
 import { notifyReview, reviewTransaction } from "./reviewService";
 
 async function projectForUser(
@@ -380,6 +381,12 @@ export async function projectReview(userId: string, projectId: string) {
             usageRows.find((usage) => usage.footageTakeId === take.id) ?? null,
         })),
     ),
+    history: buildProjectHistory({
+      original: original ?? null,
+      renders,
+      batches,
+      checks,
+    }),
     rounds: batches.map((batch) => ({
       ...batch,
       ...roundLive(batch),
