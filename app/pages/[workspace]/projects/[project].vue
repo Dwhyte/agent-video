@@ -74,8 +74,7 @@ const model = computed(() => (review.value ? buildProjectPage(review.value) : nu
 const {
   phase: firstCutPhase,
   elapsed: firstCutElapsed,
-  markCopied,
-} = useFirstCut(projectId, computed(() => model.value?.firstCut ?? null));
+} = useFirstCut(computed(() => model.value?.firstCut ?? null));
 
 async function copyFirstCutPrompt(): Promise<void> {
   const cut = model.value?.firstCut;
@@ -91,7 +90,6 @@ async function copyFirstCutPrompt(): Promise<void> {
     return;
   }
 
-  markCopied();
   showSnackbar(`Prompt copied. Paste it in ${model.value?.agent?.name ?? "your agent"}.`, "success");
 }
 const homeTo = computed(() => workspaceHome(workspaceSlug.value));
@@ -672,7 +670,7 @@ const allVisiblePicked = computed(() => {
           </div>
         </div>
         <div
-          class="mx-4 mt-3.5 grid grid-cols-4 gap-0.5 rounded-chrome-menu bg-raised p-[3px] shadow-[inset_0_0_0_1px_var(--av-hairline)] md:mx-0 md:mt-3.5 md:flex md:gap-5 md:rounded-none! md:border-b md:border-subtle md:bg-transparent md:p-0 md:px-8 md:shadow-none"
+          class="mx-4 mt-6 mb-4 grid grid-cols-4 gap-0.5 rounded-chrome-menu bg-raised p-[3px] shadow-[inset_0_0_0_1px_var(--av-hairline)] md:mx-0 md:mt-3.5 md:mb-0 md:flex md:gap-5 md:rounded-none! md:border-b md:border-subtle md:bg-transparent md:p-0 md:px-8 md:shadow-none"
           role="tablist"
         >
           <button
