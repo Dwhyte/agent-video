@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { FILMSTRIP_FRAME_COUNT } from '../../../shared/filmstrip'
 
 import {
   isR2Configured,
@@ -40,6 +41,7 @@ export type ShadowEncodeResult = {
   height: number
   outputBytes: number
   posterR2Key: string | null
+  filmstripR2Key: string | null
 }
 
 const LOCAL_FFMPEG_CANDIDATES = [
@@ -261,7 +263,30 @@ export async function runShadowEncodeForTake(
         console.warn('[shadow] Poster generation failed', { storageKey: take.posterR2Key })
       }
     }
+    let filmstripR2Key: string | null = null
+    try {
+      const filmstripPath = join(workDir, 'filmstrip.jpg')
+      const sampleRate = FILMSTRIP_FRAME_COUNT / probe.durationSeconds
+      const filter = [
+        `fps=${sampleRate}:start_time=0:round=up`,
+        'scale=72:128:force_original_aspect_ratio=decrease',
+        'pad=72:128:(ow-iw)/2:(oh-ih)/2',
+        `tpad=stop_mode=clone:stop=${FILMSTRIP_FRAME_COUNT}`,
+        `tile=${FILMSTRIP_FRAME_COUNT}x1`,
+      ].join(',')
+      await execFileAsync(resolveFfmpegPath(), [
+        '-hide_banner', '-loglevel', 'error', '-y', '-i', outputPath,
+        '-vf', filter, '-frames:v', '1', '-q:v', '4', filmstripPath,
+      ], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 })
+      const key = take.proxyR2Key.replace(/\.mp4$/, '.filmstrip.jpg')
+      await uploadObjectFromPath(key, filmstripPath, 'image/jpeg')
+      filmstripR2Key = key
+    } catch {
+      console.warn('[shadow] Filmstrip generation failed', { storageKey: take.proxyR2Key })
+    }
+
     return {
+      filmstripR2Key,
       posterR2Key,
       durationSeconds: probe.durationSeconds,
       width: probe.width,

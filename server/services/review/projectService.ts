@@ -160,6 +160,7 @@ export async function projectReview(userId: string, projectId: string) {
         ? await resolveMediaReadUrl(take.originalR2Key)
         : null,
     mediaUrl: await previewUrl(take),
+    filmstripUrl: take.filmstripR2Key ? await resolveMediaReadUrl(take.filmstripR2Key) : null,
   });
   const versionNotes = (takeId: string, label: string) => {
     if (label === "Original")

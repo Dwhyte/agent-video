@@ -20,14 +20,21 @@ it('does not encode when the pending take was deleted, retried, or claimed concu
   expect(await run({ takeId: 'take', shadowAttempt: 2 })).toMatchObject({ ok: false, reason: 'not_pending' })
   expect(mocks.encode).not.toHaveBeenCalled()
 })
-it('stores the generated poster and publishes the completed take', async () => {
-  mocks.encode.mockResolvedValue({ durationSeconds: 4, width: 1080, height: 1920, outputBytes: 1000, posterR2Key: 'proxy.jpg' })
+it('stores the generated poster and filmstrip and publishes the completed take', async () => {
+  mocks.encode.mockResolvedValue({ durationSeconds: 4, width: 1080, height: 1920, outputBytes: 1000, posterR2Key: 'proxy.jpg', filmstripR2Key: 'proxy.filmstrip.jpg' })
   expect(await run({ takeId: 'take', shadowAttempt: 2 })).toMatchObject({ ok: true })
-  expect(mocks.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ shadowAttempt: 2, deletedAt: null }), data: expect.objectContaining({ proxyStatus: 'ready', posterR2Key: 'proxy.jpg' }) }))
+  expect(mocks.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ shadowAttempt: 2, deletedAt: null }), data: expect.objectContaining({ proxyStatus: 'ready', posterR2Key: 'proxy.jpg', filmstripR2Key: 'proxy.filmstrip.jpg' }) }))
   expect(mocks.publish).toHaveBeenCalledTimes(2)
 })
 it('records an encoding failure for the current attempt and rethrows for Trigger', async () => {
   mocks.encode.mockRejectedValue(new Error('Decode failed'))
   await expect(run({ takeId: 'take', shadowAttempt: 2 })).rejects.toThrow('Decode failed')
   expect(mocks.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ data: { proxyStatus: 'failed', encodeError: 'Decode failed' } }))
+})
+it('finishes the preview when the optional filmstrip could not be generated', async () => {
+  mocks.encode.mockResolvedValue({ durationSeconds: 4, width: 1080, height: 1920, outputBytes: 1000, posterR2Key: null, filmstripR2Key: null })
+  expect(await run({ takeId: 'take', shadowAttempt: 2 })).toMatchObject({ ok: true })
+  expect(mocks.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ proxyStatus: 'ready', filmstripR2Key: null }),
+  }))
 })

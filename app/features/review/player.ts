@@ -13,6 +13,7 @@ export type PlayerVersion = {
   filename: string;
   mediaUrl: string | null;
   coverUrl: string | null;
+  filmstripUrl: string | null;
   durationSeconds: number | null;
   createdAt: string;
   isLatest: boolean;
@@ -170,6 +171,7 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
     filename: version.filename,
     mediaUrl: version.mediaUrl,
     coverUrl: version.coverUrl,
+    filmstripUrl: version.filmstripUrl,
     durationSeconds: version.durationSeconds,
     createdAt: asDate(version.createdAt).toISOString(),
     isLatest: version.isLatest,
@@ -339,7 +341,8 @@ export function scrubberDots(model: PlayerModel, takeId: string): ScrubberDot[] 
 
     for (const check of round.notes) {
       if (check.status === "replied" && !dots.has(check.id)) {
-        dots.set(check.id, { id: check.id, timeSeconds: check.timeSeconds, open: false });
+        const resultTime = round.delivery?.changes.find((change) => change.checkId === check.id)?.afterTimeSeconds;
+        dots.set(check.id, { id: check.id, timeSeconds: resultTime ?? check.timeSeconds, open: false });
       }
     }
   }

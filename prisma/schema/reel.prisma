@@ -97,6 +97,7 @@ model Take {
 
   reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
 
+  filmstripR2Key      String?        @map("filmstrip_r2_key")
   posterR2Key         String?        @map("poster_r2_key")
   shadowAttempt       Int            @default(0) @map("shadow_attempt")
   deletedAt           DateTime?      @map("deleted_at")

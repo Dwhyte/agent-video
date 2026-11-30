@@ -58,6 +58,7 @@ export const createShadowTask = task({
           encodeError: null,
           durationSeconds: result.durationSeconds,
           posterR2Key: take.posterR2Key ?? result.posterR2Key,
+          filmstripR2Key: result.filmstripR2Key ?? null,
           width: result.width,
           height: result.height,
         },
