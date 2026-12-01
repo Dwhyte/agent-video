@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FadeArc from "~/components/FadeArc.vue";
 import { downloadFiles } from "~/lib/downloadFile";
 import type { AppTopBar } from "~/composables/useAppChrome";
 import AgentMark from "~/components/onboarding/AgentMark.vue";
@@ -612,9 +613,10 @@ const allVisiblePicked = computed(() => {
         Try again
       </UButton>
     </div>
-    <p v-else-if="!model || !review" class="px-6 pt-6 text-sm text-fg-3">
-      Loading project
-    </p>
+    <div v-else-if="!model || !review" role="status" class="grid flex-1 place-items-center px-6 text-fg">
+      <FadeArc class="size-12" />
+      <span class="sr-only">Loading project</span>
+    </div>
     <template v-else>
       <div class="flex min-h-0 flex-1 flex-col">
         <div class="md:hidden">
