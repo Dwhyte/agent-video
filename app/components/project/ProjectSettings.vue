@@ -113,8 +113,8 @@ const fieldClass = computed(() => {
                 "
                 @click="emit('pick', connection.id)"
               >
-                <span class="flex size-8 items-center justify-center rounded-[9px] bg-fg">
-                  <AgentMark :kind="connection.kind" size="row" surface="light" />
+                <span class="flex size-8 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                  <AgentMark :kind="connection.kind" size="row" />
                 </span>
                 <span
                   v-if="connection.id === currentId"
@@ -124,19 +124,19 @@ const fieldClass = computed(() => {
                 </span>
                 <span class="flex flex-col leading-snug">
                   <span class="font-medium">{{ connection.name }}</span>
-                  <span class="text-pretty text-xs text-fg-4">{{ agentMade(review, connection.id) }}</span>
+                  <span class="text-pretty text-xs text-fg-3">{{ agentMade(review, connection.id) }}</span>
                 </span>
               </button>
               <NuxtLink
                 :to="connectionsTo"
-                class="flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] border border-dashed border-line-2 p-3.5 text-fg-2 no-underline hover:border-fg-5 hover:bg-raised hover:text-fg"
+                class="flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] border border-dashed border-line-strong p-3.5 text-fg-2 no-underline hover:border-fg-5 hover:bg-raised hover:text-fg"
               >
-                <span class="flex size-8 items-center justify-center rounded-[9px] text-fg-3 shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                <span class="flex size-8 items-center justify-center rounded-[9px] bg-raised text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
                   <UIcon name="i-lucide-plus" class="size-4" />
                 </span>
                 <span class="flex flex-col leading-snug">
                   <span class="font-medium">Connect agent</span>
-                  <span class="text-xs text-fg-4">Add another</span>
+                  <span class="text-xs text-fg-3">Add another</span>
                 </span>
               </NuxtLink>
             </template>
@@ -147,15 +147,15 @@ const fieldClass = computed(() => {
               :to="connectionsTo"
               class="relative flex min-h-28 flex-col justify-between gap-3.5 rounded-[12px] bg-transparent p-3.5 no-underline shadow-[inset_0_0_0_1px_var(--av-line)] hover:shadow-[inset_0_0_0_1px_var(--av-fg-5)]"
             >
-              <span class="flex size-8 items-center justify-center rounded-[9px] bg-fg">
-                <AgentMark :kind="agent.kind" size="row" surface="light" class="opacity-55" />
+              <span class="flex size-8 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                <AgentMark :kind="agent.kind" size="row" />
               </span>
               <span class="absolute top-3 right-3 flex h-6 items-center rounded-[7px] bg-line px-2.5 text-xs font-medium text-fg">
                 Connect
               </span>
               <span class="flex flex-col leading-snug">
                 <span class="font-medium text-fg">{{ agent.name }}</span>
-                <span class="text-xs text-fg-4">Not connected</span>
+                <span class="text-xs text-fg-3">Not connected</span>
               </span>
             </NuxtLink>
             </template>
@@ -188,9 +188,9 @@ const fieldClass = computed(() => {
               <span
                 v-for="connection in review.connections.slice(0, 3)"
                 :key="connection.id"
-                class="flex size-8 items-center justify-center rounded-[9px] bg-fg ring-2 ring-page"
+                class="flex size-8 items-center justify-center rounded-[9px] bg-raised ring-2 ring-page"
               >
-                <AgentMark :kind="connection.kind" size="row" surface="light" />
+                <AgentMark :kind="connection.kind" size="row" />
               </span>
             </span>
             <span class="min-w-0 flex-1 leading-snug">
@@ -205,7 +205,7 @@ const fieldClass = computed(() => {
             class="flex items-center gap-3 rounded-[12px] border border-dashed border-line-2 px-3.5 py-3 text-start"
             @click="emit('change')"
           >
-            <span class="flex size-8 items-center justify-center rounded-[9px] text-fg-3 shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+            <span class="flex size-8 items-center justify-center rounded-[9px] bg-raised text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
               <UIcon name="i-lucide-plus" class="size-4" />
             </span>
             <span class="min-w-0 flex-1 leading-snug">

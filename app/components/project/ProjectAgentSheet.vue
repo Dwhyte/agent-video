@@ -37,8 +37,8 @@ const emit = defineEmits<{
           :class="connection.id === review.project.agentConnectionId ? 'bg-line' : undefined"
           @click="emit('pick', connection.id)"
         >
-          <span class="flex size-8 items-center justify-center rounded-[9px] bg-fg">
-            <AgentMark :kind="connection.kind" size="row" surface="light" />
+          <span class="flex size-8 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+            <AgentMark :kind="connection.kind" size="row" />
           </span>
           <span class="min-w-0 flex-1 leading-snug">
             <span class="block font-medium text-fg">{{ connection.name }}</span>

@@ -54,8 +54,8 @@ const howItWorks = computed(() => [
         :key="connection.id"
         class="flex items-center gap-3 rounded-[12px] bg-well py-2.5 pr-2.5 pl-3 shadow-[inset_0_0_0_1px_var(--av-line)]"
       >
-        <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-fg">
-          <AgentMark :kind="connection.kind" size="well" surface="light" />
+        <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+          <AgentMark :kind="connection.kind" size="well" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
           <span class="truncate text-[13px] font-semibold">{{ connection.name }}</span>

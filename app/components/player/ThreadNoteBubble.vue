@@ -15,7 +15,7 @@ const initial = computed(() => name.value.charAt(0).toUpperCase());
 <template>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-2">
-      <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#0011ff]/15 text-[10px] leading-none font-semibold text-link">
+      <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-link/12 text-[10px] leading-none font-semibold text-link dark:bg-line-strong dark:text-fg">
         {{ initial }}
       </span>
       <span class="text-[13px] font-semibold text-fg">{{ name }}</span>

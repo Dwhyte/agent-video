@@ -172,7 +172,7 @@ const ui = {
           class="flex h-[52px] items-center gap-3 px-2.5 text-fg no-underline"
           @click="menuOpen = false"
         >
-          <span class="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-line text-[13px] font-semibold">{{ initial }}</span>
+          <span class="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-line text-[13px] font-semibold dark:bg-line-strong dark:text-fg">{{ initial }}</span>
           <span class="min-w-0 flex-1 truncate text-base font-medium">{{ name }}</span>
         </NuxtLink>
       </nav>

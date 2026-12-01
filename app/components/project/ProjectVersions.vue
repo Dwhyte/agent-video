@@ -99,14 +99,14 @@ function onDrop(event: DragEvent): void {
             <span v-if="original?.note" class="text-xs text-fg-3">{{ original.note }}</span>
           </span>
         </div>
-        <div v-for="ghost in ghosts" :key="ghost.label" class="flex min-w-0 flex-col gap-2.5 md:w-[200px] md:shrink-0" :class="ghost.opacity">
-          <div class="flex aspect-[9/16] flex-col justify-end gap-2 rounded-[12px] bg-[#101010] p-3.5 shadow-[inset_0_0_0_1px_var(--av-hairline)] md:h-[356px] md:aspect-auto">
-            <span class="h-2 w-[70%] rounded-[4px] bg-hairline" />
-            <span class="h-2 w-[45%] rounded-[4px] bg-hairline" />
+        <div v-for="ghost in ghosts" :key="ghost.label" class="flex min-w-0 flex-col gap-2.5 md:w-[200px] md:shrink-0">
+          <div class="flex aspect-[9/16] flex-col justify-end gap-2 rounded-[12px] bg-page p-3.5 ring-1 ring-inset ring-line-strong dark:ring-hairline md:h-[356px] md:aspect-auto" :class="ghost.opacity">
+            <span class="h-2 w-[70%] rounded-[4px] bg-line-strong dark:bg-hairline" />
+            <span class="h-2 w-[45%] rounded-[4px] bg-line-strong dark:bg-hairline" />
           </div>
           <span class="flex flex-col leading-snug">
             <span class="font-semibold text-fg-3">{{ ghost.label }}</span>
-            <span class="text-xs text-fg-5">{{ ghost.note }}</span>
+            <span class="text-xs text-fg-3">{{ ghost.note }}</span>
           </span>
         </div>
       </div>

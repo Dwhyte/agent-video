@@ -115,8 +115,8 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
             class="border-b border-subtle py-3.5 md:border-t md:border-b-0"
           >
             <button type="button" class="flex w-full items-center gap-3 text-left md:hidden" @click="openMenu(connection)">
-              <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fg">
-                <AgentMark :kind="connection.kind" size="row" surface="light" />
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                <AgentMark :kind="connection.kind" size="row" />
               </span>
               <span class="min-w-0 flex-1 leading-snug">
                 <span class="flex min-w-0 items-baseline gap-2">
@@ -136,8 +136,8 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
             </button>
 
             <div class="hidden items-center gap-3.5 md:grid md:grid-cols-[32px_minmax(0,1fr)_200px_auto]">
-              <span class="flex size-8 items-center justify-center rounded-[9px] bg-fg">
-                <AgentMark :kind="connection.kind" size="well" surface="light" />
+              <span class="flex size-8 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                <AgentMark :kind="connection.kind" size="well" />
               </span>
               <div class="min-w-0 leading-snug">
                 <div class="flex min-w-0 items-baseline gap-2">
@@ -199,8 +199,8 @@ function run(action: "instructions" | "reconnect" | "edit" | "revoke"): void {
     >
       <template #title>
         <span class="flex min-w-0 items-center gap-3">
-          <span v-if="menu" class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fg">
-            <AgentMark :kind="menu.kind" size="row" surface="light" />
+          <span v-if="menu" class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+            <AgentMark :kind="menu.kind" size="row" />
           </span>
           <span class="min-w-0 leading-snug">
             <span class="block truncate text-[17px] font-semibold">{{ menu?.name }}</span>

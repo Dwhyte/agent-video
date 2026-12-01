@@ -69,8 +69,8 @@ const drawerUi = {
           :disabled="picking !== null"
           @click="emit('choose', connection.id)"
         >
-          <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-fg">
-            <AgentMark :kind="connection.kind" size="well" surface="light" />
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+            <AgentMark :kind="connection.kind" size="well" />
           </span>
           <span class="flex min-w-0 flex-1 flex-col leading-[1.35]">
             <span class="truncate text-[13px] font-semibold">{{ connection.name }}</span>

@@ -114,7 +114,7 @@ const accountItems = computed<DropdownMenuItem[][]>(() => [
           :ui="iconButton"
           @click="needsYouOpen = true"
         />
-        <span class="pointer-events-none absolute top-[7px] right-[9px] size-1.5 rounded-full bg-[#0011ff]" />
+        <span class="pointer-events-none absolute top-[7px] right-[9px] size-1.5 rounded-full bg-link" />
       </div>
       <UDropdownMenu
         :items="accountItems"
@@ -124,9 +124,9 @@ const accountItems = computed<DropdownMenuItem[][]>(() => [
         <button
           type="button"
           aria-label="Account and workspace"
-          class="flex size-[34px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#0011ff]"
+          class="flex size-[34px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-link"
         >
-          <span class="flex size-[26px] items-center justify-center rounded-full bg-[#0011ff]/12 text-[11px] leading-none font-semibold text-link">
+          <span class="flex size-[26px] items-center justify-center rounded-full bg-link/12 text-[11px] leading-none font-semibold text-link dark:bg-line-strong dark:text-fg">
             {{ initial }}
           </span>
         </button>

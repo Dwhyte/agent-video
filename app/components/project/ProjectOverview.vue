@@ -36,8 +36,8 @@ const props = defineProps<{
 // Agent picked, no V1 yet: every section is a quiet outline saying what will fill it.
 const agentName = computed(() => props.agent?.name ?? "Your agent");
 const making = computed(() => props.firstCutPhase === "making");
-const outlineTone = computed(() => (making.value ? "border-line-strong" : "border-line-2"));
-const fillTone = computed(() => (making.value ? "bg-[#202020]" : "bg-[#181818]"));
+const outlineTone = computed(() => (making.value ? "border-fg-5" : "border-line-strong"));
+const fillTone = computed(() => (making.value ? "bg-line-strong" : "bg-line-2"));
 const trackTone = computed(() => (making.value ? "shadow-[inset_0_0_0_1px_var(--av-line)]" : "shadow-[inset_0_0_0_1px_var(--av-hairline)]"));
 const changeBars = ["62%", "50%", "56%"];
 const skeletonRows = [
@@ -280,7 +280,7 @@ const attentionLabel = computed(() => {
           class="ready-flash pointer-events-none absolute inset-0 z-10 rounded-[inherit] shadow-[inset_0_0_0_1.5px_var(--av-ok)]"
           aria-hidden="true"
         />
-        <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs font-semibold">
+        <span class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex h-6 items-center rounded-full bg-black/70 px-2.5 text-xs font-semibold text-white">
           {{ (needsAgent || firstCutPhase) && latest?.isOriginal ? "Original" : latest ? `${latest.label} · Latest` : "No version yet" }}
         </span>
         <NuxtLink
@@ -426,7 +426,7 @@ const attentionLabel = computed(() => {
                 color="neutral"
                 variant="solid"
                 size="xs"
-                class="h-[30px] rounded-chrome bg-line px-3 text-xs font-medium text-fg hover:bg-line-2"
+                class="h-[30px] rounded-chrome bg-page px-3 text-xs font-medium text-fg ring-1 ring-inset ring-line-strong hover:bg-line-2"
               >
                 Review Original
               </UButton>
@@ -445,7 +445,7 @@ const attentionLabel = computed(() => {
               color="neutral"
               variant="solid"
               size="xs"
-              class="h-[30px] rounded-chrome bg-line px-3 text-xs font-medium text-fg hover:bg-line-2"
+              class="h-[30px] rounded-chrome bg-page px-3 text-xs font-medium text-fg ring-1 ring-inset ring-line-strong hover:bg-line-2"
             >
               Review Original
             </UButton>
@@ -455,7 +455,7 @@ const attentionLabel = computed(() => {
               color="neutral"
               variant="solid"
               size="xs"
-              class="h-[30px] rounded-chrome bg-line px-3 text-xs font-medium text-fg hover:bg-line-2"
+              class="h-[30px] rounded-chrome bg-page px-3 text-xs font-medium text-fg ring-1 ring-inset ring-line-strong hover:bg-line-2"
             >
               Add notes
             </UButton>
@@ -482,7 +482,7 @@ const attentionLabel = computed(() => {
               <UIcon v-if="making" name="i-lucide-loader-circle" class="size-3.5 shrink-0 animate-spin text-link" />
               <span v-else class="size-3.5 shrink-0 rounded-full border border-dashed border-fg-6" />
               <span class="flex-1 text-[13px]" :class="making ? 'text-fg' : 'text-fg-3'">V1</span>
-              <span class="text-xs tabular-nums" :class="making ? 'text-link' : 'text-fg-5'">
+              <span class="text-xs tabular-nums" :class="making ? 'text-link' : 'text-fg-3'">
                 {{ making ? `In progress · ${firstCutElapsed}` : `Waiting on ${agentName}` }}
               </span>
             </div>
@@ -616,7 +616,7 @@ const attentionLabel = computed(() => {
         <div class="flex flex-col gap-1" aria-hidden="true">
           <div v-for="(row, index) in skeletonRows" :key="index" class="flex h-[52px] items-center gap-3">
             <span class="flex w-[200px] shrink-0 items-center gap-3">
-              <UIcon :name="row.icon" class="size-3.5 shrink-0" :class="making ? 'text-fg-6' : 'text-line-2'" />
+              <UIcon :name="row.icon" class="size-3.5 shrink-0 text-fg-3" />
               <span class="h-1.5 rounded-full transition-colors duration-500" :class="fillTone" :style="{ width: row.bar }" />
             </span>
             <span class="relative h-8 flex-1 rounded-lg transition-shadow duration-500" :class="trackTone">
@@ -650,7 +650,7 @@ const attentionLabel = computed(() => {
           variant="solid"
           size="xs"
           trailing-icon="i-lucide-arrow-right"
-          class="mt-1.5 h-[26px] self-start rounded-chrome bg-transparent px-2.5 text-xs font-medium text-fg-2 shadow-[inset_0_0_0_1px_var(--av-line)] hover:bg-well"
+          class="mt-1.5 h-[26px] self-start rounded-chrome bg-page px-2.5 text-xs font-medium text-fg ring-1 ring-inset ring-line-strong hover:bg-well"
           @click="emit('assets')"
         >
           {{ assetCount }} in Assets

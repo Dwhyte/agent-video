@@ -72,7 +72,7 @@ function onNameInput(event: Event): void {
       <section class="flex flex-col gap-3">
         <h2 class="font-semibold">Profile</h2>
         <div class="flex items-center gap-3.5">
-          <span class="flex size-[52px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-line text-[20px] font-semibold md:size-12 md:text-[18px]">
+          <span class="flex size-[52px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-line text-[20px] font-semibold dark:bg-line-strong dark:text-fg md:size-12 md:text-[18px]">
             <img
               v-if="showPhoto"
               :src="avatarUrl || undefined"

@@ -233,9 +233,9 @@ onScopeDispose(() => {
         <header class="flex min-w-0 flex-1 items-center gap-3">
           <span
             v-if="phase !== 'form'"
-            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fg md:size-8 md:rounded-[9px]"
+            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)] md:size-8 md:rounded-[9px]"
           >
-            <AgentMark :kind="shownKind" :size="desktop ? 'well' : 'row'" surface="light" />
+            <AgentMark :kind="shownKind" :size="desktop ? 'well' : 'row'" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[17px] leading-snug font-semibold md:text-[15px]">{{ heading }}</span>
@@ -266,8 +266,8 @@ onScopeDispose(() => {
                   :aria-pressed="kind === option.id"
                   @click="selectKind(option.id)"
                 >
-                  <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-fg">
-                    <AgentMark :kind="option.id" size="well" surface="light" />
+                  <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                    <AgentMark :kind="option.id" size="well" />
                   </span>
                   <span class="min-w-0 flex-1 font-medium">{{ option.label }}</span>
                   <span class="text-[13px] text-fg-4">{{ methodLabel(option.id) }}</span>
@@ -287,8 +287,8 @@ onScopeDispose(() => {
                   :aria-pressed="kind === option.id"
                   @click="selectKind(option.id)"
                 >
-                  <span class="flex size-7 items-center justify-center rounded-[8px] bg-fg">
-                    <AgentMark :kind="option.id" size="tile" surface="light" />
+                  <span class="flex size-7 items-center justify-center rounded-[8px] bg-raised shadow-[inset_0_0_0_1px_var(--av-line-strong)]">
+                    <AgentMark :kind="option.id" size="tile" />
                   </span>
                   <span class="leading-snug">
                     <span class="block font-medium">{{ option.label }}</span>
