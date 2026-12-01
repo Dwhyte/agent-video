@@ -107,6 +107,7 @@ function durationLabel(seconds: number | null): string {
               role="button"
               tabindex="0"
               class="flex min-w-0 cursor-pointer flex-col gap-1.5 text-start"
+              :inert="draft.uploadStarted"
               @click="draft.selectReel(video.id)"
               @keydown.enter="draft.selectReel(video.id)"
               @keydown.space.prevent="draft.selectReel(video.id)"
@@ -175,6 +176,7 @@ function durationLabel(seconds: number | null): string {
             variant="soft"
             label="Back"
             class="h-[42px] px-4"
+            :disabled="draft.uploadStarted"
             @click="draft.backToFiles()"
           />
           <UButton
@@ -183,6 +185,7 @@ function durationLabel(seconds: number | null): string {
             variant="solid"
             label="Create project"
             class="h-[42px] flex-1 justify-center"
+            :loading="draft.uploadStarted"
             @click="draft.confirmPick()"
           />
         </div>

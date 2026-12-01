@@ -16,6 +16,7 @@ const props = defineProps<{
   src: string | null;
   poster?: string | null;
   label: string;
+  preparing?: boolean;
   /** Shown when there is no playable source yet. */
   emptyText?: string;
   /**
@@ -171,8 +172,12 @@ defineExpose({ currentTime, duration, isPlaying, rate, muted, play, pause, toggl
       </video-skin>
     </video-player>
     <template v-else>
-      <img v-if="poster" :src="poster" alt="" class="absolute inset-0 size-full object-cover opacity-60" />
-      <p class="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-[#a3a3a3]">
+      <img v-if="poster" :src="poster" alt="" class="absolute inset-0 size-full object-cover" :class="preparing ? 'opacity-30' : 'opacity-60'" />
+      <div v-if="preparing" role="status" class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white">
+        <span aria-hidden="true" class="preview-arc size-12 rounded-full motion-safe:animate-spin" />
+        <span class="text-sm font-medium">{{ emptyText ?? "Generating preview…" }}</span>
+      </div>
+      <p v-else class="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-[#a3a3a3]">
         {{ emptyText ?? "Preparing preview" }}
       </p>
     </template>
@@ -180,8 +185,15 @@ defineExpose({ currentTime, duration, isPlaying, rate, muted, play, pause, toggl
 </template>
 
 <style>
-/* The skin's poster (before playback) covers the box while the phone sheet is closed. */
+.preview-arc {
+  background: conic-gradient(from 36deg, transparent 8%, currentColor 94%, transparent 94%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+}
+
+/* The phone shell clips the player to its own rounded frame. */
 .player-fill video-skin {
+  --media-border-radius: 0;
+  --media-border-color: transparent;
   --media-object-fit: var(--rv-fit, cover);
 }
 

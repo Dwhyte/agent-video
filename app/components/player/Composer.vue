@@ -10,6 +10,7 @@ const props = withDefaults(
     /** batch: notes wait in Next batch. immediate: each note goes on its own. */
     sendMode: "batch" | "immediate";
     busy: boolean;
+    disabled?: boolean;
     /**
      * desktop: the panel composer. bar: phone, sheet closed (one dark row: × 0:06, field, +).
      * sheet: phone, sheet open (× Timestamp: 0:06 row, then field, batch toggle, +).
@@ -40,6 +41,8 @@ const batch = computed(() => props.sendMode === "batch");
 const phone = computed(() => props.variant !== "desktop");
 const showNow = computed(() => props.canSend !== false && scope.value === "reel" && batch.value && hasText.value);
 const placeholder = computed(() => {
+  if (props.disabled) return "Notes available when the video is ready";
+
   if (phone.value) {
     return scope.value === "reel" ? "Change for the whole reel…" : "Note on this moment…";
   }
@@ -91,7 +94,7 @@ const modeItems = computed(() => [
 function submit(now = false): void {
   const text = draft.value.trim();
 
-  if (!text || props.busy) {
+  if (!text || props.busy || props.disabled) {
     return;
   }
 
@@ -110,7 +113,7 @@ defineExpose({ setScope });
 </script>
 
 <template>
-  <!-- Phone, sheet closed: one dark row. Same colours in both themes. -->
+  <!-- Phone, sheet closed: one row below the video. -->
   <form
     v-if="variant === 'bar'"
     class="flex items-center gap-1.5 rounded-composer bg-[var(--av-rv-bar-field)] p-1.5 shadow-[inset_0_0_0_1px_var(--av-rv-bar-ring)] focus-within:shadow-[inset_0_0_0_1px_var(--av-rv-bar-ring-on)]"
@@ -119,6 +122,7 @@ defineExpose({ setScope });
     <button
       v-if="scope === 'moment'"
       type="button"
+      :disabled="disabled"
       aria-label="Note on the whole reel instead"
       class="flex h-8 shrink-0 items-center gap-[5px] rounded-chrome bg-[var(--av-rv-bar-pin)] pr-2.5 pl-2 text-[13px] font-semibold text-[var(--av-rv-bar-fg)] tabular-nums"
       @click="setScope('reel')"
@@ -129,6 +133,7 @@ defineExpose({ setScope });
     <button
       v-else
       type="button"
+      :disabled="disabled"
       aria-label="Pin to this moment"
       class="flex h-8 w-9 shrink-0 items-center justify-center rounded-chrome text-[var(--av-rv-bar-sub)]"
       @click="setScope('moment')"
@@ -137,16 +142,18 @@ defineExpose({ setScope });
     </button>
     <input
       v-model="draft"
+      :disabled="disabled"
       :placeholder="placeholder"
       enterkeyhint="send"
-      class="h-10 min-w-0 flex-1 bg-transparent px-1 text-base text-[var(--av-rv-bar-fg)] outline-none placeholder:text-[var(--av-rv-bar-hint)]"
+      class="h-10 min-w-0 flex-1 bg-transparent px-1 text-base text-[var(--av-rv-bar-fg)] outline-none placeholder:text-[var(--av-rv-bar-hint)] disabled:cursor-not-allowed"
       @focus="emit('focus')"
     />
     <button
       type="submit"
+      :disabled="disabled || busy || !hasText"
       :aria-label="sendLabel"
       class="flex size-9 shrink-0 items-center justify-center rounded-full transition-colors"
-      :class="hasText ? 'bg-[#0011ff] text-white' : 'bg-[var(--av-rv-bar-dis)] text-[var(--av-rv-bar-dis-fg)]'"
+      :class="hasText && !disabled ? 'bg-[#0011ff] text-white' : 'bg-[var(--av-rv-bar-dis)] text-[var(--av-rv-bar-dis-fg)]'"
     >
       <UIcon :name="sendIcon" class="size-[18px]" :class="busy ? 'animate-spin' : ''" />
     </button>
@@ -162,6 +169,7 @@ defineExpose({ setScope });
       <button
         v-if="scope === 'moment'"
         type="button"
+        :disabled="disabled"
         aria-label="Note on the whole reel instead"
         class="flex h-8 items-center gap-1.5 rounded-chrome bg-[var(--av-rv-press)] pr-2.5 pl-2 text-[13px] font-medium whitespace-nowrap text-fg tabular-nums"
         @click="setScope('reel')"
@@ -172,6 +180,7 @@ defineExpose({ setScope });
       <button
         v-else
         type="button"
+        :disabled="disabled"
         aria-label="Pin to this moment"
         class="flex h-8 items-center gap-1.5 rounded-chrome pr-2.5 pl-2 text-[13px] font-medium whitespace-nowrap text-fg-3 shadow-[inset_0_0_0_1px_var(--av-hairline)]"
         @click="setScope('moment')"
@@ -183,13 +192,15 @@ defineExpose({ setScope });
     <div class="flex items-center gap-1">
       <input
         v-model="draft"
+        :disabled="disabled"
         :placeholder="placeholder"
         enterkeyhint="send"
-        class="h-11 min-w-0 flex-1 bg-transparent px-1 text-base text-fg outline-none placeholder:text-[var(--av-rv-bar-hint)]"
+        class="h-11 min-w-0 flex-1 bg-transparent px-1 text-base text-fg outline-none placeholder:text-[var(--av-rv-bar-hint)] disabled:cursor-not-allowed"
         @focus="emit('focus')"
       />
       <button
         type="button"
+        :disabled="disabled"
         :aria-label="modeLabel"
         class="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-fg-3 active:bg-[var(--av-rv-press)]"
         @click="toggleMode"
@@ -198,9 +209,10 @@ defineExpose({ setScope });
       </button>
       <button
         type="submit"
+        :disabled="disabled || busy || !hasText"
         :aria-label="sendLabel"
         class="flex size-9 shrink-0 items-center justify-center rounded-full transition-colors"
-        :class="hasText ? 'bg-[#0011ff] text-white' : 'bg-[var(--av-rv-dis)] text-[var(--av-rv-dis-fg)]'"
+        :class="hasText && !disabled ? 'bg-[#0011ff] text-white' : 'bg-[var(--av-rv-dis)] text-[var(--av-rv-dis-fg)]'"
       >
         <UIcon :name="sendIcon" class="size-[18px]" :class="busy ? 'animate-spin' : ''" />
       </button>
@@ -218,6 +230,7 @@ defineExpose({ setScope });
         <UTooltip text="Note on the whole reel instead" :content="{ side: 'top', align: 'start' }">
           <button
             type="button"
+            :disabled="disabled"
             class="flex size-5 items-center justify-center rounded-[6px] text-fg-3 transition-colors hover:bg-line-strong hover:text-fg"
             :aria-label="`Unpin from ${at}: note on the whole reel`"
             @click="setScope('reel')"
@@ -231,13 +244,15 @@ defineExpose({ setScope });
     <div class="flex min-w-0 items-center gap-0.5">
       <input
         v-model="draft"
+        :disabled="disabled"
         :placeholder="placeholder"
-        class="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-fg outline-none placeholder:text-fg-4"
+        class="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-fg outline-none placeholder:text-fg-4 disabled:cursor-not-allowed"
         @focus="emit('focus')"
       />
       <UTooltip v-if="scope === 'reel'" :text="`Pin to ${at}`" :content="{ side: 'top' }">
         <button
           type="button"
+          :disabled="disabled"
           class="flex size-7 shrink-0 items-center justify-center rounded-chrome text-fg-3 transition-colors hover:bg-line hover:text-fg"
           :aria-label="`Pin to ${at}`"
           @click="setScope('moment')"
@@ -248,6 +263,7 @@ defineExpose({ setScope });
       <UDropdownMenu :items="modeItems" :content="{ align: 'end', side: 'top', sideOffset: 6 }" :ui="menuUi">
         <button
           type="button"
+          :disabled="disabled"
           class="flex size-7 shrink-0 items-center justify-center rounded-chrome text-fg-3 transition-colors hover:bg-line hover:text-fg data-[state=open]:bg-line data-[state=open]:text-fg"
           :aria-label="`${modeLabel}. Change how notes are sent`"
           :title="modeLabel"
@@ -258,6 +274,7 @@ defineExpose({ setScope });
       <UTooltip v-if="showNow" text="Send now, skip the batch" :content="{ side: 'top' }">
         <button
           type="button"
+          :disabled="disabled"
           class="flex size-7 shrink-0 items-center justify-center rounded-chrome text-fg-2 transition-colors hover:bg-line hover:text-fg"
           aria-label="Send now, skip the batch"
           @click="submit(true)"
@@ -268,9 +285,10 @@ defineExpose({ setScope });
       <UTooltip :text="sendLabel" :content="{ side: 'top', align: 'end' }">
         <button
           type="submit"
+          :disabled="disabled || busy || !hasText"
           :aria-label="sendLabel"
           class="ml-0.5 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
-          :class="hasText ? 'bg-primary text-white' : 'bg-line text-fg-4'"
+          :class="hasText && !disabled ? 'bg-primary text-white' : 'bg-line text-fg-4'"
         >
           <UIcon :name="sendIcon" class="size-4" :class="busy ? 'animate-spin' : ''" />
         </button>

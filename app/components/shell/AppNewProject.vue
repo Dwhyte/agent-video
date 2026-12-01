@@ -380,7 +380,8 @@ async function onUploadFolder(): Promise<void> {
     return;
   }
 
-  if (!canUseDirectoryPicker()) {
+  if (phone.value || !canUseDirectoryPicker()) {
+    fileError.value = null;
     folderInputRef.value?.click();
     return;
   }
@@ -508,6 +509,16 @@ function onFolderInputChange(event: Event): void {
   const input = event.target as HTMLInputElement;
   const incoming = Array.from(input.files ?? []);
   input.value = "";
+
+  if (incoming.length === 0) {
+    return;
+  }
+
+  if (!incoming.some((file) => file.webkitRelativePath.includes("/"))) {
+    addFiles(incoming);
+    return;
+  }
+
   acceptFolder(summarizeFolder(folderNameFromFiles(incoming), incoming));
 }
 
@@ -691,7 +702,7 @@ const shell = computed(() =>
 const modalUi = computed(() => ({
   overlay: "z-[90] bg-black/55!",
   content:
-    "z-[100] w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-menu! p-3.5 shadow-[inset_0_0_0_1px_var(--av-menu-ring),0_30px_80px_rgb(0_0_0/0.25)]! dark:shadow-[inset_0_0_0_1px_var(--av-menu-ring),0_30px_80px_rgb(0_0_0/0.6)]! ring-0!",
+    "z-[100] w-[min(520px,calc(100vw-2rem))]! max-w-none! divide-y-0 gap-2.5 overflow-hidden rounded-[16px]! bg-menu! p-3.5 shadow-[inset_0_0_0_1px_var(--av-menu-ring)]! ring-0!",
   header: "min-h-0! gap-2! border-0! p-0! pl-0.5! sm:px-0!",
   wrapper: "flex min-w-0 flex-1 items-center gap-2",
   title:

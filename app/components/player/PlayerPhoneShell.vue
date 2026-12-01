@@ -19,6 +19,7 @@ export type PhoneSnap = 0 | 1 | 2;
 const props = defineProps<{
   /** Notes waiting in the next batch. */
   queueCount: number;
+  bottomInset?: number;
   agent: { name: string; kind: string } | null;
   sending: boolean;
   needsAgent: boolean;
@@ -31,9 +32,9 @@ const emit = defineEmits<{ send: [] }>();
 defineSlots<{
   header(): unknown;
   video(): unknown;
-  /** Closed: the dark one-row composer. */
+  /** Closed: the one-row composer. */
   bar(): unknown;
-  /** Closed: the Next batch row (dark), above the composer. */
+  /** Closed: the Next batch row above the composer. */
   barTray(): unknown;
   /** Open: the active tab's panel. */
   panel(): unknown;
@@ -46,13 +47,14 @@ const GAP = 8;
 
 // ---- Screen size (follows the iOS keyboard) -------------------------------------------------
 const root = ref<HTMLElement | null>(null);
-const screenH = ref(844);
+const viewportHeight = ref(844);
+const screenH = computed(() => Math.max(0, viewportHeight.value - (props.bottomInset ?? 0)));
 const screenTop = ref(0);
 const safeTop = ref(0);
 
 function syncScreen(): void {
   const viewport = window.visualViewport;
-  screenH.value = Math.round(viewport?.height ?? window.innerHeight);
+  viewportHeight.value = Math.round(viewport?.height ?? window.innerHeight);
   screenTop.value = Math.round(viewport?.offsetTop ?? 0);
 
   if (card.value) {
@@ -396,7 +398,7 @@ const rootStyle = computed(() => {
             class="flex h-[34px] min-w-0 flex-auto items-center justify-center gap-1.5 rounded-[10px] bg-[var(--av-rv-bar-chip)] px-2.5 text-sm font-medium whitespace-nowrap text-[var(--av-rv-bar-chip-fg)] active:bg-[var(--av-rv-bar-chip-press)]"
             @click="openTab(item.id)"
           >
-            <AgentMark v-if="item.id === 'agent' && agent" :kind="agent.kind" size="tile" surface="dark" class="!size-[15px]" />
+            <AgentMark v-if="item.id === 'agent' && agent" :kind="agent.kind" size="tile" class="!size-[15px]" />
             <span class="truncate">{{ item.label }}</span>
             <span
               v-if="item.id === 'notes' && queueCount > 0"

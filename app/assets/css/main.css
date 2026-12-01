@@ -64,8 +64,8 @@
   --av-link: #0011ff;
   --av-link-soft: #3344ff;
 
-  /* Phone review (10d/10e). rv-bar-* is the dark bar under the video, the same in both themes. */
-  --av-rv-root: #111111;
+  /* Phone review surfaces and controls. */
+  --av-rv-root: var(--av-panel);
   --av-rv-head: #ffffff;
   --av-rv-head-btn: #f2f2f2;
   --av-rv-head-line: #ececec;
@@ -79,21 +79,21 @@
   --av-rv-dis: #e2e2e2;
   --av-rv-dis-fg: #9a9a9a;
   --av-rv-ring: #d4d4d4;
-  --av-rv-bar-chip: #262626;
-  --av-rv-bar-chip-press: #303030;
-  --av-rv-bar-chip-fg: #e5e5e5;
-  --av-rv-bar-grab: #4a4a4a;
-  --av-rv-bar-field: #1c1c1c;
-  --av-rv-bar-ring: #1f1f1f;
-  --av-rv-bar-ring-on: #2c2c2c;
-  --av-rv-bar-pin: #2a2a2a;
-  --av-rv-bar-fg: #fafafa;
-  --av-rv-bar-sub: #a3a3a3;
-  --av-rv-bar-hint: #9a9a9a;
-  --av-rv-bar-dis: #2a2a2a;
-  --av-rv-bar-dis-fg: #737373;
-  --av-rv-bar-pill: #ffffff;
-  --av-rv-bar-pill-fg: #111111;
+  --av-rv-bar-chip: var(--av-rv-btn);
+  --av-rv-bar-chip-press: var(--av-rv-press);
+  --av-rv-bar-chip-fg: var(--av-fg-2);
+  --av-rv-bar-grab: var(--av-line-strong);
+  --av-rv-bar-field: var(--av-subtle);
+  --av-rv-bar-ring: var(--av-line);
+  --av-rv-bar-ring-on: var(--av-line-strong);
+  --av-rv-bar-pin: var(--av-line-2);
+  --av-rv-bar-fg: var(--av-fg);
+  --av-rv-bar-sub: var(--av-fg-3);
+  --av-rv-bar-hint: var(--av-fg-3);
+  --av-rv-bar-dis: var(--av-rv-dis);
+  --av-rv-bar-dis-fg: var(--av-rv-dis-fg);
+  --av-rv-bar-pill: var(--av-fg);
+  --av-rv-bar-pill-fg: var(--av-page);
 }
 
 .dark {
@@ -128,6 +128,7 @@
   --av-link: #6a78ff;
   --av-link-soft: #8fa2ff;
 
+  --av-rv-root: #111111;
   --av-rv-head: #0f0f0f;
   --av-rv-head-btn: #161616;
   --av-rv-head-line: #1c1c1c;
@@ -141,6 +142,21 @@
   --av-rv-dis: #2a2a2a;
   --av-rv-dis-fg: #737373;
   --av-rv-ring: #2c2c2c;
+  --av-rv-bar-chip: #262626;
+  --av-rv-bar-chip-press: #303030;
+  --av-rv-bar-chip-fg: #e5e5e5;
+  --av-rv-bar-grab: #4a4a4a;
+  --av-rv-bar-field: #1c1c1c;
+  --av-rv-bar-ring: #1f1f1f;
+  --av-rv-bar-ring-on: #2c2c2c;
+  --av-rv-bar-pin: #2a2a2a;
+  --av-rv-bar-fg: #fafafa;
+  --av-rv-bar-sub: #a3a3a3;
+  --av-rv-bar-hint: #9a9a9a;
+  --av-rv-bar-dis: #2a2a2a;
+  --av-rv-bar-dis-fg: #737373;
+  --av-rv-bar-pill: #ffffff;
+  --av-rv-bar-pill-fg: #111111;
 }
 
 @theme inline {

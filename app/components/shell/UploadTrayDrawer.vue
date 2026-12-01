@@ -11,6 +11,24 @@ const confirmOpen = ref(false);
 const abandoning = ref(false);
 const trayContent = ref<HTMLElement | null>(null);
 
+watch(trayContent, (content, _, onCleanup) => {
+  if (!content) {
+    draft.trayHeight = 0;
+    return;
+  }
+
+  const measure = () => {
+    draft.trayHeight = Math.ceil(content.getBoundingClientRect().height);
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(content);
+  measure();
+  onCleanup(() => {
+    observer.disconnect();
+    draft.trayHeight = 0;
+  });
+}, { flush: "post" });
+
 const trayAssets = computed(() =>
   draft.assets.filter((asset) => {
     if (draft.isAssetCancelled(asset.id)) {
@@ -124,9 +142,9 @@ onUnmounted(() => {
       <template #content>
         <div
           ref="trayContent"
-          class="flex max-h-[50vh] flex-col border-t border-default bg-elevated text-default"
+          class="flex max-h-[35dvh] flex-col border-t border-default bg-elevated pb-[env(safe-area-inset-bottom)] text-default md:max-h-[50dvh] md:pb-0"
         >
-          <div class="flex h-[46px] items-center gap-3.5 px-5">
+          <div class="flex h-[46px] shrink-0 items-center gap-3.5 px-5">
             <p class="min-w-0 truncate text-[13px] font-semibold text-highlighted">
               Uploading {{ draft.doneCount }} of {{ draft.uploadTotal }} to {{ draft.name }}
             </p>
@@ -136,9 +154,24 @@ onUnmounted(() => {
                 :style="{ width: `${draft.overallPercent}%` }"
               />
             </div>
+            <UButton
+              color="error"
+              size="xs"
+              label="Cancel all"
+              class="rounded-chrome"
+              @click="confirmOpen = true"
+            />
             <button
               type="button"
-              class="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-accented hover:text-highlighted"
+              class="hidden size-8 shrink-0 items-center justify-center rounded-chrome md:flex text-muted hover:bg-accented hover:text-highlighted"
+              aria-label="Close uploads"
+              @click="draft.hideTray()"
+            >
+              <UIcon name="i-lucide-x" class="size-4" />
+            </button>
+            <button
+              type="button"
+              class="flex size-8 shrink-0 items-center justify-center rounded-chrome text-muted hover:bg-accented hover:text-highlighted"
               :aria-label="draft.trayCollapsed ? 'Expand uploads' : 'Collapse uploads'"
               @click="draft.toggleTrayCollapsed()"
             >
@@ -147,36 +180,21 @@ onUnmounted(() => {
                 class="size-4"
               />
             </button>
-            <UButton
-              color="error"
-              size="xs"
-              label="Cancel all"
-              class="rounded-control"
-              @click="confirmOpen = true"
-            />
-            <button
-              type="button"
-              class="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-accented hover:text-highlighted"
-              aria-label="Close uploads"
-              @click="draft.hideTray()"
-            >
-              <UIcon name="i-lucide-x" class="size-4" />
-            </button>
           </div>
           <div
-            class="tray-collapse grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            class="tray-collapse grid min-h-0 transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
             :class="draft.trayCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
           >
-            <div class="min-h-0 overflow-hidden">
+            <div class="flex min-h-0 flex-col overflow-hidden">
               <p v-if="draft.uploadError" class="px-5 pb-2 text-xs text-error">
                 {{ draft.uploadError }}
               </p>
-              <div class="no-scrollbar max-h-[calc(50vh-46px)] overflow-y-auto">
+              <div class="no-scrollbar min-h-0 overflow-y-auto">
                 <TransitionGroup tag="div" name="tray-row" class="relative">
                   <div
                     v-for="asset in trayAssets"
                     :key="asset.id"
-                    class="tray-row flex h-[42px] items-center gap-3.5 px-5"
+                    class="tray-row relative flex h-[42px] items-center gap-3.5 px-5"
                     :class="{ 'is-active': rowIsActive(asset) }"
                   >
                     <UIcon
@@ -191,22 +209,16 @@ onUnmounted(() => {
                         rowIsActive(asset) ? 'animate-spin' : '',
                       ]"
                     />
-                    <span class="w-[220px] truncate text-[13px] text-highlighted">
+                    <span class="min-w-0 flex-1 truncate text-[13px] text-highlighted">
                       {{ asset.name }}
                     </span>
-                    <div class="h-[3px] flex-1 overflow-hidden rounded-full bg-accented">
-                      <div
-                        class="h-full bg-inverted transition-[width] duration-300"
-                        :style="{ width: `${asset.percent}%` }"
-                      />
-                    </div>
                     <span class="w-14 shrink-0 text-end text-xs text-dimmed tabular-nums">
                       {{ rowStatus(asset) }}
                     </span>
                     <button
                       v-if="asset.failed"
                       type="button"
-                      class="h-7 shrink-0 rounded-control bg-accented px-2.5 text-xs font-medium text-highlighted disabled:opacity-40"
+                      class="h-7 shrink-0 rounded-chrome bg-accented px-2.5 text-xs font-medium text-highlighted disabled:opacity-40"
                       :disabled="!draft.retryReady || draft.retryingAssetId !== null"
                       @click="draft.retryAsset(asset.id)"
                     >
@@ -215,11 +227,21 @@ onUnmounted(() => {
                     <button
                       v-else
                       type="button"
-                      class="h-7 shrink-0 rounded-control bg-accented px-2.5 text-xs font-medium text-highlighted"
+                      class="h-7 shrink-0 rounded-chrome bg-accented px-2.5 text-xs font-medium text-highlighted"
                       @click="draft.cancelAsset(asset.id)"
                     >
                       Cancel
                     </button>
+                    <span
+                      v-if="rowIsActive(asset)"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 -bottom-px h-0.5 bg-hairline"
+                    >
+                      <span
+                        class="block h-full bg-link motion-safe:transition-[width] motion-safe:duration-300"
+                        :style="{ width: `${asset.percent}%` }"
+                      />
+                    </span>
                   </div>
                 </TransitionGroup>
               </div>
@@ -243,14 +265,14 @@ onUnmounted(() => {
       </span>
       <button
         type="button"
-        class="h-7 shrink-0 rounded-control bg-accented px-2.5 text-xs font-semibold text-highlighted"
+        class="h-7 shrink-0 rounded-chrome bg-accented px-2.5 text-xs font-semibold text-highlighted"
         @click="draft.showTray()"
       >
         Show
       </button>
       <button
         type="button"
-        class="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-accented hover:text-highlighted"
+        class="flex size-8 shrink-0 items-center justify-center rounded-chrome text-muted hover:bg-accented hover:text-highlighted"
         aria-label="Dismiss upload progress"
         @click="draft.dismissTrayToast()"
       >
@@ -288,7 +310,7 @@ onUnmounted(() => {
 <style scoped>
 .tray-row {
   border: 1px solid transparent;
-  border-top-color: var(--ui-border);
+  border-bottom-color: var(--ui-border);
   background-color: transparent;
   transition:
     background-color 200ms ease,

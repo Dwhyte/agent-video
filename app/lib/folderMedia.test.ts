@@ -1,7 +1,22 @@
-import { describe, expect, it } from 'vitest'
-import { folderNameFromFiles, mediaKindForName, summarizeFolder, summaryFromSources } from './folderMedia'
+import { describe, expect, it, vi } from 'vitest'
+import { chooseDirectory, folderNameFromFiles, mediaKindForName, summarizeFolder, summaryFromSources } from './folderMedia'
 
 describe('folder media', () => {
+  it('calls the browser directory picker with window as its receiver', async () => {
+    const directory = { name: 'Spring launch', kind: 'directory' }
+    const showDirectoryPicker = vi.fn(async function (this: unknown) {
+      expect(this).toBe(window)
+      return directory
+    })
+    vi.stubGlobal('window', { showDirectoryPicker })
+    try {
+      await expect(chooseDirectory()).resolves.toBe(directory)
+      expect(showDirectoryPicker).toHaveBeenCalledWith({ mode: 'read' })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('classifies video, image, and audio names', () => {
     expect(mediaKindForName('clip.MP4')).toBe('video')
     expect(mediaKindForName('still.heic')).toBe('image')

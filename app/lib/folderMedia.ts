@@ -74,13 +74,13 @@ export function canUseDirectoryPicker(): boolean {
 }
 
 export async function chooseDirectory(): Promise<ReadableDirectoryHandle> {
-  const picker = (window as DirectoryPickerWindow).showDirectoryPicker
+  const browser = window as DirectoryPickerWindow
 
-  if (!picker) {
+  if (!browser.showDirectoryPicker) {
     throw new Error('Directory picker is unavailable.')
   }
 
-  return picker({ mode: 'read' })
+  return browser.showDirectoryPicker({ mode: 'read' })
 }
 
 export async function listMediaSources(

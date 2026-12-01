@@ -2,6 +2,7 @@ import { useQueryCache } from "@pinia/colada";
 import { defineStore } from "pinia";
 
 import { useSnackbar } from "~/composables/useSnackbar";
+import { REVIEW_KEYS } from "~/features/review/queries";
 import { STUDIO_KEYS } from "~/features/studio/queries";
 import { UploadCancelledError } from "~/lib/directUpload";
 import {
@@ -22,6 +23,7 @@ import {
 } from "~/lib/studioRawUpload";
 import { toUserMessage } from "~/lib/toUserMessage";
 import { isUploadSizeAllowed } from "#shared/uploadLimits";
+import { workspaceHome, workspaceProject, workspaceProjectReview } from "#shared/workspacePaths";
 
 export type DraftAssetKind = MediaKind | "file";
 
@@ -48,8 +50,6 @@ type DraftInput = {
   folder: FolderMediaSummary | null;
 };
 
-type PickExit = "upload" | "back";
-
 type UploadTarget = {
   projectId: string;
   projectSlug: string;
@@ -61,6 +61,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   const snackbar = useSnackbar();
   const queryCache = useQueryCache();
   const { $trpc } = useNuxtApp();
+  const router = useRouter();
 
   const visible = ref(false);
   const name = ref("");
@@ -74,22 +75,26 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   const pickOpen = ref(false);
   const trayOpen = ref(false);
   const trayCollapsed = ref(false);
+  const trayHeight = ref(0);
   const trayToastDismissed = ref(false);
   const cancelledAssetIds = ref<string[]>([]);
   const selectedAssetIds = ref<string[]>([]);
   const resumeModal = ref(false);
   const uploadError = ref<string | null>(null);
   const uploadStarted = ref(false);
+  const uploadingProjectId = ref<string | null>(null);
   const retryReady = ref(false);
   const retryingAssetId = ref<string | null>(null);
-  const pickExit = ref<PickExit | null>(null);
+  const pickExit = ref<"back" | null>(null);
 
   let uploadGeneration = 0;
   let fileRead: Promise<void> = Promise.resolve();
-  let posterLoad: Promise<void> = Promise.resolve();
   let coverSet = false;
   const resolvedFiles = new Map<string, File>();
   let target: UploadTarget | null = null;
+  let workspaceSlug = "";
+  let uploadDestination: string | null = null;
+  let openedUploadDestination = false;
 
   const reelAsset = computed(
     () => assets.value.find((asset) => asset.id === reelAssetId.value) ?? null,
@@ -480,6 +485,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     trayOpen.value = false;
     trayCollapsed.value = false;
     snackbar.hideSnackbar();
+    pickOpen.value = false;
     resumeModal.value = true;
   }
 
@@ -496,7 +502,47 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     trayOpen.value = true;
   }
 
-  function settleTray(): void {
+  async function openUploadDestination(): Promise<void> {
+    if (!uploadDestination) {
+      return;
+    }
+
+    const generation = uploadGeneration;
+    const path = uploadDestination;
+
+    try {
+      await router.push(path);
+    } catch {
+      // The upload can continue in the tray and retry navigation after saving.
+    }
+
+    if (generation === uploadGeneration) {
+      openedUploadDestination = router.currentRoute.value.path === path;
+    }
+  }
+
+  async function openSavedProject(): Promise<void> {
+    if (phase.value !== "ready") {
+      return;
+    }
+
+    const generation = uploadGeneration;
+    if (!openedUploadDestination) {
+      await openUploadDestination();
+    }
+
+    if (generation !== uploadGeneration) {
+      return;
+    }
+
+    if (openedUploadDestination) {
+      clear();
+    } else {
+      snackbar.showSnackbar("Project saved. Tap Open project to try again.", "error");
+    }
+  }
+
+  async function settleTray(): Promise<void> {
     const pending = assets.value.some(
       (asset) =>
         !isAssetCancelled(asset.id) && (asset.failed || asset.percent < 100),
@@ -513,6 +559,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     trayOpen.value = false;
     phase.value = "ready";
     void queryCache.invalidateQueries({ key: STUDIO_KEYS.projects() });
+    await openSavedProject();
   }
 
   async function rememberFinishedTake(assetId: string, takeId: string): Promise<void> {
@@ -557,6 +604,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       return;
     }
 
+    const finishTakes: Promise<void>[] = [];
+
     await uploadStudioFiles({
       trpc: $trpc,
       target: {
@@ -586,9 +635,15 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         }
 
         revealAsset(fileId);
-        void rememberFinishedTake(fileId, takeId);
+        finishTakes.push(rememberFinishedTake(fileId, takeId).then(async () => {
+          if (generation === uploadGeneration && target) {
+            await queryCache.invalidateQueries({ key: REVIEW_KEYS.project(target.projectId) });
+          }
+        }));
       },
     });
+
+    await Promise.all(finishTakes);
   }
 
   async function startUpload(): Promise<void> {
@@ -600,20 +655,10 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     phase.value = "upload";
     uploadError.value = null;
     snackbar.showSnackbar(`Uploading ${name.value}`);
-    await nextTick();
-    trayCollapsed.value = false;
-    trayOpen.value = true;
-
     const generation = uploadGeneration;
 
     try {
       await fileRead;
-
-      if (generation !== uploadGeneration) {
-        return;
-      }
-
-      await posterLoad;
 
       if (generation !== uploadGeneration) {
         return;
@@ -648,13 +693,26 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         reelSlug: created.reelSlug,
       };
 
+      uploadingProjectId.value = created.projectId;
+      uploadDestination = reelAsset.value
+        ? workspaceProjectReview(workspaceSlug, created.projectId)
+        : workspaceProject(workspaceSlug, created.projectId);
+      await openUploadDestination();
+
+      if (generation !== uploadGeneration) {
+        return;
+      }
+
+      pickOpen.value = false;
+      trayCollapsed.value = false;
+      trayOpen.value = true;
       await runUpload(pending, generation);
 
       if (generation !== uploadGeneration) {
         return;
       }
 
-      settleTray();
+      await settleTray();
     } catch (error: unknown) {
       if (generation !== uploadGeneration) {
         return;
@@ -681,7 +739,11 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     revokePreviews();
     resolvedFiles.clear();
     coverSet = false;
+    uploadingProjectId.value = null;
+    uploadDestination = null;
+    openedUploadDestination = false;
     target = null;
+    workspaceSlug = String(router.currentRoute.value.params.workspace ?? "");
 
     const trimmedName = input.name.trim().slice(0, 120);
     name.value = trimmedName !== "" ? trimmedName : "Untitled";
@@ -696,6 +758,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     pickOpen.value = false;
     trayOpen.value = false;
     trayCollapsed.value = false;
+    trayHeight.value = 0;
     trayToastDismissed.value = false;
     cancelledAssetIds.value = [];
     selectedAssetIds.value = [];
@@ -723,7 +786,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         return source ? [{ assetId: asset.id, source }] : [];
       });
       fileRead = hydrateSources(pairs, generation, posters);
-      posterLoad = fileRead.then(() => posters.finish());
+      void fileRead.then(() => posters.finish());
     } else {
       assets.value = mediaFiles.map((file) => {
         const kind = mediaKind(file) ?? "file";
@@ -747,7 +810,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       const videoIds = assets.value
         .filter((asset) => asset.kind === "video")
         .map((asset) => asset.id);
-      posterLoad = loadPosters(videoIds, uploadGeneration);
+      void loadPosters(videoIds, uploadGeneration);
     }
 
     reelAssetId.value =
@@ -770,16 +833,6 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     void startUpload();
   }
 
-  function schedulePickExit(exit: PickExit): void {
-    pickExit.value = exit;
-    pickOpen.value = false;
-    window.setTimeout(() => {
-      if (pickExit.value === exit) {
-        finishPickExit();
-      }
-    }, 450);
-  }
-
   function selectReel(assetId: string): void {
     const asset = assets.value.find((entry) => entry.id === assetId);
 
@@ -791,21 +844,22 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   }
 
   function confirmPick(): void {
-    schedulePickExit("upload");
+    void startUpload();
   }
 
   function backToFiles(): void {
-    schedulePickExit("back");
+    pickExit.value = "back";
+    pickOpen.value = false;
+    window.setTimeout(() => {
+      if (pickExit.value === "back") {
+        finishPickExit();
+      }
+    }, 450);
   }
 
   function finishPickExit(): void {
     const exit = pickExit.value;
     pickExit.value = null;
-
-    if (exit === "upload") {
-      void startUpload();
-      return;
-    }
 
     if (exit === "back") {
       resumeModal.value = true;
@@ -856,7 +910,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       const current = assets.value.find((entry) => entry.id === assetId);
 
       if (current && !current.failed) {
-        settleTray();
+        await settleTray();
       }
     } catch {
       if (!isAssetCancelled(assetId) && generation === uploadGeneration) {
@@ -876,12 +930,24 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     cancelActiveStudioUpload();
 
     const reelId = target?.reelId;
+    const homeAfterCancel = router.currentRoute.value.path === uploadDestination
+      ? workspaceHome(workspaceSlug)
+      : null;
+    const generation = uploadGeneration;
 
     if (reelId) {
       await $trpc.review.trashReel.mutate({ reelId }).catch(() => undefined);
     }
 
+    if (generation !== uploadGeneration) {
+      return;
+    }
+
     clear();
+
+    if (homeAfterCancel) {
+      await router.replace(homeAfterCancel);
+    }
   }
 
   function showTray(): void {
@@ -913,7 +979,11 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     revokePreviews();
     resolvedFiles.clear();
     coverSet = false;
+    uploadingProjectId.value = null;
+    uploadDestination = null;
+    openedUploadDestination = false;
     target = null;
+    workspaceSlug = "";
     visible.value = false;
     name.value = "";
     brief.value = "";
@@ -926,6 +996,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     pickOpen.value = false;
     trayOpen.value = false;
     trayCollapsed.value = false;
+    trayHeight.value = 0;
     trayToastDismissed.value = false;
     cancelledAssetIds.value = [];
     selectedAssetIds.value = [];
@@ -951,10 +1022,12 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     pickOpen,
     trayOpen,
     trayCollapsed,
+    trayHeight,
     trayToastDismissed,
     resumeModal,
     uploadError,
     uploadStarted,
+    uploadingProjectId,
     retryReady,
     retryingAssetId,
     reelAsset,
@@ -985,6 +1058,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     dismissTrayToast,
     toggleTrayCollapsed,
     collapseTray,
+    openSavedProject,
     clear,
   };
 });

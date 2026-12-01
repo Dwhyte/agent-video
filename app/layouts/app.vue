@@ -6,7 +6,8 @@ import AppToaster from "~/components/AppToaster.vue";
 import AppTopBar from "~/components/shell/AppTopBar.vue";
 import MobileMenu from "~/components/shell/MobileMenu.vue";
 import MobileTray from "~/components/shell/MobileTray.vue";
-import ProjectDraftShell from "~/components/shell/ProjectDraftShell.vue";
+import ReelPickDrawer from "~/components/shell/ReelPickDrawer.vue";
+import UploadTrayDrawer from "~/components/shell/UploadTrayDrawer.vue";
 import StudioUploadProvider from "~/components/studio/StudioUploadProvider.vue";
 import { useProjectDraftStore } from "~/stores/projectDraft";
 
@@ -44,7 +45,7 @@ onMounted(() => {
       <AppRail v-if="topBar?.kind !== 'player'" />
       <div class="flex min-w-0 flex-1 flex-col">
         <header
-          v-if="draft.visible"
+          v-if="draft.visible && draft.phase === 'ready'"
           class="flex h-11 shrink-0 items-center gap-2 border-b border-subtle bg-page px-5"
         >
           <button
@@ -58,6 +59,17 @@ onMounted(() => {
           <span class="min-w-0 truncate text-sm font-semibold text-fg">
             {{ draft.name }}
           </span>
+          <UButton
+            v-if="draft.phase === 'ready'"
+            type="button"
+            color="neutral"
+            variant="outline"
+            size="xs"
+            class="ms-auto shrink-0"
+            @click="draft.openSavedProject()"
+          >
+            Open project
+          </UButton>
         </header>
         <AppTopBar v-else-if="titleBar" :top-bar="titleBar" />
         <AppToaster />
@@ -66,12 +78,13 @@ onMounted(() => {
           :class="showTray ? 'pb-[calc(max(20px,env(safe-area-inset-bottom,0px))+84px)]' : 'pb-0'"
         >
           <slot />
-          <ProjectDraftShell v-if="draft.visible" />
         </main>
       </div>
       <MobileTray v-if="showTray" />
       <MobileMenu />
       <AppNewProject />
+      <ReelPickDrawer v-if="draft.visible" />
+      <UploadTrayDrawer v-if="draft.visible" />
       <AppNeedsYou />
     </div>
   </StudioUploadProvider>

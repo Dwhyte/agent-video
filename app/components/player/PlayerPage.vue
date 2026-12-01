@@ -31,6 +31,7 @@ import {
   type ThreadItem,
 } from "~/features/review/player";
 import { useProjectReview } from "~/features/review/queries";
+import { useProjectDraftStore } from "~/stores/projectDraft";
 import { useSeenResults } from "~/features/studio/homeStatus";
 import { downloadFile } from "~/lib/downloadFile";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
@@ -52,6 +53,16 @@ const dispute = useDisputeReviewReply();
 const setAgent = useSetProjectAgent();
 const deleteTakes = useDeleteProjectTakes();
 const { markSeen } = useSeenResults();
+
+const upload = useProjectDraftStore();
+const uploadAsset = computed(() => upload.uploadingProjectId === props.projectId ? upload.reelAsset : null);
+const currentUploadMessage = computed(() => {
+  const asset = uploadAsset.value;
+  if (!asset) return null;
+  if (upload.isAssetCancelled(asset.id)) return "Original upload canceled.";
+  if (asset.revealed) return null;
+  return asset.failed ? "Original upload failed. Retry in Uploads." : "Uploading original…";
+});
 
 const model = computed(() => (review.value ? buildPlayer(review.value) : null));
 const homeTo = computed(() => workspaceHome(props.workspace));
@@ -140,6 +151,7 @@ const latest = computed(() => model.value?.versions.find((version) => version.is
 const video = ref<InstanceType<typeof PlayerVideo> | null>(null);
 const currentTime = ref(0);
 const mediaDuration = ref(0);
+const composerDisabled = computed(() => !playing.value?.mediaUrl || mediaDuration.value <= 0);
 const isPlaying = ref(false);
 const duration = computed(() => mediaDuration.value || playing.value?.durationSeconds || 0);
 
@@ -428,7 +440,7 @@ async function sendTakes(takeIds: string[]): Promise<void> {
 function submit(payload: { text: string; scope: ComposerScope; now: boolean }): void {
   const take = playing.value;
 
-  if (!take) {
+  if (!take || composerDisabled.value) {
     return;
   }
 
@@ -685,12 +697,13 @@ const missing = computed(() => isNotFoundError(error.value));
         />
         <div class="flex min-h-0 w-full flex-1 justify-center px-10 pt-2 pb-10">
           <PlayerVideo
-            v-if="playing"
+            v-if="playing || uploadAsset"
             ref="video"
-            :src="playing.mediaUrl"
-            :poster="playing.coverUrl"
-            :label="playing.label"
-            :empty-text="playing.failed ? 'This preview failed. The original is still safe.' : 'Preparing preview'"
+            :src="playing?.mediaUrl ?? null"
+            :poster="playing?.coverUrl ?? uploadAsset?.pickerUrl"
+            :label="playing?.label ?? 'Original'"
+            :preparing="playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id))"
+            :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Generating preview…')"
             @timeupdate="currentTime = $event"
             @durationchange="onDuration"
             @playing="isPlaying = $event"
@@ -779,6 +792,7 @@ const missing = computed(() => isNotFoundError(error.value));
               :key="label"
               type="button"
               class="h-[30px] shrink-0 rounded-chrome bg-subtle px-2.5 text-[13px] whitespace-nowrap text-fg-2 transition-colors hover:bg-line hover:text-fg"
+              :disabled="composerDisabled"
               @click="useSuggestion(label)"
             >
               {{ label }}
@@ -803,6 +817,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :send-mode="sendMode"
             v-model:scope="noteScope"
             :busy="false"
+            :disabled="composerDisabled"
             :agent-name="agentName"
             :can-send="!needsAgent"
             @update:send-mode="changeMode"
@@ -818,6 +833,7 @@ const missing = computed(() => isNotFoundError(error.value));
       v-else
       v-model:tab="panelTab"
       v-model:snap="phoneSnap"
+      :bottom-inset="upload.uploadingProjectId === props.projectId ? upload.trayHeight : 0"
       :queue-count="queue.length"
       :agent="model.agent"
       :sending="sending"
@@ -843,13 +859,14 @@ const missing = computed(() => isNotFoundError(error.value));
 
       <template #video>
         <PlayerVideo
-          v-if="playing"
+          v-if="playing || uploadAsset"
           ref="video"
           fill
-          :src="playing.mediaUrl"
-          :poster="playing.coverUrl"
-          :label="playing.label"
-          :empty-text="playing.failed ? 'This preview failed. The original is still safe.' : 'Preparing preview'"
+          :src="playing?.mediaUrl ?? null"
+          :poster="playing?.coverUrl ?? uploadAsset?.pickerUrl"
+          :label="playing?.label ?? 'Original'"
+          :preparing="playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id))"
+          :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Generating preview…')"
           @timeupdate="currentTime = $event"
           @durationchange="onDuration"
           @playing="isPlaying = $event"
@@ -865,6 +882,7 @@ const missing = computed(() => isNotFoundError(error.value));
           :time="currentTime"
           :send-mode="sendMode"
           :busy="false"
+          :disabled="composerDisabled"
           :agent-name="agentName"
           :can-send="!needsAgent"
           @update:send-mode="changeMode"
@@ -981,6 +999,7 @@ const missing = computed(() => isNotFoundError(error.value));
           :time="currentTime"
           :send-mode="sendMode"
           :busy="false"
+          :disabled="composerDisabled"
           :agent-name="agentName"
           :can-send="!needsAgent"
           @update:send-mode="changeMode"
