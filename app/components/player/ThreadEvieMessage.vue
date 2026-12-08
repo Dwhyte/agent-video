@@ -11,9 +11,10 @@ defineProps<{
   connectionsTo: string;
   /** The connection being saved, while a choice is in flight. */
   picking: string | null;
+  action?: { id: string; label: string };
 }>();
 
-const emit = defineEmits<{ choose: [connectionId: string] }>();
+const emit = defineEmits<{ choose: [connectionId: string]; action: [id: string] }>();
 </script>
 
 <template>
@@ -33,6 +34,14 @@ const emit = defineEmits<{ choose: [connectionId: string] }>();
           Waiting
         </template>
       </span>
+      <button
+        v-if="action"
+        type="button"
+        class="ms-auto h-6 rounded-chrome-xs px-2 text-xs font-medium text-fg-3 transition-colors hover:bg-raised hover:text-fg"
+        @click="emit('action', action.id)"
+      >
+        {{ action.label }}
+      </button>
     </div>
 
     <p class="ps-7 text-sm leading-[1.5] text-pretty text-fg-3">{{ text }}</p>

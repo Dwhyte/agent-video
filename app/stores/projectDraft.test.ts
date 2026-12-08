@@ -180,3 +180,23 @@ it("counts bytes sent as progress comes in", async () => {
   expect(draft.currentAsset?.percent).toBe(40);
   finish();
 });
+
+it("leaves the reel unset when a folder has several videos, and keeps their posters for the picker", async () => {
+  mocks.upload.mockImplementation(async ({ files, onFileComplete }: UploadCallbacks) => {
+    files.forEach((file, index) => onFileComplete(file.id, `take-${index}`));
+  });
+  const draft = useProjectDraftStore();
+  draft.present({
+    name: "Folder",
+    brief: "",
+    files: [new File(["a"], "IMG_4471.MOV"), new File(["b"], "Editing Style.MP4")],
+    sources: [],
+    folder: null,
+  });
+
+  await vi.waitFor(() => expect(draft.visible).toBe(false));
+  expect(mocks.setOriginal).not.toHaveBeenCalled();
+  expect(mocks.setCover).toHaveBeenCalledTimes(1);
+  expect(draft.localVideos?.projectId).toBe("saved-project");
+  expect(draft.localVideos?.videos.map((video) => video.name).sort()).toEqual(["Editing Style.MP4", "IMG_4471.MOV"]);
+});

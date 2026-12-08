@@ -1,8 +1,10 @@
 import { formatFileSize } from "../../lib/folderMedia";
+import { looksLikeStyleRef } from "../../lib/pickReel";
 
 /**
  * Evie's setup messages at the top of a reel's Notes: what was uploaded, which file is the reel,
- * and who cuts it. Nothing here is stored. Every line is read from the reel's saved state (or the
+ * and who cuts it. A folder with several videos asks which one is the reel once they've landed.
+ * Nothing here is stored. Every line is read from the reel's saved state (or the
  * upload still running in this tab), so it stays right on every device through the existing
  * TakeUpdated / ProjectReviewUpdated broadcasts.
  */
@@ -17,6 +19,8 @@ export type EvieMessage = {
   choices?: EvieChoice[];
   /** No agents connected yet: a link to Connections instead of choices. */
   connect?: boolean;
+  /** A small button beside the status, e.g. Change on the reel line. */
+  action?: { id: "change-reel"; label: string };
 };
 
 export type EvieFile = { name: string; mediaType: string; sizeBytes: number };
@@ -33,12 +37,12 @@ export type EvieInput = {
   files: EvieFile[];
   /** Filename of the reel (the original video), when there is one. */
   reelName: string | null;
+  /** Several videos and nobody has said which is the reel yet. */
+  needsReelPick: boolean;
   agent: { name: string } | null;
   connections: EvieChoice[];
   /** Notes have gone to an agent at least once. */
   hasRounds: boolean;
-  /** The version the agent will send back next, e.g. "V1". */
-  nextLabel: string;
   local: EvieLocalUpload | null;
 };
 
@@ -92,11 +96,39 @@ function filesLine(files: EvieFile[], uploading: boolean): string {
   return `${verb} ${plural(files.length, "file")} · ${bytes}${breakdown ? ` (${breakdown})` : ""}.`;
 }
 
+function isVideo(file: EvieFile): boolean {
+  return file.mediaType.startsWith("video/");
+}
+
+function names(list: string[]): string {
+  return list.length <= 2 ? list.join(" and ") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+}
+
+/** "IMG_4471.MOV is your reel. broll_desk.MOV is B-roll. Editing Style.MP4 guides the look." */
+function reelLine(reelName: string, files: EvieFile[]): string {
+  const others = files.filter((file) => isVideo(file) && file.name !== reelName).map((file) => file.name);
+
+  if (others.length === 0) {
+    return files.length === 1 ? `${reelName} is your reel.` : `${reelName} is your reel. Everything else is an asset.`;
+  }
+
+  const style = others.filter(looksLikeStyleRef);
+  const broll = others.filter((name) => !looksLikeStyleRef(name));
+
+  return [
+    `${reelName} is your reel.`,
+    broll.length ? `${names(broll)} ${broll.length === 1 ? "is" : "are"} B-roll.` : null,
+    style.length ? `${names(style)} ${style.length === 1 ? "guides" : "guide"} the look.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function evieMessages(input: EvieInput): EvieMessage[] {
   const uploading = Boolean(input.local && !input.local.done);
   // While this tab uploads, its own list is the whole picture; the server only has what landed.
   const files = input.local && input.local.files.length >= input.files.length ? input.local.files : input.files;
-  const reelName = input.local?.reelName ?? input.reelName;
+  const videoCount = files.filter(isVideo).length;
 
   if (files.length === 0) {
     return [];
@@ -104,23 +136,40 @@ export function evieMessages(input: EvieInput): EvieMessage[] {
 
   const messages: EvieMessage[] = [{ id: "evie-files", status: uploading ? "waiting" : "done", text: filesLine(files, uploading) }];
 
-  messages.push(
-    reelName
-      ? {
-          id: "evie-reel",
-          status: "done",
-          text: files.length === 1 ? `${reelName} is your reel.` : `${reelName} is your reel. Everything else is an asset.`,
-        }
-      : {
-          id: "evie-reel",
-          status: "waiting",
-          text: "There's no video in this reel, so there's nothing to review. Start a new reel with your video.",
-        },
-  );
+  if (videoCount === 0) {
+    messages.push({
+      id: "evie-reel",
+      status: "waiting",
+      text: "There's no video in this reel, so there's nothing to review. Start a new reel with your video.",
+    });
+    return messages;
+  }
+
+  // Several videos: the pick waits until they've all landed.
+  if (videoCount > 1 && (uploading || input.needsReelPick)) {
+    if (!uploading) {
+      messages.push({
+        id: "evie-reel",
+        status: "waiting",
+        text: "Pick which video is your reel. They're in the player. The other videos become B-roll.",
+      });
+    }
+
+    return messages;
+  }
+
+  const reelName = input.local?.reelName ?? input.reelName;
 
   if (!reelName) {
     return messages;
   }
+
+  messages.push({
+    id: "evie-reel",
+    status: "done",
+    text: reelLine(reelName, files),
+    ...(videoCount > 1 && !input.hasRounds ? { action: { id: "change-reel" as const, label: "Change" } } : {}),
+  });
 
   if (!input.agent) {
     messages.push(
@@ -132,14 +181,6 @@ export function evieMessages(input: EvieInput): EvieMessage[] {
   }
 
   messages.push({ id: "evie-agent", status: "done", text: `${input.agent.name} will cut it.` });
-
-  if (!input.hasRounds) {
-    messages.push({
-      id: "evie-how",
-      status: "done",
-      text: `Leave notes on the video, then send them in one batch. ${input.nextLabel} comes back here.`,
-    });
-  }
 
   return messages;
 }

@@ -13,6 +13,8 @@ import PlayerPhoneShell, { type PhoneSnap } from "~/components/player/PlayerPhon
 import PlayerThreadSheet from "~/components/player/PlayerThreadSheet.vue";
 import PlayerUploadStage from "~/components/player/PlayerUploadStage.vue";
 import PlayerVideo from "~/components/player/PlayerVideo.vue";
+import PlayerNotesGuide from "~/components/player/PlayerNotesGuide.vue";
+import PlayerReelPicker, { type ReelChoice } from "~/components/player/PlayerReelPicker.vue";
 import ThreadList from "~/components/player/ThreadList.vue";
 import {
   useCreateReviewNote,
@@ -31,6 +33,7 @@ import type { EvieLocalUpload } from "~/features/review/evie";
 import {
   agentChatUrl,
   buildPlayer,
+  needsReelPick,
   versionHandoff,
   type PlayerVersion,
   type QueuedNote,
@@ -38,6 +41,7 @@ import {
 } from "~/features/review/player";
 import { useProjectReview } from "~/features/review/queries";
 import { useProjectDraftStore } from "~/stores/projectDraft";
+import { looksLikeStyleRef, pickReel } from "~/lib/pickReel";
 import { useSeenResults } from "~/features/studio/homeStatus";
 import { downloadFile } from "~/lib/downloadFile";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
@@ -105,7 +109,8 @@ const evieLocal = computed<EvieLocalUpload | null>((previous) => {
 
   const next: EvieLocalUpload = {
     files: upload.uploadQueue.map((asset) => ({ name: asset.name, mediaType: draftMediaType(asset), sizeBytes: asset.sizeBytes })),
-    reelName: upload.reelAsset?.kind === "video" ? upload.reelAsset.name : null,
+    // Several videos: the user picks once they land, so nothing is the reel yet.
+    reelName: upload.reelAsset?.kind === "video" && upload.counts.videos === 1 ? upload.reelAsset.name : null,
     done: false,
   };
   const same =
@@ -229,7 +234,10 @@ watch(
   },
   { immediate: true },
 );
-onBeforeUnmount(() => upload.releaseReelPreview(props.projectId));
+onBeforeUnmount(() => {
+  upload.releaseReelPreview(props.projectId);
+  upload.releaseLocalVideos(props.projectId);
+});
 
 // ---- Video --------------------------------------------------------------------------------
 const video = ref<InstanceType<typeof PlayerVideo> | null>(null);
@@ -238,8 +246,82 @@ const mediaDuration = ref(0);
 // Notes need a saved version and a loaded picture (the local preview counts). The first send
 // needs an agent, so until one is picked Evie's question above is the next step.
 const mediaReady = computed(() => Boolean(playing.value) && Boolean(videoSrc.value) && mediaDuration.value > 0);
-const composerDisabled = computed(() => !mediaReady.value || needsAgent.value);
-const composerHint = computed(() => (needsAgent.value && model.value?.connections.length ? "Pick an option above to keep going" : needsAgent.value ? "Connect an agent to keep going" : undefined));
+const composerDisabled = computed(() => !mediaReady.value || needsAgent.value || reelPickerOpen.value);
+const composerHint = computed(() => {
+  if (reelPickerOpen.value) return "Pick your reel to keep going";
+  if (needsAgent.value) return model.value?.connections.length ? "Pick an option above to keep going" : "Connect an agent to keep going";
+  return undefined;
+});
+
+// ---- Which video is the reel (a folder with several) --------------------------------------
+/** Evie's Change: open the picker again over a reel already chosen. */
+const changingReel = ref(false);
+const pickingReel = ref<string | null>(null);
+const reelPickerOpen = computed(
+  () => Boolean(review.value) && !uploadingHere.value && (changingReel.value || needsReelPick(review.value!)),
+);
+
+const reelChoices = computed<ReelChoice[]>(() => {
+  const local = upload.localVideos?.projectId === props.projectId ? upload.localVideos.videos : [];
+  const currentId = review.value?.project.reelTakeId ?? null;
+  const rows = (review.value?.assets ?? [])
+    .filter((asset) => asset.mediaType.startsWith("video/"))
+    .map((asset) => {
+      const mine = local.find((video) => video.name === asset.filename);
+      const width = asset.width ?? mine?.width ?? null;
+      const height = asset.height ?? mine?.height ?? null;
+
+      return {
+        id: asset.id,
+        name: asset.filename,
+        posterUrl: asset.coverUrl ?? mine?.posterUrl ?? null,
+        durationSeconds: asset.durationSeconds ?? mine?.durationSeconds ?? null,
+        probe: { duration: asset.durationSeconds ?? mine?.durationSeconds ?? null, width, height },
+        vertical: width && height ? height > width : null,
+      };
+    });
+  const guess = pickReel(rows)?.id ?? null;
+
+  return rows
+    .map((row) => {
+      const current = changingReel.value && row.id === currentId;
+      const note = current
+        ? "Current reel"
+        : row.id === guess
+          ? "Best guess"
+          : looksLikeStyleRef(row.name)
+            ? "Looks like a style ref"
+            : row.vertical === false
+              ? "Landscape"
+              : row.vertical
+                ? "Vertical"
+                : "";
+
+      return { id: row.id, name: row.name, posterUrl: row.posterUrl, durationSeconds: row.durationSeconds, vertical: row.vertical, guess: row.id === guess, current, note };
+    })
+    .sort((left, right) => Number(right.guess) - Number(left.guess));
+});
+
+async function chooseReel(takeId: string): Promise<void> {
+  pickingReel.value = takeId;
+
+  try {
+    await setOriginal.mutateAsync({ projectId: props.projectId, takeId });
+    await setCover.mutateAsync({ projectId: props.projectId, takeId });
+    changingReel.value = false;
+    playingId.value = takeId;
+  } catch (caught) {
+    fail(caught, "Couldn't set the reel. Try again.");
+  } finally {
+    pickingReel.value = null;
+  }
+}
+
+function onEvieAction(id: string): void {
+  if (id === "change-reel") {
+    changingReel.value = true;
+  }
+}
 const isPlaying = ref(false);
 const duration = computed(() => mediaDuration.value || playing.value?.durationSeconds || 0);
 
@@ -410,6 +492,11 @@ const needsAgent = computed(() => Boolean(model.value && !model.value.agent));
 const thread = ref<InstanceType<typeof ThreadList> | null>(null);
 const picking = ref<string | null>(null);
 const firstRound = computed(() => (model.value?.rounds.length ?? 0) === 0);
+/** What to do next, under Evie: reel and agent set, nothing written or sent yet. */
+const showGuide = computed(
+  () => firstRound.value && !needsAgent.value && !reelPickerOpen.value && !uploadingHere.value && queue.value.length === 0 && Boolean(model.value?.versions.length),
+);
+const nextLabel = computed(() => `V${(model.value?.versions.filter((version) => !version.isOriginal).length ?? 0) + 1}`);
 
 function showPicker(): void {
   openPanel("agent");
@@ -888,6 +975,14 @@ const missing = computed(() => isNotFoundError(error.value));
             :preparing="upload.preparing"
             @retry="upload.retryFailed()"
           />
+          <PlayerReelPicker
+            v-else-if="reelPickerOpen"
+            :choices="reelChoices"
+            :picking="pickingReel"
+            :changing="changingReel"
+            @pick="chooseReel"
+            @cancel="changingReel = false"
+          />
           <PlayerVideo
             v-else-if="playing || uploadAsset || localPreview"
             ref="video"
@@ -966,7 +1061,12 @@ const missing = computed(() => isNotFoundError(error.value));
             @copy="copyHandoff"
             @retry="retry"
             @choose="chooseAgent($event, true)"
-          />
+            @evie-action="onEvieAction"
+          >
+            <template #after>
+              <PlayerNotesGuide v-if="showGuide" on-label="the original" :next-label="nextLabel" />
+            </template>
+          </ThreadList>
         </template>
 
         <template #bottom>
@@ -1061,6 +1161,16 @@ const missing = computed(() => isNotFoundError(error.value));
             @retry="upload.retryFailed()"
           />
         </div>
+        <div v-else-if="reelPickerOpen" class="flex size-full items-center bg-black">
+          <PlayerReelPicker
+            compact
+            :choices="reelChoices"
+            :picking="pickingReel"
+            :changing="changingReel"
+            @pick="chooseReel"
+            @cancel="changingReel = false"
+          />
+        </div>
         <PlayerVideo
           v-else-if="playing || uploadAsset || localPreview"
           ref="video"
@@ -1152,7 +1262,12 @@ const missing = computed(() => isNotFoundError(error.value));
           @copy="copyHandoff"
           @retry="retry"
           @choose="chooseAgent($event, true)"
-        />
+          @evie-action="onEvieAction"
+        >
+          <template #after>
+            <PlayerNotesGuide v-if="showGuide" on-label="the original" :next-label="nextLabel" />
+          </template>
+        </ThreadList>
       </template>
 
       <template #barTray>

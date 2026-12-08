@@ -162,6 +162,12 @@ export function versionMeta(version: PlayerVersion, changes?: number): string {
   return parts.join(" · ");
 }
 
+/** Several videos on the reel and nobody has said which one is the reel yet. Read from saved state. */
+export function needsReelPick(review: ProjectReview): boolean {
+  const videos = review.assets.filter((asset) => asset.mediaType.startsWith("video/"));
+  return videos.length > 1 && !videos.some((asset) => asset.id === review.project.reelTakeId);
+}
+
 export function buildPlayer(review: ProjectReview, local: EvieLocalUpload | null = null): PlayerModel {
   const authorOf = (takeId: string): PlayerAgent | null => {
     const round = review.rounds.find((item) => item.resultTakeId === takeId);
@@ -227,8 +233,8 @@ export function buildPlayer(review: ProjectReview, local: EvieLocalUpload | null
     reelName: originalVersion?.filename ?? null,
     agent: projectAgent,
     connections: review.connections.map((item) => ({ id: item.id, name: item.name, kind: item.kind })),
+    needsReelPick: needsReelPick(review),
     hasRounds: review.rounds.length > 0,
-    nextLabel: `V${versions.filter((version) => !version.isOriginal).length + 1}`,
     local,
   });
 

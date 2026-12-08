@@ -10,8 +10,8 @@ const base: EvieInput = {
   reelName: "IMG_4471.MOV",
   agent: null,
   connections: [claude],
+  needsReelPick: false,
   hasRounds: false,
-  nextLabel: "V1",
   local: null,
 };
 
@@ -39,14 +39,33 @@ describe("evieMessages", () => {
     expect(evieMessages({ ...base, connections: [] }).at(-1)).toMatchObject({ connect: true, status: "waiting" });
   });
 
-  it("confirms the agent and explains notes until the first send", () => {
-    const picked = evieMessages({ ...base, agent: { name: "Claude" } });
+  it("confirms the agent once picked", () => {
+    expect(evieMessages({ ...base, agent: { name: "Claude" } }).at(-1)?.text).toBe("Claude will cut it.");
+  });
 
-    expect(picked.slice(2).map((message) => message.text)).toEqual([
-      "Claude will cut it.",
-      "Leave notes on the video, then send them in one batch. V1 comes back here.",
-    ]);
-    expect(evieMessages({ ...base, agent: { name: "Claude" }, hasRounds: true })).toHaveLength(3);
+  it("asks which video is the reel once several have landed, and names B-roll and style after", () => {
+    const files = [
+      reel,
+      { name: "broll_desk.MOV", mediaType: "video/quicktime", sizeBytes: MB },
+      { name: "Editing Style.MP4", mediaType: "video/mp4", sizeBytes: MB },
+    ];
+    const asking = evieMessages({ ...base, files, reelName: null, needsReelPick: true });
+
+    expect(asking.at(-1)).toMatchObject({ status: "waiting", text: expect.stringContaining("Pick which video is your reel") });
+
+    const picked = evieMessages({ ...base, files });
+    expect(picked[1]).toMatchObject({
+      text: "IMG_4471.MOV is your reel. broll_desk.MOV is B-roll. Editing Style.MP4 guides the look.",
+      action: { id: "change-reel" },
+    });
+    expect(evieMessages({ ...base, files, hasRounds: true })[1]?.action).toBeUndefined();
+  });
+
+  it("holds the pick while the folder is still uploading", () => {
+    const files = [reel, { name: "b.MOV", mediaType: "video/quicktime", sizeBytes: MB }];
+    const messages = evieMessages({ ...base, files: [], reelName: null, local: { files, reelName: null, done: false } });
+
+    expect(messages).toHaveLength(1);
   });
 
   it("says there's nothing to review when an older reel has no video", () => {

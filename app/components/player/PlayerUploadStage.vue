@@ -157,10 +157,10 @@ const icons: Record<DraftAsset["kind"], string> = {
 // ---- Real numbers ------------------------------------------------------------------------------
 const percent = computed(() => (props.bytes.total > 0 ? Math.min(100, (props.bytes.sent / props.bytes.total) * 100) : 0));
 
-const title = computed(() => {
-  if (!ready.value) return "Getting your files ready";
-  return props.total > 0 && props.done >= props.total ? "Finishing up" : `Uploading ${props.done} of ${props.total}`;
-});
+// The real count, from the first moment: only the strip waits on the spinner.
+const title = computed(() =>
+  props.total > 0 && props.done >= props.total ? "Finishing up" : `Uploading ${props.done} of ${props.total}`,
+);
 
 const detail = computed(() => {
   const size = props.bytes.total > 0 ? `${formatFileSize(props.bytes.sent)} of ${formatFileSize(props.bytes.total)}` : "";
@@ -241,10 +241,10 @@ const detail = computed(() => {
         aria-valuemin="0"
         aria-valuemax="100"
       >
-        <div v-if="bytes.sent === 0 || !ready" class="stage-wait h-full w-1/4 rounded-[2px]" :class="compact ? 'bg-white/60' : 'bg-fg-3'" />
+        <div v-if="bytes.sent === 0" class="stage-wait h-full w-1/4 rounded-[2px]" :class="compact ? 'bg-white/60' : 'bg-fg-3'" />
         <div v-else class="h-full rounded-[2px] transition-[width] duration-200" :class="compact ? 'bg-white' : 'bg-fg'" :style="{ width: `${percent}%` }" />
       </div>
-      <p v-if="detail && ready" class="max-w-full truncate text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">{{ detail }}</p>
+      <p v-if="detail" class="max-w-full truncate text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">{{ detail }}</p>
       <button
         v-if="failed > 0"
         type="button"

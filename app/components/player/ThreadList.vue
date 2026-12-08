@@ -24,6 +24,7 @@ const emit = defineEmits<{
   copy: [prompt: string, agentKind: string];
   retry: [sourceTakeId: string];
   choose: [connectionId: string];
+  evieAction: [id: string];
 }>();
 
 const scroller = ref<HTMLElement | null>(null);
@@ -290,7 +291,9 @@ defineExpose({ pin, top });
           :connect="item.connect"
           :connections-to="connectionsTo ?? '/'"
           :picking="picking ?? null"
+          :action="item.action"
           @choose="emit('choose', $event)"
+          @action="emit('evieAction', $event)"
         />
         <ThreadNoteBubble v-else-if="item.kind === 'notes'" :data-thread-id="item.id" :label="item.label" :notes="item.notes" @seek="emit('seek', $event)" />
         <ThreadAgentReply
@@ -323,6 +326,7 @@ defineExpose({ pin, top });
           @seek="emit('seek', $event)"
         />
       </template>
+      <slot name="after" />
     </div>
     <!-- Room under a just-sent note so it can sit at the top while the reply comes in. -->
     <div aria-hidden="true" :style="{ height: `${spacer}px` }" />

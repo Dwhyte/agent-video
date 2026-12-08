@@ -44,6 +44,9 @@ export type DraftAsset = {
    */
   thumbUrl: string | null;
   durationSeconds: number | null;
+  /** Frame size, once probed (videos). */
+  width: number | null;
+  height: number | null;
   /** 0 until the file has been read (folder sources are read lazily). */
   sizeBytes: number;
   percent: number;
@@ -65,6 +68,14 @@ type UploadTarget = {
   projectSlug: string;
   reelId: string;
   reelSlug: string;
+};
+
+export type LocalVideo = {
+  name: string;
+  posterUrl: string | null;
+  durationSeconds: number | null;
+  width: number | null;
+  height: number | null;
 };
 
 export const useProjectDraftStore = defineStore("projectDraft", () => {
@@ -94,6 +105,12 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   const uploadingProjectId = ref<string | null>(null);
   const retryReady = ref(false);
   const retryingAssetId = ref<string | null>(null);
+  /**
+   * A folder with several videos: their local posters, lengths and shapes, kept past clear() so
+   * the player's "Which one is the reel?" picker has pictures before the server's posters exist.
+   * The player releases them.
+   */
+  const localVideos = ref<{ projectId: string; videos: LocalVideo[] } | null>(null);
   /** Between Upload and the reel being picked (files read, videos probed): the strip waits on a spinner. */
   const preparing = ref(false);
   /**
@@ -467,7 +484,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
             return;
           }
 
-          patchAsset(assetId, { durationSeconds: probe.duration });
+          patchAsset(assetId, { durationSeconds: probe.duration, width: probe.width, height: probe.height });
           await assignPoster(assetId, generation);
         });
         pump();
@@ -538,7 +555,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
             const probe = await probeVideo(file);
 
             if (generation === uploadGeneration) {
-              patchAsset(assetId, { durationSeconds: probe.duration });
+              patchAsset(assetId, { durationSeconds: probe.duration, width: probe.width, height: probe.height });
             }
           }
 
@@ -624,6 +641,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       await queryCache.invalidateQueries({ key: REVIEW_KEYS.project(target.projectId) });
     }
 
+    keepLocalVideos();
+
     // Left the reel while it uploaded: say it's done.
     if (uploadDestination && router.currentRoute.value.path !== uploadDestination) {
       snackbar.showSnackbar(`${name.value} is uploaded.`, "success");
@@ -646,7 +665,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
     coverSet = true;
 
-    if (asset.kind === "video") {
+    // Several videos: the user picks the reel in the player, so only the cover is set here.
+    if (asset.kind === "video" && counts.value.videos === 1) {
       await $trpc.review.setOriginal
         .mutate({ projectId, takeId })
         .catch(() => undefined);
@@ -716,7 +736,10 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     await Promise.all(finishTakes);
   }
 
-  /** Probe every video and make the longest vertical one the reel. */
+  /**
+   * Probe every video and put the best guess at the reel first in line. With one video that's
+   * the reel; with several, the user picks in the player once they've landed.
+   */
   async function chooseReel(generation: number): Promise<void> {
     const videos = assets.value.filter(
       (asset) => asset.kind === "video" && !isAssetCancelled(asset.id),
@@ -730,15 +753,17 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     const probed = await Promise.all(
       videos.map(async (asset) => {
         const file = fileForAsset(asset.id);
-        return {
-          id: asset.id,
-          probe: file ? await probeVideo(file, 5000) : { duration: null, width: null, height: null },
-        };
+        const probe = file ? await probeVideo(file, 5000) : { duration: null, width: null, height: null };
+        return { id: asset.id, name: asset.name, probe };
       }),
     );
 
     if (generation !== uploadGeneration) {
       return;
+    }
+
+    for (const { id, probe } of probed) {
+      patchAsset(id, { durationSeconds: probe.duration, width: probe.width, height: probe.height });
     }
 
     reelAssetId.value = pickReel(probed)?.id ?? videos[0]?.id ?? null;
@@ -873,6 +898,41 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     }
   }
 
+  /** Hand the videos' posters to the reel picker; clear() then leaves those URLs alone. */
+  function keepLocalVideos(): void {
+    const videos = assets.value.filter((asset) => asset.kind === "video" && !isAssetCancelled(asset.id));
+
+    if (!target || videos.length < 2) {
+      return;
+    }
+
+    releaseLocalVideos(localVideos.value?.projectId ?? "");
+    localVideos.value = {
+      projectId: target.projectId,
+      videos: videos.map((asset) => ({
+        name: asset.name,
+        posterUrl: asset.pickerUrl,
+        durationSeconds: asset.durationSeconds,
+        width: asset.width,
+        height: asset.height,
+      })),
+    };
+    const kept = new Set(videos.map((asset) => asset.id));
+    assets.value = assets.value.map((asset) => (kept.has(asset.id) ? { ...asset, pickerUrl: null } : asset));
+  }
+
+  function releaseLocalVideos(projectId: string): void {
+    if (localVideos.value?.projectId !== projectId) {
+      return;
+    }
+
+    for (const video of localVideos.value.videos) {
+      revokeUrl(video.posterUrl);
+    }
+
+    localVideos.value = null;
+  }
+
   /** The player calls this once the server's preview plays, or when it leaves the reel. */
   function releaseReelPreview(projectId: string): void {
     if (reelPreview.value?.projectId !== projectId) {
@@ -923,6 +983,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         pickerUrl: null,
         thumbUrl: null,
         durationSeconds: null,
+        width: null,
+        height: null,
         sizeBytes: 0,
         percent: 0,
         revealed: false,
@@ -951,6 +1013,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
           pickerUrl: kind === "image" ? URL.createObjectURL(file) : null,
           thumbUrl: kind === "video" ? URL.createObjectURL(file) : null,
           durationSeconds: null,
+          width: null,
+          height: null,
           sizeBytes: file.size,
           percent: 0,
           revealed: false,
@@ -1138,6 +1202,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     phase,
     reelAssetId,
     reelPreview,
+    localVideos,
     trayOpen,
     trayCollapsed,
     trayHeight,
@@ -1169,6 +1234,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     removeAssets,
     present,
     releaseReelPreview,
+    releaseLocalVideos,
     consumeResume,
     cancelAsset,
     retryAsset,
