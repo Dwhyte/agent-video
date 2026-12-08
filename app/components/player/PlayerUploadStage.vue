@@ -162,10 +162,25 @@ const title = computed(() =>
   props.total > 0 && props.done >= props.total ? "Finishing up" : `Uploading ${props.done} of ${props.total}`,
 );
 
-const detail = computed(() => {
-  const size = props.bytes.total > 0 ? `${formatFileSize(props.bytes.sent)} of ${formatFileSize(props.bytes.total)}` : "";
-  return [props.current?.name, size].filter(Boolean).join(" · ");
+/** "Edits_Uncomfortable_truth_20260914_110009.MOV" → "Edits_Uncomfor…110009.MOV": the end and extension stay. */
+function shortName(name: string, max = 26): string {
+  if (name.length <= max) {
+    return name;
+  }
+
+  const dot = name.lastIndexOf(".");
+  const tail = Math.max(dot > 0 ? name.length - dot + 6 : 8, 10);
+  const head = max - tail - 1;
+
+  return `${name.slice(0, head)}…${name.slice(-tail)}`;
+}
+
+// The name follows the highlighted tile as the strip loops; the bytes are the whole folder's.
+const shownName = computed(() => {
+  const asset = ready.value ? strip.value[pos.value]?.asset : props.current;
+  return asset ? shortName(asset.name) : "";
 });
+const size = computed(() => (props.bytes.total > 0 ? `${formatFileSize(props.bytes.sent)} of ${formatFileSize(props.bytes.total)}` : ""));
 </script>
 
 <template>
@@ -244,7 +259,13 @@ const detail = computed(() => {
         <div v-if="bytes.sent === 0" class="stage-wait h-full w-1/4 rounded-[2px]" :class="compact ? 'bg-white/60' : 'bg-fg-3'" />
         <div v-else class="h-full rounded-[2px] transition-[width] duration-200" :class="compact ? 'bg-white' : 'bg-fg'" :style="{ width: `${percent}%` }" />
       </div>
-      <p v-if="detail" class="max-w-full truncate text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">{{ detail }}</p>
+      <p v-if="shownName || size" class="flex max-w-full items-baseline text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">
+        <Transition name="stage-name" mode="out-in">
+          <span :key="shownName" class="min-w-0 truncate" :title="shownName">{{ shownName }}</span>
+        </Transition>
+        <span v-if="shownName && size" class="shrink-0 px-1">·</span>
+        <span class="shrink-0 whitespace-nowrap">{{ size }}</span>
+      </p>
       <button
         v-if="failed > 0"
         type="button"
@@ -283,6 +304,17 @@ const detail = computed(() => {
 
 .stage-pic.is-in {
   opacity: 1;
+}
+
+/* The name swaps as the strip moves on. */
+.stage-name-enter-active,
+.stage-name-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.stage-name-enter-from,
+.stage-name-leave-to {
+  opacity: 0;
 }
 
 .stage-fade-leave-active {
