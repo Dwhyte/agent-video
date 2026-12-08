@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ThreadAgentReply from "~/components/player/ThreadAgentReply.vue";
+import ThreadEvieMessage from "~/components/player/ThreadEvieMessage.vue";
 import ThreadNoteBubble from "~/components/player/ThreadNoteBubble.vue";
 import ThreadThinking from "~/components/player/ThreadThinking.vue";
 import ThreadWorkingCard from "~/components/player/ThreadWorkingCard.vue";
@@ -10,6 +11,9 @@ const props = defineProps<{
   playingId: string | null;
   disputing: string | null;
   retrying: boolean;
+  /** For Evie's "Who should cut it?" choices. */
+  connectionsTo?: string;
+  picking?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +23,7 @@ const emit = defineEmits<{
   dispute: [checkId: string];
   copy: [prompt: string, agentKind: string];
   retry: [sourceTakeId: string];
+  choose: [connectionId: string];
 }>();
 
 const scroller = ref<HTMLElement | null>(null);
@@ -276,6 +281,17 @@ defineExpose({ pin, top });
           <span class="text-xs text-fg-4">{{ item.label }}</span>
           <span class="h-px flex-1 bg-hairline" />
         </div>
+        <ThreadEvieMessage
+          v-else-if="item.kind === 'evie'"
+          :data-thread-id="item.id"
+          :status="item.status"
+          :text="item.text"
+          :choices="item.choices"
+          :connect="item.connect"
+          :connections-to="connectionsTo ?? '/'"
+          :picking="picking ?? null"
+          @choose="emit('choose', $event)"
+        />
         <ThreadNoteBubble v-else-if="item.kind === 'notes'" :data-thread-id="item.id" :label="item.label" :notes="item.notes" @seek="emit('seek', $event)" />
         <ThreadAgentReply
           v-else-if="item.kind === 'reply'"

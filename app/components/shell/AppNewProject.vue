@@ -25,6 +25,7 @@ import {
   summaryFromSources,
   type FolderMediaSummary,
 } from "~/lib/folderMedia";
+import { formatTimestamp, probeVideo } from "~/lib/mediaPreview";
 import { useProjectDraftStore } from "~/stores/projectDraft";
 
 const folderLimitMessage = "You can add up to 1 folder per upload.";
@@ -203,7 +204,8 @@ const sheetMeta = computed(() => {
   }
 
   if (files.value.length === 1) {
-    return "";
+    const size = formatFileSize(files.value[0]!.size);
+    return singleDuration.value ? `${formatTimestamp(singleDuration.value)} · ${size}` : size;
   }
 
   const bytes = files.value.reduce((total, file) => total + file.size, 0);
@@ -213,6 +215,26 @@ const sheetMeta = computed(() => {
 
 const singleFile = computed(
   () => !folder.value && !readingFolder.value && files.value.length === 1,
+);
+
+// One video picked: its length shows next to the size (0:42 · 184 MB).
+const singleDuration = ref<number | null>(null);
+
+watch(
+  () => (singleFile.value ? files.value[0] : null),
+  async (file) => {
+    singleDuration.value = null;
+
+    if (!file || mediaKind(file) !== "video") {
+      return;
+    }
+
+    const { duration } = await probeVideo(file, 4000);
+
+    if (files.value[0] === file) {
+      singleDuration.value = duration;
+    }
+  },
 );
 
 const selectionIcon = computed(() => {
@@ -690,7 +712,7 @@ const drawerUi = {
   title: "flex min-w-0 flex-1 items-center gap-2 text-[17px]! font-semibold! text-fg!",
   actions: "gap-0!",
   body: "flex flex-col gap-2.5 overflow-visible! p-0!",
-  footer: "mt-0! flex-row! items-center gap-2 p-0! pt-1!",
+  footer: "mt-0! flex-col! items-stretch gap-2 p-0! pt-1!",
 };
 
 const shell = computed(() =>
@@ -721,7 +743,7 @@ const modalUi = computed(() => ({
         class="shrink-0 text-fg"
         :class="phone ? 'size-[18px]' : 'size-4'"
       />
-      New project
+      New reel
     </template>
     <template #close>
       <UButton
@@ -861,8 +883,8 @@ const modalUi = computed(() => ({
         type="text"
         class="np-field px-3"
         :class="phone ? 'np-lg h-12' : 'h-[38px]'"
-        placeholder="Project name"
-        aria-label="Project name"
+        placeholder="Reel name"
+        aria-label="Reel name"
       />
       <textarea
         v-model="brief"
@@ -874,66 +896,72 @@ const modalUi = computed(() => ({
     </template>
 
     <template #footer>
-      <UDropdownMenu
-        :items="agentItems"
-        :content="{ align: 'start', side: 'top' }"
-        :ui="{
-          ...menuUi,
-          content: `${menuUi.content} z-[110] max-h-[40dvh] min-w-56 overflow-y-auto`,
-          itemLeadingAvatar: 'rounded-none! bg-transparent!',
-          itemLabelExternalIcon: 'text-fg-4',
-        }"
-      >
-        <UButton
-          type="button"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          class="np-agent"
-          :class="phone ? 'np-lg h-11! gap-[7px] px-3!' : 'h-9! gap-2 px-3!'"
+      <div class="flex w-full items-center gap-2" :class="phone ? 'flex-col items-stretch' : ''">
+        <UDropdownMenu
+          :items="agentItems"
+          :content="{ align: 'start', side: 'top' }"
+          :ui="{
+            ...menuUi,
+            content: `${menuUi.content} z-[110] max-h-[40dvh] min-w-56 overflow-y-auto`,
+            itemLeadingAvatar: 'rounded-none! bg-transparent!',
+            itemLabelExternalIcon: 'text-fg-4',
+          }"
         >
-          <img
-            v-if="agentMark"
-            :src="agentMark.src"
-            alt=""
-            class="size-4 shrink-0 object-contain"
-            :class="agentMark.invert ? 'dark:invert' : ''"
-          />
-          {{ agentLabel }}
-          <UIcon name="i-lucide-chevron-down" class="size-3 text-fg-4" />
-        </UButton>
-      </UDropdownMenu>
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="np-agent"
+            :class="phone ? 'np-lg h-12! w-full justify-start gap-2.5 px-3.5!' : 'h-9! gap-2 px-3!'"
+          >
+            <img
+              v-if="agentMark"
+              :src="agentMark.src"
+              alt=""
+              class="size-4 shrink-0 object-contain"
+              :class="agentMark.invert ? 'dark:invert' : ''"
+            />
+            <UIcon v-else-if="phone" name="i-lucide-bot" class="size-4 shrink-0 text-fg-4" />
+            <span :class="phone ? 'flex-1 text-start' : ''">{{ agentLabel }}</span>
+            <UIcon name="i-lucide-chevron-down" class="size-3 text-fg-4" :class="phone ? 'size-4' : ''" />
+          </UButton>
+        </UDropdownMenu>
 
-      <div class="flex-1" />
+        <div v-if="!phone" class="flex-1" />
 
-      <UButton
-        type="button"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        class="np-cancel"
-        :class="phone ? 'np-lg h-11! px-3.5!' : 'h-9! gap-2.5 ps-3.5! pe-2!'"
-        @click="cancelNewProject"
-      >
-        Cancel
-        <span v-if="!phone" class="np-kbd">ESC</span>
-      </UButton>
-      <UButton
-        type="button"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        class="np-next"
-        :class="[nextReady ? 'np-next-on' : 'np-next-off', phone ? 'np-lg h-11! px-[18px]!' : 'h-9! gap-2.5 ps-4! pe-2!']"
-        :disabled="!canSubmit"
-        @click="goNext"
-      >
-        {{ phone ? "Upload" : "Next" }}
-        <span v-if="!phone" class="flex items-center gap-1">
-          <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">⌘</span>
-          <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">↵</span>
-        </span>
-      </UButton>
+        <div class="flex items-center gap-2">
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="np-cancel"
+            :class="phone ? 'np-lg h-12! justify-center px-5!' : 'h-9! gap-2.5 ps-3.5! pe-2!'"
+            @click="cancelNewProject"
+          >
+            Cancel
+            <span v-if="!phone" class="np-kbd">ESC</span>
+          </UButton>
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="np-next"
+            :class="[nextReady ? 'np-next-on' : 'np-next-off', phone ? 'np-lg h-12! flex-1 justify-center gap-2 px-[18px]!' : 'h-9! gap-2.5 ps-4! pe-2!']"
+            :disabled="!canSubmit"
+            @click="goNext"
+          >
+            <UIcon v-if="phone" name="i-lucide-arrow-up" class="size-4" />
+            Upload
+            <span v-if="!phone" class="flex items-center gap-1">
+              <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">⌘</span>
+              <span class="np-kbd" :class="nextReady ? 'np-kbd-on' : ''">↵</span>
+            </span>
+          </UButton>
+        </div>
+      </div>
     </template>
   </component>
 </template>

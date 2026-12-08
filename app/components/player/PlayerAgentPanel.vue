@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
-import { connectionPlatform } from "~/features/review/projectPage";
+import { connectionPlatform } from "~/features/review/format";
 
 /**
  * The agent tab: who gets the notes and when they go. Replaces the Pick agent modal on desktop.

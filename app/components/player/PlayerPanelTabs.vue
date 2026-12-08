@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AgentMark from "~/components/onboarding/AgentMark.vue";
 
-export type PlayerPanelTab = "notes" | "versions" | "agent" | "info";
+export type PlayerPanelTab = "notes" | "versions" | "agent" | "assets" | "info";
 
 /** Panel top bar: › hides the panel; tabs sit on the right. The agent tab is named after the agent. */
 defineProps<{
@@ -62,6 +62,15 @@ const base =
         <AgentMark v-if="agent" :kind="agent.kind" size="tile" class="!size-[15px]" />
         <UIcon v-else name="i-lucide-bot" class="size-[15px]" />
         <span class="max-w-[110px] truncate">{{ agent?.name ?? "Agent" }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="tab === 'assets'"
+        :class="[base, tab === 'assets' ? 'bg-subtle text-fg' : 'text-fg-3 hover:text-fg']"
+        @click="tab = 'assets'"
+      >
+        Assets
       </button>
       <button
         type="button"

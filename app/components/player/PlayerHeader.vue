@@ -4,11 +4,10 @@ import PlayerVersionRow from "~/components/player/PlayerVersionRow.vue";
 import { fileExtension, type PlayerVersion } from "~/features/review/player";
 import { menuDangerItem, menuUi } from "~/lib/menuUi";
 
-/** Desktop header over the video: back, Projects / Name · V2 ⌄, then Download, ⋮ and ✕. */
+/** Desktop header over the video: back, Name · V2 ⌄, then Download, ⋮ and ✕. Both ends go Home. */
 const props = defineProps<{
   projectName: string;
   homeTo: string;
-  projectTo: string;
   versions: PlayerVersion[];
   playing: PlayerVersion | null;
   /** The side panel is hidden: show the notes button that brings it back. */
@@ -26,6 +25,8 @@ const emit = defineEmits<{
   copy: [];
   info: [];
   remove: [];
+  rename: [];
+  removeReel: [];
 }>();
 
 const versionsOpen = ref(false);
@@ -41,19 +42,35 @@ function openAll(): void {
 }
 
 const moreItems = computed<DropdownMenuItem[][]>(() => [
+  ...(props.playing
+    ? [
+        [
+          { label: `Download ${props.playing.label}`, icon: "i-lucide-download", onSelect: () => emit("download") },
+          { label: "Copy share link", icon: "i-lucide-link", onSelect: () => emit("share") },
+          { label: "Copy for agent", icon: "i-lucide-clipboard-copy", onSelect: () => emit("copy") },
+          { label: "See info", icon: "i-lucide-info", onSelect: () => emit("info") },
+        ],
+      ]
+    : []),
+  [{ label: "Rename reel", icon: "i-lucide-pencil", onSelect: () => emit("rename") }],
   [
-    { label: `Download ${props.playing?.label ?? ""}`.trim(), icon: "i-lucide-download", onSelect: () => emit("download") },
-    { label: "Copy share link", icon: "i-lucide-link", onSelect: () => emit("share") },
-    { label: "Copy for agent", icon: "i-lucide-clipboard-copy", onSelect: () => emit("copy") },
-    { label: "See info", icon: "i-lucide-info", onSelect: () => emit("info") },
-  ],
-  [
+    ...(props.playing && !props.playing.isOriginal
+      ? [
+          {
+            label: `Delete ${props.playing.label}`,
+            icon: "i-lucide-trash-2",
+            class: menuDangerItem,
+            ui: { itemLeadingIcon: "text-[#dc2626]" },
+            onSelect: () => emit("remove"),
+          },
+        ]
+      : []),
     {
-      label: "Delete",
+      label: "Delete reel",
       icon: "i-lucide-trash-2",
       class: menuDangerItem,
       ui: { itemLeadingIcon: "text-[#dc2626]" },
-      onSelect: () => emit("remove"),
+      onSelect: () => emit("removeReel"),
     },
   ],
 ]);
@@ -65,15 +82,13 @@ const square =
 <template>
   <header class="flex h-[68px] shrink-0 items-center gap-2 ps-4 pe-4">
     <NuxtLink
-      :to="projectTo"
-      aria-label="Back to project"
+      :to="homeTo"
+      aria-label="Back to reels"
       class="flex size-[34px] shrink-0 items-center justify-center rounded-chrome text-fg no-underline transition-colors hover:bg-raised"
     >
       <UIcon name="i-lucide-arrow-left" class="size-[18px]" />
     </NuxtLink>
     <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-[13px]">
-      <NuxtLink :to="homeTo" class="shrink-0 text-fg-4 no-underline transition-colors hover:text-fg">Projects</NuxtLink>
-      <span class="text-fg-6" aria-hidden="true">/</span>
       <UPopover v-model:open="versionsOpen" :content="{ align: 'start', sideOffset: 6 }" :ui="{ content: menuUi.content + ' w-[290px] p-1.5' }">
         <button
           type="button"
@@ -81,7 +96,7 @@ const square =
           :aria-label="`${projectName}, ${playing?.label ?? ''}. Switch version`"
         >
           <span class="truncate font-semibold text-fg">{{ projectName }}</span>
-          <span v-if="playing" class="shrink-0 text-fg-4">· {{ playing.label }}</span>
+          <span class="shrink-0 text-fg-4">· {{ playing?.label ?? "Original" }}</span>
           <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0 text-fg-4" />
         </button>
         <template #content>
@@ -143,7 +158,7 @@ const square =
         <UIcon name="i-lucide-ellipsis-vertical" class="size-4" />
       </button>
     </UDropdownMenu>
-    <NuxtLink :to="projectTo" :class="[square, 'no-underline']" aria-label="Close">
+    <NuxtLink :to="homeTo" :class="[square, 'no-underline']" aria-label="Close">
       <UIcon name="i-lucide-x" class="size-4" />
     </NuxtLink>
   </header>

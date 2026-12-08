@@ -1,4 +1,5 @@
 import { mediaKind } from "~/lib/folderMedia";
+import type { VideoProbe } from "~/lib/pickReel";
 
 export function formatTimestamp(seconds: number): string {
   const wholeSeconds = Math.max(0, Math.floor(seconds));
@@ -54,27 +55,45 @@ export async function decodeObjectUrl(url: string): Promise<boolean> {
   return true;
 }
 
-export async function probeVideoDuration(file: File): Promise<number | null> {
+
+/** Reads a local video's length and frame size from its metadata. Gives up after `timeoutMs`. */
+export async function probeVideo(file: File, timeoutMs = 8000): Promise<VideoProbe> {
+  const none: VideoProbe = { duration: null, width: null, height: null };
+
   if (mediaKind(file) !== "video") {
-    return null;
+    return none;
   }
 
   return new Promise((resolve) => {
     const video = document.createElement("video");
     const url = URL.createObjectURL(file);
     video.preload = "metadata";
+    video.muted = true;
+    let done = false;
 
-    const finish = (duration: number | null): void => {
+    const finish = (probe: VideoProbe): void => {
+      if (done) {
+        return;
+      }
+
+      done = true;
+      clearTimeout(timer);
       URL.revokeObjectURL(url);
       video.removeAttribute("src");
       video.load();
-      resolve(duration);
+      resolve(probe);
     };
 
+    const timer = setTimeout(() => finish(none), timeoutMs);
+
     video.onloadedmetadata = () => {
-      finish(Number.isFinite(video.duration) ? video.duration : null);
+      finish({
+        duration: Number.isFinite(video.duration) ? video.duration : null,
+        width: video.videoWidth || null,
+        height: video.videoHeight || null,
+      });
     };
-    video.onerror = () => finish(null);
+    video.onerror = () => finish(none);
     video.src = url;
   });
 }

@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import PlayerPage from "~/components/player/PlayerPage.vue";
+import { workspaceReel } from "#shared/workspacePaths";
 
+// Old review links: same player, new path.
 definePageMeta({
-  layout: "app",
-  middleware: ["auth", "workspace"],
+  middleware: [
+    "auth",
+    "workspace",
+    (to) => navigateTo(workspaceReel(String(to.params.workspace ?? ""), String(to.params.project ?? "")), { replace: true, redirectCode: 301 }),
+  ],
 });
-
-const route = useRoute();
-const projectId = computed(() => String(route.params.project ?? ""));
-const workspace = computed(() => String(route.params.workspace ?? ""));
-
-usePageTopBar({ kind: "player" });
 </script>
 
 <template>
-  <PlayerPage :key="projectId" :project-id="projectId" take-id="" :workspace="workspace" />
+  <div />
 </template>

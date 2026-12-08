@@ -1,27 +1,33 @@
 <script setup lang="ts">
-import ProjectTrashDialog from "~/components/project/ProjectTrashDialog.vue";
+import PlayerTrashDialog from "~/components/player/PlayerTrashDialog.vue";
 import Composer, { type ComposerScope } from "~/components/player/Composer.vue";
 import NextBatchTray from "~/components/player/NextBatchTray.vue";
 import PlayerAgentPanel from "~/components/player/PlayerAgentPanel.vue";
+import PlayerAssetsPanel, { type PlayerAsset } from "~/components/player/PlayerAssetsPanel.vue";
 import PlayerHeader from "~/components/player/PlayerHeader.vue";
 import PlayerInfoPanel from "~/components/player/PlayerInfoPanel.vue";
 import PlayerPanelTabs, { type PlayerPanelTab } from "~/components/player/PlayerPanelTabs.vue";
 import PlayerVersionsPanel from "~/components/player/PlayerVersionsPanel.vue";
-import PlayerSetup from "~/components/player/PlayerSetup.vue";
 import PlayerPhoneHeader from "~/components/player/PlayerPhoneHeader.vue";
 import PlayerPhoneShell, { type PhoneSnap } from "~/components/player/PlayerPhoneShell.vue";
 import PlayerThreadSheet from "~/components/player/PlayerThreadSheet.vue";
+import PlayerUploadStage from "~/components/player/PlayerUploadStage.vue";
 import PlayerVideo from "~/components/player/PlayerVideo.vue";
 import ThreadList from "~/components/player/ThreadList.vue";
 import {
   useCreateReviewNote,
+  useDeleteProject,
   useDeleteProjectTakes,
   useDeleteReviewNote,
   useDisputeReviewReply,
+  useRenameProject,
   useSendReviewNotes,
   useSetNotePreferences,
   useSetProjectAgent,
+  useSetProjectCover,
+  useSetProjectOriginal,
 } from "~/features/review/mutations";
+import type { EvieLocalUpload } from "~/features/review/evie";
 import {
   agentChatUrl,
   buildPlayer,
@@ -35,7 +41,7 @@ import { useProjectDraftStore } from "~/stores/projectDraft";
 import { useSeenResults } from "~/features/studio/homeStatus";
 import { downloadFile } from "~/lib/downloadFile";
 import { isNotFoundError, toUserMessage } from "~/lib/toUserMessage";
-import { workspaceConnections, workspaceHome, workspaceProject, workspaceTake } from "#shared/workspacePaths";
+import { workspaceConnections, workspaceHome, workspaceTake } from "#shared/workspacePaths";
 
 const props = defineProps<{
   projectId: string;
@@ -52,10 +58,17 @@ const setPreferences = useSetNotePreferences();
 const dispute = useDisputeReviewReply();
 const setAgent = useSetProjectAgent();
 const deleteTakes = useDeleteProjectTakes();
+const setOriginal = useSetProjectOriginal();
+const setCover = useSetProjectCover();
+const renameReel = useRenameProject();
+const deleteReel = useDeleteProject();
 const { markSeen } = useSeenResults();
 
+// ---- Upload from this tab ----------------------------------------------------------------
 const upload = useProjectDraftStore();
-const uploadAsset = computed(() => upload.uploadingProjectId === props.projectId ? upload.reelAsset : null);
+/** This reel is uploading from this tab right now. */
+const uploadingHere = computed(() => upload.uploadingProjectId === props.projectId && upload.visible && upload.phase === "upload");
+const uploadAsset = computed(() => (upload.uploadingProjectId === props.projectId ? upload.reelAsset : null));
 const currentUploadMessage = computed(() => {
   const asset = uploadAsset.value;
   if (!asset) return null;
@@ -64,9 +77,34 @@ const currentUploadMessage = computed(() => {
   return asset.failed ? "Original upload failed. Retry in Uploads." : "Uploading original…";
 });
 
-const model = computed(() => (review.value ? buildPlayer(review.value) : null));
+/**
+ * A folder (or a lone image) shows the upload strip where the video goes until every file lands.
+ * A single video plays straight from the local file instead.
+ */
+const showStage = computed(
+  () => uploadingHere.value && !(upload.uploadQueue.length === 1 && upload.reelAsset?.kind === "video"),
+);
+
+function draftMediaType(asset: { name: string; kind: string }): string {
+  if (asset.kind === "image") {
+    return asset.name.toLowerCase().endsWith(".gif") ? "image/gif" : "image/*";
+  }
+
+  return asset.kind === "file" ? "application/octet-stream" : `${asset.kind}/*`;
+}
+
+const evieLocal = computed<EvieLocalUpload | null>(() =>
+  uploadingHere.value
+    ? {
+        files: upload.uploadQueue.map((asset) => ({ name: asset.name, mediaType: draftMediaType(asset), sizeBytes: asset.sizeBytes })),
+        reelName: upload.reelAsset?.kind === "video" ? upload.reelAsset.name : null,
+        done: false,
+      }
+    : null,
+);
+
+const model = computed(() => (review.value ? buildPlayer(review.value, evieLocal.value) : null));
 const homeTo = computed(() => workspaceHome(props.workspace));
-const projectTo = computed(() => workspaceProject(props.workspace, props.projectId));
 const connectionsTo = computed(() => workspaceConnections(props.workspace));
 
 // ---- Layout -------------------------------------------------------------------------------
@@ -147,11 +185,44 @@ function onDuration(value: number): void {
 
 const latest = computed(() => model.value?.versions.find((version) => version.isLatest) ?? null);
 
+// ---- Local preview: the reel's own file, until the server's preview plays ----------------
+const localPreview = computed(() => (upload.reelPreview?.projectId === props.projectId ? upload.reelPreview.url : null));
+const usesLocal = computed(
+  () => Boolean(localPreview.value) && (!playing.value || (playing.value.isOriginal && !playing.value.mediaUrl)),
+);
+const videoSrc = computed(() => (usesLocal.value ? localPreview.value : (playing.value?.mediaUrl ?? null)));
+const videoTags = computed(() => {
+  if (!usesLocal.value) {
+    return undefined;
+  }
+
+  const asset = uploadAsset.value;
+  const end = asset && !asset.revealed && !asset.failed ? `Preview · uploading ${asset.percent}%` : "Preview · processing";
+
+  return { start: playing.value?.label ?? "Original", end };
+});
+
+// The server's copy is ready (or we left): let the local file go.
+watch(
+  () => model.value?.versions.find((version) => version.isOriginal)?.mediaUrl ?? null,
+  (url) => {
+    if (url) {
+      upload.releaseReelPreview(props.projectId);
+    }
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => upload.releaseReelPreview(props.projectId));
+
 // ---- Video --------------------------------------------------------------------------------
 const video = ref<InstanceType<typeof PlayerVideo> | null>(null);
 const currentTime = ref(0);
 const mediaDuration = ref(0);
-const composerDisabled = computed(() => !playing.value?.mediaUrl || mediaDuration.value <= 0);
+// Notes need a saved version and a loaded picture (the local preview counts). The first send
+// needs an agent, so until one is picked Evie's question above is the next step.
+const mediaReady = computed(() => Boolean(playing.value) && Boolean(videoSrc.value) && mediaDuration.value > 0);
+const composerDisabled = computed(() => !mediaReady.value || needsAgent.value);
+const composerHint = computed(() => (needsAgent.value && model.value?.connections.length ? "Pick an option above to keep going" : needsAgent.value ? "Connect an agent to keep going" : undefined));
 const isPlaying = ref(false);
 const duration = computed(() => mediaDuration.value || playing.value?.durationSeconds || 0);
 
@@ -286,7 +357,7 @@ async function confirmTrash(): Promise<void> {
   const next = model.value?.versions.find((item) => item.id !== version.id);
 
   if (!next) {
-    await navigateTo(projectTo.value, { replace: true });
+    await navigateTo(homeTo.value, { replace: true });
   } else if (playing.value?.id === version.id) {
     playingId.value = next.id;
   }
@@ -322,10 +393,6 @@ const needsAgent = computed(() => Boolean(model.value && !model.value.agent));
 const thread = ref<InstanceType<typeof ThreadList> | null>(null);
 const picking = ref<string | null>(null);
 const firstRound = computed(() => (model.value?.rounds.length ?? 0) === 0);
-// The first-visit explainer and picker: only before any notes have been sent.
-const showSetup = computed(() => firstRound.value && (needsAgent.value || queue.value.length === 0));
-const onLabel = computed(() => (playing.value?.isOriginal ? "the original" : (playing.value?.label ?? "this version")));
-const nextLabel = computed(() => `V${(model.value?.versions.filter((version) => !version.isOriginal).length ?? 0) + 1}`);
 
 function showPicker(): void {
   openPanel("agent");
@@ -659,18 +726,100 @@ function useSuggestion(label: string): void {
   noteScope.value = "reel";
 }
 
+// ---- Assets tab -----------------------------------------------------------------------------
+const assetRows = computed<PlayerAsset[]>(() => {
+  const reelId = model.value?.versions.find((version) => version.isOriginal)?.id ?? null;
+
+  return (review.value?.assets ?? []).map((asset) => ({
+    id: asset.id,
+    filename: asset.filename,
+    mediaType: asset.mediaType,
+    coverUrl: asset.coverUrl,
+    durationSeconds: asset.durationSeconds,
+    isReel: asset.id === reelId,
+  }));
+});
+const pendingUploads = computed(() => (uploadingHere.value ? upload.uploadQueue.filter((asset) => !asset.revealed) : []));
+const assetBusy = ref<string | null>(null);
+
+async function makeReel(takeId: string): Promise<void> {
+  assetBusy.value = takeId;
+
+  try {
+    await setOriginal.mutateAsync({ projectId: props.projectId, takeId });
+    await setCover.mutateAsync({ projectId: props.projectId, takeId });
+    playingId.value = takeId;
+    showSnackbar("That's the reel now.", "success");
+  } catch (caught) {
+    fail(caught, "Couldn't change the reel.");
+  } finally {
+    assetBusy.value = null;
+  }
+}
+
+async function removeAsset(takeId: string): Promise<void> {
+  assetBusy.value = takeId;
+
+  try {
+    await deleteTakes.mutateAsync({ projectId: props.projectId, takeIds: [takeId] });
+  } catch (caught) {
+    fail(caught, "Couldn't remove that file.");
+  } finally {
+    assetBusy.value = null;
+  }
+}
+
+// ---- Rename and delete the reel -------------------------------------------------------------
+const renameOpen = ref(false);
+const renameValue = ref("");
+
+function startRename(): void {
+  renameValue.value = model.value?.name ?? "";
+  renameOpen.value = true;
+}
+
+async function saveRename(): Promise<void> {
+  const name = renameValue.value.trim();
+
+  if (!name || renameReel.isLoading.value) {
+    return;
+  }
+
+  try {
+    await renameReel.mutateAsync({ projectId: props.projectId, name });
+    renameOpen.value = false;
+  } catch (caught) {
+    fail(caught, "Couldn't rename the reel.");
+  }
+}
+
+const deleteReelOpen = ref(false);
+
+async function confirmDeleteReel(): Promise<void> {
+  try {
+    await deleteReel.mutateAsync({ projectId: props.projectId });
+  } catch (caught) {
+    fail(caught, "Couldn't delete the reel.");
+    return;
+  }
+
+  deleteReelOpen.value = false;
+  showSnackbar(`${model.value?.name ?? "Reel"} moved to trash.`, "success");
+  await navigateTo(homeTo.value, { replace: true });
+}
+
 const missing = computed(() => isNotFoundError(error.value));
 </script>
 
 <template>
   <div class="flex h-svh flex-col bg-page text-fg">
     <header v-if="!model" class="flex h-14 shrink-0 items-center px-2 lg:hidden">
-      <NuxtLink :to="projectTo" aria-label="Back to project" class="flex size-11 items-center justify-center rounded-full text-fg no-underline">
+      <NuxtLink :to="homeTo" aria-label="Back to reels" class="flex size-11 items-center justify-center rounded-full text-fg no-underline">
         <UIcon name="i-lucide-chevron-left" class="size-5" />
       </NuxtLink>
     </header>
 
-    <p v-if="missing" class="m-auto text-sm text-fg-3">This project was not found.</p>
+    <p v-if="missing" class="m-auto text-sm text-fg-3">This reel was not found.</p>
     <p v-else-if="error && !model" class="m-auto text-sm text-fg-3">{{ toUserMessage(error, "Something went wrong loading this review.") }}</p>
     <p v-else-if="!model" class="m-auto text-sm text-fg-4">Loading</p>
 
@@ -680,7 +829,6 @@ const missing = computed(() => isNotFoundError(error.value));
         <PlayerHeader
           :project-name="model.name"
           :home-to="homeTo"
-          :project-to="projectTo"
           :versions="model.versions"
           :playing="playing"
           :panel-hidden="panelHidden"
@@ -694,15 +842,28 @@ const missing = computed(() => isNotFoundError(error.value));
           @copy="copyForAgent"
           @info="openPanel('info')"
           @remove="trashTarget = playing"
+          @rename="startRename"
+          @remove-reel="deleteReelOpen = true"
         />
         <div class="flex min-h-0 w-full flex-1 justify-center px-10 pt-2 pb-10">
+          <PlayerUploadStage
+            v-if="showStage"
+            :assets="upload.uploadQueue"
+            :current="upload.currentAsset"
+            :done="upload.doneCount"
+            :total="upload.uploadTotal"
+            :bytes="upload.bytes"
+            :failed="upload.failedCount"
+            @retry="upload.showTray()"
+          />
           <PlayerVideo
-            v-if="playing || uploadAsset"
+            v-else-if="playing || uploadAsset || localPreview"
             ref="video"
-            :src="playing?.mediaUrl ?? null"
+            :src="videoSrc"
+            :tags="videoTags"
             :poster="playing?.coverUrl ?? uploadAsset?.pickerUrl"
             :label="playing?.label ?? 'Original'"
-            :preparing="playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id))"
+            :preparing="!usesLocal && (playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id)))"
             :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Generating preview…')"
             @timeupdate="currentTime = $event"
             @durationchange="onDuration"
@@ -742,6 +903,14 @@ const missing = computed(() => isNotFoundError(error.value));
             @choose="chooseAgent($event)"
             @mode="changeMode"
           />
+          <PlayerAssetsPanel
+            v-else-if="panelTab === 'assets'"
+            :assets="assetRows"
+            :uploading="pendingUploads"
+            :busy="assetBusy"
+            @make-reel="makeReel"
+            @remove="removeAsset"
+          />
           <PlayerInfoPanel
             v-else-if="panelTab === 'info' && playing"
             :version="playing"
@@ -755,33 +924,21 @@ const missing = computed(() => isNotFoundError(error.value));
             :playing-id="playing?.id ?? null"
             :disputing="disputing"
             :retrying="retrying"
+            :connections-to="connectionsTo"
+            :picking="picking"
             @play="play"
             @play-at="playAt"
             @seek="seek"
             @dispute="sendBack"
             @copy="copyHandoff"
             @retry="retry"
-          >
-            <PlayerSetup
-              v-if="showSetup"
-              :needs-agent="needsAgent"
-              :connections="model.connections"
-              :connections-to="connectionsTo"
-              :on-label="onLabel"
-              :next-label="nextLabel"
-              :queue="queue"
-              :picking="picking"
-              :removing="removing"
-              @pick="chooseAgent"
-              @remove="removeNote"
-              @seek="seek"
-            />
-          </ThreadList>
+            @choose="chooseAgent($event, true)"
+          />
         </template>
 
         <template #bottom>
           <div
-            v-if="!showSetup"
+            v-if="!needsAgent"
             ref="chips"
             class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
             :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
@@ -818,6 +975,7 @@ const missing = computed(() => isNotFoundError(error.value));
             v-model:scope="noteScope"
             :busy="false"
             :disabled="composerDisabled"
+            :disabled-text="composerHint"
             :agent-name="agentName"
             :can-send="!needsAgent"
             @update:send-mode="changeMode"
@@ -844,7 +1002,7 @@ const missing = computed(() => isNotFoundError(error.value));
         <div class="relative">
           <PlayerPhoneHeader
             :project-name="model.name"
-            :project-to="projectTo"
+            :project-to="homeTo"
             :playing="playing"
             :downloading="downloading"
             @versions="openPanel('versions')"
@@ -858,14 +1016,27 @@ const missing = computed(() => isNotFoundError(error.value));
       </template>
 
       <template #video>
+        <div v-if="showStage" class="flex size-full items-center justify-center bg-black">
+          <PlayerUploadStage
+            compact
+            :assets="upload.uploadQueue"
+            :current="upload.currentAsset"
+            :done="upload.doneCount"
+            :total="upload.uploadTotal"
+            :bytes="upload.bytes"
+            :failed="upload.failedCount"
+            @retry="upload.showTray()"
+          />
+        </div>
         <PlayerVideo
-          v-if="playing || uploadAsset"
+          v-else-if="playing || uploadAsset || localPreview"
           ref="video"
           fill
-          :src="playing?.mediaUrl ?? null"
+          :src="videoSrc"
+          :tags="videoTags"
           :poster="playing?.coverUrl ?? uploadAsset?.pickerUrl"
           :label="playing?.label ?? 'Original'"
-          :preparing="playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id))"
+          :preparing="!usesLocal && (playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id)))"
           :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Generating preview…')"
           @timeupdate="currentTime = $event"
           @durationchange="onDuration"
@@ -883,6 +1054,7 @@ const missing = computed(() => isNotFoundError(error.value));
           :send-mode="sendMode"
           :busy="false"
           :disabled="composerDisabled"
+          :disabled-text="composerHint"
           :agent-name="agentName"
           :can-send="!needsAgent"
           @update:send-mode="changeMode"
@@ -913,6 +1085,15 @@ const missing = computed(() => isNotFoundError(error.value));
           @choose="chooseAgent($event)"
           @mode="changeMode"
         />
+        <PlayerAssetsPanel
+          v-else-if="panelTab === 'assets'"
+          phone
+          :assets="assetRows"
+          :uploading="pendingUploads"
+          :busy="assetBusy"
+          @make-reel="makeReel"
+          @remove="removeAsset"
+        />
         <PlayerInfoPanel
           v-else-if="panelTab === 'info' && playing"
           phone
@@ -928,30 +1109,16 @@ const missing = computed(() => isNotFoundError(error.value));
           :playing-id="playing?.id ?? null"
           :disputing="disputing"
           :retrying="retrying"
+          :connections-to="connectionsTo"
+          :picking="picking"
           @play="watchOnPhone"
           @play-at="watchOnPhone"
           @seek="seek"
           @dispute="sendBack"
           @copy="copyHandoff"
           @retry="retry"
-        >
-          <!-- Nothing written or sent yet: how notes work. Picking an agent lives in the Codex tab. -->
-          <div v-if="threadItems.length === 0 && queue.length === 0" class="pt-3">
-            <PlayerSetup
-              :needs-agent="false"
-              :connections="model.connections"
-              :connections-to="connectionsTo"
-              :on-label="onLabel"
-              :next-label="nextLabel"
-              :queue="queue"
-              :picking="picking"
-              :removing="removing"
-              @pick="chooseAgent"
-              @remove="removeNote"
-              @seek="seek"
-            />
-          </div>
-        </ThreadList>
+          @choose="chooseAgent($event, true)"
+        />
       </template>
 
       <template #barTray>
@@ -1000,6 +1167,7 @@ const missing = computed(() => isNotFoundError(error.value));
           :send-mode="sendMode"
           :busy="false"
           :disabled="composerDisabled"
+          :disabled-text="composerHint"
           :agent-name="agentName"
           :can-send="!needsAgent"
           @update:send-mode="changeMode"
@@ -1009,7 +1177,47 @@ const missing = computed(() => isNotFoundError(error.value));
       </template>
     </PlayerPhoneShell>
 
-    <ProjectTrashDialog
+    <PlayerTrashDialog
+      v-if="model"
+      v-model:open="deleteReelOpen"
+      :title="`Delete ${model.name}?`"
+      description="The reel, its versions, files and notes move to trash."
+      :desktop="desktop"
+      :pending="deleteReel.isLoading.value"
+      @confirm="confirmDeleteReel"
+    />
+
+    <UModal
+      v-if="model"
+      v-model:open="renameOpen"
+      title="Rename reel"
+      :ui="{
+        content: 'w-[min(420px,calc(100vw-2rem))] rounded-[16px] bg-menu p-3.5 shadow-[inset_0_0_0_1px_var(--av-menu-ring)] ring-0 divide-y-0',
+        header: 'min-h-0 border-0 p-0 pb-2.5',
+        title: 'text-[15px] font-semibold text-fg',
+        body: 'p-0 sm:p-0',
+        footer: 'justify-end gap-2 border-0 p-0 pt-3',
+      }"
+    >
+      <template #body>
+        <form @submit.prevent="saveRename">
+          <input
+            v-model="renameValue"
+            type="text"
+            maxlength="255"
+            aria-label="Reel name"
+            class="h-[38px] w-full rounded-cover bg-subtle px-3 text-sm text-fg outline-none focus:shadow-[inset_0_0_0_1px_var(--av-link)]"
+            autofocus
+          />
+        </form>
+      </template>
+      <template #footer>
+        <UButton color="neutral" variant="ghost" class="h-9 rounded-chrome px-3.5 text-[13px]" @click="renameOpen = false">Cancel</UButton>
+        <UButton color="primary" class="h-9 rounded-chrome px-4 text-[13px] font-semibold" :loading="renameReel.isLoading.value" :disabled="!renameValue.trim()" @click="saveRename">Save</UButton>
+      </template>
+    </UModal>
+
+    <PlayerTrashDialog
       v-if="model"
       v-model:open="trashOpen"
       :title="`Move ${trashTarget?.label ?? 'this version'} to trash?`"

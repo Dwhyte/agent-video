@@ -1,7 +1,8 @@
 import type { ProjectReview } from "~/features/review/queries";
 import { batchStatus, type BatchStatus } from "~/features/review/batchStatus";
+import { evieMessages, type EvieLocalUpload, type EvieMessage } from "~/features/review/evie";
 import { formatTimestamp } from "~/lib/mediaPreview";
-import { relativeUpdated } from "~/features/review/projectPage";
+import { relativeUpdated } from "~/features/review/format";
 import { roundSummary } from "~/features/review/roundSummary";
 
 type Round = ProjectReview["rounds"][number];
@@ -53,6 +54,8 @@ export type ThreadChange = {
 
 export type ThreadItem =
   | { kind: "divider"; id: string; label: string }
+  /** Evie's setup lines: uploads, which file is the reel, who cuts it. Derived, never stored. */
+  | ({ kind: "evie" } & EvieMessage)
   | { kind: "notes"; id: string; label: string; notes: ThreadNote[] }
   /** Client-only: shown while a send is still waiting on the server. */
   | { kind: "thinking"; id: string; label: string }
@@ -159,7 +162,7 @@ export function versionMeta(version: PlayerVersion, changes?: number): string {
   return parts.join(" · ");
 }
 
-export function buildPlayer(review: ProjectReview): PlayerModel {
+export function buildPlayer(review: ProjectReview, local: EvieLocalUpload | null = null): PlayerModel {
   const authorOf = (takeId: string): PlayerAgent | null => {
     const round = review.rounds.find((item) => item.resultTakeId === takeId);
 
@@ -217,6 +220,22 @@ export function buildPlayer(review: ProjectReview): PlayerModel {
 
     return `V${before + 1}`;
   };
+
+  const originalVersion = versions.find((version) => version.isOriginal) ?? null;
+  const evie = evieMessages({
+    files: review.assets.map((asset) => ({ name: asset.filename, mediaType: asset.mediaType, sizeBytes: asset.sizeBytes })),
+    reelName: originalVersion?.filename ?? null,
+    agent: projectAgent,
+    connections: review.connections.map((item) => ({ id: item.id, name: item.name, kind: item.kind })),
+    hasRounds: review.rounds.length > 0,
+    nextLabel: `V${versions.filter((version) => !version.isOriginal).length + 1}`,
+    local,
+  });
+
+  if (evie.length > 0) {
+    divider(review.project.createdAt);
+    thread.push(...evie.map((message) => ({ kind: "evie" as const, ...message })));
+  }
 
   // Agent message ids stay the same from working to delivered, so the step list is swapped
   // for the delivered message in place rather than appended.

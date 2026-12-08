@@ -2,7 +2,7 @@
 import type { DropdownMenuItem } from "@nuxt/ui";
 import PlayerVersionRow from "~/components/player/PlayerVersionRow.vue";
 import type { PlayerVersion } from "~/features/review/player";
-import { relativeUpdated } from "~/features/review/projectPage";
+import { relativeUpdated } from "~/features/review/format";
 import { menuDangerItem, menuUi } from "~/lib/menuUi";
 
 /** Versions tab: every version, newest first, each with its own ⋯ menu. */

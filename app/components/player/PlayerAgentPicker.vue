@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { UDrawer, UModal } from "#components";
 import AgentMark from "~/components/onboarding/AgentMark.vue";
-import { connectionPlatform } from "~/features/review/projectPage";
+import { connectionPlatform } from "~/features/review/format";
 
 /**
  * "Pick agent": a second drawer over the thread drawer on the phone, a modal on desktop.

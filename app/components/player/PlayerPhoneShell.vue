@@ -340,6 +340,7 @@ const tabs = computed(() => [
   { id: "notes" as const, label: "Notes" },
   { id: "versions" as const, label: "Versions" },
   { id: "agent" as const, label: props.agent?.name ?? "Agent" },
+  { id: "assets" as const, label: "Assets" },
   { id: "info" as const, label: "Info" },
 ]);
 

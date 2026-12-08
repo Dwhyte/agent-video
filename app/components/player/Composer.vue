@@ -19,6 +19,8 @@ const props = withDefaults(
     agentName: string;
     /** False until an agent is picked: notes still save, they just can't go out. */
     canSend?: boolean;
+    /** Says why the field is off, in place of the default "Notes available when…". */
+    disabledText?: string;
   }>(),
   { variant: "desktop", canSend: true },
 );
@@ -41,7 +43,7 @@ const batch = computed(() => props.sendMode === "batch");
 const phone = computed(() => props.variant !== "desktop");
 const showNow = computed(() => props.canSend !== false && scope.value === "reel" && batch.value && hasText.value);
 const placeholder = computed(() => {
-  if (props.disabled) return "Notes available when the video is ready";
+  if (props.disabled) return props.disabledText ?? "Notes available when the video is ready";
 
   if (phone.value) {
     return scope.value === "reel" ? "Change for the whole reel…" : "Note on this moment…";

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   setOriginal: vi.fn(),
   push: vi.fn(),
   notify: vi.fn(),
+  probe: vi.fn(),
 }));
 
 vi.mock("@pinia/colada", () => ({ useQueryCache: () => ({ invalidateQueries: vi.fn() }) }));
@@ -18,7 +19,8 @@ vi.mock("~/features/review/queries", () => ({ REVIEW_KEYS: { project: (id: strin
 vi.mock("~/features/studio/queries", () => ({ STUDIO_KEYS: { projects: () => ["projects"] } }));
 vi.mock("~/lib/directUpload", () => ({ UploadCancelledError: class extends Error {} }));
 vi.mock("~/lib/folderMedia", () => ({ mediaKind: (file: File) => file.type === "image/png" ? "image" : "video" }));
-vi.mock("~/lib/mediaPreview", () => ({ captureVideoPoster: async () => null, decodeObjectUrl: async () => true, probeVideoDuration: async () => 8 }));
+vi.mock("~/lib/mediaPreview", () => ({ captureVideoPoster: async () => null, decodeObjectUrl: async () => true, probeVideo: mocks.probe }));
+vi.mock("~/lib/pickReel", async () => import("../lib/pickReel"));
 vi.mock("~/lib/studioRawUpload", () => ({
   abortStudioUploadFile: vi.fn(),
   cancelActiveStudioUpload: vi.fn(),
@@ -48,6 +50,7 @@ beforeEach(() => {
   } }));
   mocks.setOriginal.mockResolvedValue(undefined);
   mocks.setCover.mockResolvedValue(undefined);
+  mocks.probe.mockResolvedValue({ duration: 8, width: 1080, height: 1920 });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,97 +71,87 @@ function completeUpload({ files, onFileComplete }: UploadCallbacks): void {
   onFileComplete(files[0]!.id, "saved-take");
 }
 
-it("opens the real player while uploads are still running", async () => {
+it("opens the reel player before the upload starts and stays there until it lands", async () => {
   let finishUpload = () => {};
   const pendingUpload = new Promise<void>((resolve) => { finishUpload = resolve; });
   mocks.upload.mockImplementation(async (callbacks: UploadCallbacks) => {
+    expect(route.value.path).toBe("/editing/reels/saved-project");
     await pendingUpload;
     completeUpload(callbacks);
   });
-  let finishCover = () => {};
-  mocks.setCover.mockReturnValue(new Promise<void>((resolve) => { finishCover = resolve; }));
   const draft = startDraft();
 
   await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
-  expect(route.value.path).toBe("/editing/review/saved-project");
-  expect(mocks.setCover).not.toHaveBeenCalled();
-  expect(draft.trayOpen).toBe(true);
-  expect(draft.visible).toBe(true);
+  expect(draft.trayOpen).toBe(false);
+  expect(draft.uploadingProjectId).toBe("saved-project");
+  expect(draft.reelPreview?.projectId).toBe("saved-project");
 
   finishUpload();
-  await vi.waitFor(() => expect(mocks.setCover).toHaveBeenCalled());
-  finishCover();
   await vi.waitFor(() => expect(draft.visible).toBe(false));
-  expect(mocks.push).toHaveBeenCalledWith("/editing/review/saved-project");
+  expect(mocks.setOriginal).toHaveBeenCalledWith({ projectId: "saved-project", takeId: "saved-take" });
+  expect(mocks.push).toHaveBeenCalledTimes(1);
+  // The player still needs the local preview until the server's is ready.
+  expect(draft.reelPreview?.projectId).toBe("saved-project");
+  draft.releaseReelPreview("saved-project");
+  expect(draft.reelPreview).toBeNull();
 });
 
-it("keeps the upload tray available on failure and opens the same project after retry", async () => {
+it("keeps the upload tray available on failure and finishes after retry", async () => {
   mocks.upload.mockImplementationOnce(({ files, onFileFailed }: UploadCallbacks) => onFileFailed(files[0]!.id));
   mocks.upload.mockImplementation(completeUpload);
   const draft = startDraft();
 
   await vi.waitFor(() => expect(draft.retryReady).toBe(true));
   expect(draft.trayOpen).toBe(true);
-  expect(route.value.path).toBe("/editing/review/saved-project");
+  expect(draft.failedCount).toBe(1);
+  expect(route.value.path).toBe("/editing/reels/saved-project");
 
   await draft.retryAsset(draft.assets[0]!.id);
   expect(mocks.create).toHaveBeenCalledTimes(1);
-  expect(mocks.push).toHaveBeenCalledWith("/editing/review/saved-project");
   expect(draft.visible).toBe(false);
 });
 
-it("offers the saved project again when navigation fails", async () => {
-  mocks.upload.mockImplementation(completeUpload);
-  mocks.push.mockRejectedValueOnce(new Error("Navigation failed")).mockRejectedValueOnce(new Error("Navigation failed"));
+it("tells you the reel landed when you left it while uploading", async () => {
+  mocks.upload.mockImplementation(async (callbacks: UploadCallbacks) => {
+    route.value = { ...route.value, path: "/editing/home" };
+    completeUpload(callbacks);
+  });
   const draft = startDraft();
 
-  await vi.waitFor(() => expect(mocks.notify).toHaveBeenLastCalledWith(expect.stringContaining("Open project"), "error"));
-  expect(draft.phase).toBe("ready");
-  expect(draft.visible).toBe(true);
-
-  await draft.openSavedProject();
-  expect(draft.visible).toBe(false);
+  await vi.waitFor(() => expect(draft.visible).toBe(false));
+  expect(mocks.notify).toHaveBeenCalledWith("Test upload is uploaded.", "success");
+  expect(mocks.push).toHaveBeenCalledTimes(1);
 });
 
-it("opens the project overview when the upload has no video", async () => {
+it("still opens the reel when the upload has no video", async () => {
   mocks.upload.mockImplementation(completeUpload);
   const draft = startDraft(new File(["image"], "still.png", { type: "image/png" }));
 
   await vi.waitFor(() => expect(draft.visible).toBe(false));
   expect(mocks.setOriginal).not.toHaveBeenCalled();
-  expect(mocks.push).toHaveBeenCalledWith("/editing/projects/saved-project");
+  expect(mocks.push).toHaveBeenCalledWith("/editing/reels/saved-project");
 });
 
-it("keeps the reel picker open until the review page is reached", async () => {
-  let finishNavigation = () => {};
-  mocks.push.mockImplementation(async (path: string) => {
-    await new Promise<void>((resolve) => { finishNavigation = resolve; });
-    route.value = { ...route.value, path };
-  });
-  mocks.upload.mockImplementation(async () => {
-    expect(route.value.path).toBe("/editing/review/saved-project");
-    expect(draft.pickOpen).toBe(false);
-    expect(draft.trayOpen).toBe(true);
-  });
+it("makes the longest vertical video the reel and uploads it first", async () => {
+  const lengths: Record<string, { duration: number; width: number; height: number }> = {
+    "wide-long.mp4": { duration: 90, width: 1920, height: 1080 },
+    "tall-short.mp4": { duration: 12, width: 1080, height: 1920 },
+    "tall-long.mp4": { duration: 42, width: 1080, height: 1920 },
+  };
+  mocks.probe.mockImplementation(async (file: File) => lengths[file.name]);
+  mocks.upload.mockImplementation(async () => undefined);
   const draft = useProjectDraftStore();
   draft.present({
-    name: "Two clips",
+    name: "Folder",
     brief: "",
-    files: [new File(["first"], "first.mp4"), new File(["second"], "second.mp4")],
+    files: Object.keys(lengths).map((name) => new File([name], name)),
     sources: [],
     folder: null,
   });
 
-  await vi.waitFor(() => expect(draft.pickOpen).toBe(true));
-  draft.confirmPick();
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalled());
-
-  expect(draft.pickOpen).toBe(true);
-  expect(draft.trayOpen).toBe(false);
-  expect(mocks.upload).not.toHaveBeenCalled();
-
-  finishNavigation();
   await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
-  expect(draft.pickOpen).toBe(false);
-  expect(draft.trayOpen).toBe(true);
+  expect(draft.reelAsset?.name).toBe("tall-long.mp4");
+  expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ filename: "tall-long.mp4" }));
+  const sent = mocks.upload.mock.calls[0]![0].files as { id: string }[];
+  expect(sent[0]!.id).toBe(draft.reelAssetId);
 });

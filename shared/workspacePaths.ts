@@ -18,15 +18,12 @@ export function workspaceTake(slug: string, takeId: string): string {
   return `/${slug}/takes/${takeId}`
 }
 
-export function workspaceProject(slug: string, projectId: string): string {
-  return `/${slug}/projects/${projectId}`
+/** A reel opens straight in the player. The id is the project's id: one project holds one reel. */
+export function workspaceReel(slug: string, projectId: string): string {
+  return `/${slug}/reels/${projectId}`
 }
 
-export function workspaceProjectReview(slug: string, projectId: string): string {
-  return `/${slug}/review/${projectId}`
-}
-
-export function isWorkspaceSection(path: string, slug: string, section: 'home' | 'connections' | 'settings' | 'takes' | 'projects'): boolean {
+export function isWorkspaceSection(path: string, slug: string, section: 'home' | 'connections' | 'settings' | 'takes' | 'reels'): boolean {
   const base = `/${slug}/${section}`
   return path === base || path.startsWith(`${base}/`)
 }

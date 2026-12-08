@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { aspectLabel, mediaKindLabel, type PlayerVersion } from "~/features/review/player";
-import { formatBytes, relativeUpdated } from "~/features/review/projectPage";
+import { formatBytes, relativeUpdated } from "~/features/review/format";
 import { formatTimestamp } from "~/lib/mediaPreview";
 
 /** Info tab: the playing version's file facts, label over value. */

@@ -1,261 +1,147 @@
 <script setup lang="ts">
-import AgentMark from "~/components/onboarding/AgentMark.vue";
+import type { DropdownMenuItem } from "@nuxt/ui";
 import CrumbBar from "~/components/shell/CrumbBar.vue";
-import type { AppTopBar, AppTopBarTitleTool } from "~/composables/useAppChrome";
-import { createMenuItems } from "~/composables/useAppChrome";
-import { workspaceHome } from "#shared/workspacePaths";
+import EvieWordmark from "~/components/shell/EvieWordmark.vue";
+import type { AppTopBar } from "~/composables/useAppChrome";
+import { useLogout } from "~/features/auth/mutations";
+import { useMe } from "~/features/auth/queries";
+import { homeStatus, useSeenResults } from "~/features/studio/homeStatus";
+import { useStudioProjects } from "~/features/studio/queries";
+import { menuDangerItem, menuUi } from "~/lib/menuUi";
+import { useProjectDraftStore } from "~/stores/projectDraft";
+import { workspaceConnections, workspaceHome, workspaceSettings } from "#shared/workspacePaths";
 
 const props = defineProps<{
-  topBar: Exclude<AppTopBar, { kind: "hidden" }>;
+  topBar: Exclude<AppTopBar, { kind: "hidden" } | { kind: "player" }>;
 }>();
 
-const {
-  activeTab,
-  projectView,
-  projectQuery,
-  projectSort,
-  openNewProject,
-  onCreateAction,
-  requestProjectSettings,
-  setProjectView,
-  toggleProjectSort,
-} = useAppChrome();
+const { projectQuery, needsYouOpen, openNewProject } = useAppChrome();
+const { data: user } = useMe();
+const { data: projects } = useStudioProjects();
+const { seen } = useSeenResults();
+const draft = useProjectDraftStore();
+const logout = useLogout();
 
-const route = useRoute();
-const settingsHome = computed(() => {
-  const slug = String(route.params.workspace ?? "");
-  return slug ? workspaceHome(slug) : "/";
-});
+const slug = computed(() => user.value?.workspaceSlug ?? "");
+const homeTo = computed(() => (slug.value ? workspaceHome(slug.value) : "/"));
+const settingsTo = computed(() => (slug.value ? workspaceSettings(slug.value) : "/settings"));
+const connectionsTo = computed(() => (slug.value ? workspaceConnections(slug.value) : "/settings"));
 
-const filterRoot = ref<HTMLElement | null>(null);
-
-function focusFilter(): void {
-  filterRoot.value?.querySelector("input")?.focus();
-}
-
-function onWindowKeydown(event: KeyboardEvent): void {
-  if (!tools.value.has("filter")) {
-    return;
-  }
-
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
-    event.preventDefault();
-    focusFilter();
-  }
-}
-
-onMounted(() => {
-  window.addEventListener("keydown", onWindowKeydown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener("keydown", onWindowKeydown);
-});
-
-const tools = computed(
-  () =>
-    new Set<AppTopBarTitleTool>(
-      props.topBar.kind === "title" ? props.topBar.tools : [],
-    ),
+const needsYou = computed(() =>
+  (projects.value ?? []).some((project) => homeStatus(project, seen.value[project.id]).bucket === "needs-you"),
 );
 
-const menuItems = computed(() => [
-  createMenuItems.map((item) => ({
-    label: item.label,
-    description: item.detail,
-    icon: item.icon,
-    onSelect: () => onCreateAction(item.action),
-  })),
+const uploading = computed(() => draft.visible && draft.uploadStarted && draft.phase !== "ready");
+
+const accountItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    { label: user.value?.email ?? "Account", type: "label" },
+  ],
+  [
+    { label: "Settings", icon: "i-lucide-settings", to: settingsTo.value },
+    { label: "Connections", icon: "i-lucide-plug", to: connectionsTo.value },
+  ],
+  [
+    {
+      label: "Log out",
+      icon: "i-lucide-log-out",
+      class: menuDangerItem,
+      ui: { itemLeadingIcon: "text-[#dc2626]" },
+      onSelect: () => {
+        void logout.mutateAsync();
+      },
+    },
+  ],
 ]);
+
+const helpItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    { label: "Connect an agent", icon: "i-lucide-plug", to: connectionsTo.value },
+    { label: "Agent setup guide", icon: "i-lucide-book-open", to: "/onboarding/agents" },
+  ],
+]);
+
+// ⌘K focuses search, wherever focus is.
+const search = ref<HTMLInputElement | null>(null);
+
+function onKeydown(event: KeyboardEvent): void {
+  if (props.topBar.kind === "home" && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    search.value?.focus();
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onUnmounted(() => window.removeEventListener("keydown", onKeydown));
+
+const icon =
+  "relative flex size-[34px] shrink-0 items-center justify-center rounded-chrome text-fg-2 outline-none transition-colors hover:bg-raised hover:text-fg focus-visible:ring-2 focus-visible:ring-link/40 data-[state=open]:bg-raised data-[state=open]:text-fg disabled:pointer-events-none disabled:text-fg-5";
 </script>
 
 <template>
-  <div v-if="topBar.kind === 'project'" class="hidden md:block">
-    <CrumbBar :history="false" :title="topBar.name" icon="i-lucide-folder" :fallback="topBar.homeTo">
-    <UButton
-      v-if="topBar.agent"
-      type="button"
-      color="neutral"
-      variant="ghost"
-      size="xs"
-      :aria-label="topBar.agent.name"
-      class="h-7 shrink-0 gap-1.5 px-2 text-xs text-fg-3"
-      @click="requestProjectSettings"
-    >
-      <AgentMark :kind="topBar.agent.kind" size="row" />
-      <span class="truncate font-medium text-fg-2">{{ topBar.agent.name }}</span>
-      <span>{{ topBar.agent.detail }}</span>
-    </UButton>
-    <span v-else-if="topBar.emptyAgent" class="shrink-0 text-xs text-fg-4">{{ topBar.emptyAgent }}</span>
+  <div v-if="topBar.kind === 'settings'" class="hidden md:block">
+    <CrumbBar title="Settings" icon="i-lucide-settings" :fallback="homeTo">
+      <span class="hidden max-w-[40%] shrink-0 truncate text-xs text-fg-4 sm:inline">{{ topBar.email }}</span>
     </CrumbBar>
   </div>
-  <div v-else-if="topBar.kind === 'settings'" class="hidden md:block">
-    <CrumbBar title="Settings" icon="i-lucide-settings" :fallback="settingsHome">
-    <span class="hidden max-w-[40%] shrink-0 truncate text-xs text-fg-4 sm:inline">{{ topBar.email }}</span>
-    </CrumbBar>
-  </div>
-  <header
-    v-else-if="topBar.kind === 'title'"
-    class="hidden h-11 shrink-0 items-center gap-1.5 border-b border-subtle bg-page px-5 md:flex"
-  >
-    <h1
-      class="shrink-0 pe-2.5 text-sm leading-none font-semibold text-fg"
+
+  <header v-else class="hidden h-14 shrink-0 items-center gap-2 bg-page ps-3 pe-4 md:flex">
+    <NuxtLink :to="homeTo" class="flex h-[34px] items-center px-1 text-fg no-underline" aria-label="Home">
+      <EvieWordmark />
+    </NuxtLink>
+
+    <div class="flex-1" />
+
+    <label
+      class="flex h-[34px] w-[220px] items-center gap-2 rounded-chrome bg-well px-2.5 shadow-[inset_0_0_0_1px_var(--av-hairline)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--av-line-strong)]"
     >
-      {{ topBar.label }}
-    </h1>
-    <div
-      v-if="topBar.tabs?.length"
-      class="hidden items-center md:flex"
-      role="tablist"
-      aria-label="Project status"
-    >
-      <UButton
-        v-for="tab in topBar.tabs"
-        :key="tab.id"
-        type="button"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        role="tab"
-        :aria-selected="activeTab === tab.id"
-        class="chrome-tab rounded-chrome-sm"
-        :class="activeTab === tab.id ? 'chrome-tab-on' : undefined"
-        @click="activeTab = tab.id"
-      >
-        <span>{{ tab.label }}</span>
-        <span class="chrome-count">{{ tab.count }}</span>
-      </UButton>
-    </div>
-    <div class="hidden min-w-0 flex-1 items-center justify-end gap-1.5 md:flex">
-      <div v-if="tools.has('filter')" ref="filterRoot" class="w-[200px]">
-        <UInput
-          v-model="projectQuery"
-          icon="i-lucide-search"
-          placeholder="Filter projects"
-          aria-label="Filter projects"
-          size="xs"
-          variant="none"
-          color="neutral"
-          class="w-full"
-          :ui="{
-            base: 'chrome-filter rounded-chrome ps-[29px] pe-8 ring-0 placeholder:text-fg-4 focus:ring-0 focus-visible:ring-0',
-            leading: 'ps-[9px]',
-            leadingIcon: 'chrome-icon-13 text-fg-4',
-            trailing: 'pe-[9px]',
-          }"
-        >
-          <template #trailing>
-            <span class="text-[11px] leading-none text-fg-5">⌘F</span>
-          </template>
-        </UInput>
-      </div>
-      <UButton
-        v-if="tools.has('sort')"
-        type="button"
-        icon="i-lucide-arrow-down-up"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        square
-        :aria-label="
-          projectSort === 'updated' ? 'Sort by name' : 'Sort by last updated'
-        "
-        class="chrome-tool rounded-chrome"
-        :ui="{ leadingIcon: 'chrome-icon-14' }"
-        @click="toggleProjectSort"
+      <UIcon name="i-lucide-search" class="size-[14px] shrink-0 text-fg-4" />
+      <input
+        ref="search"
+        v-model="projectQuery"
+        type="search"
+        placeholder="Search reels"
+        aria-label="Search reels"
+        class="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-fg-4"
       />
-      <div
-        v-if="tools.has('view')"
-        class="flex h-7 items-center gap-0.5 rounded-chrome bg-well p-0.5"
-        role="group"
-        aria-label="Layout"
-      >
-        <UButton
-          type="button"
-          icon="i-lucide-layout-grid"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          square
-          aria-label="Grid view"
-          :aria-pressed="projectView === 'grid'"
-          class="chrome-segment rounded-chrome-xs"
-          :class="projectView === 'grid' ? 'chrome-segment-on' : undefined"
-          :ui="{ leadingIcon: 'chrome-icon-13' }"
-          @click="setProjectView('grid')"
-        />
-        <UButton
-          type="button"
-          icon="i-lucide-list"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          square
-          aria-label="List view"
-          :aria-pressed="projectView === 'list'"
-          class="chrome-segment rounded-chrome-xs"
-          :class="projectView === 'list' ? 'chrome-segment-on' : undefined"
-          :ui="{ leadingIcon: 'chrome-icon-13' }"
-          @click="setProjectView('list')"
-        />
-      </div>
-      <div
-        v-if="tools.has('new-project')"
-        class="ml-1 flex h-7 items-center rounded-chrome bg-fg text-page"
-      >
-        <UButton
-          type="button"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          icon="i-lucide-plus"
-          class="chrome-on-light chrome-create rounded-chrome-none"
-          :ui="{
-            base: 'h-7 gap-[5px] ps-2.5 pe-2',
-            leadingIcon: 'chrome-icon-14',
-          }"
-          @click="openNewProject"
-        >
-          New project
-        </UButton>
-        <span class="h-3.5 w-px shrink-0 bg-fg-2" />
-        <UDropdownMenu
-          :items="menuItems"
-          :content="{ align: 'end', side: 'bottom', sideOffset: 6 }"
-          :ui="{
-            content:
-              'w-[300px] rounded-chrome-menu bg-well p-1.5 shadow-[inset_0_0_0_1px_var(--av-line),0_16px_40px_rgba(0,0,0,0.6)] ring-0',
-            viewport: 'divide-y-0',
-            group: 'p-0',
-            item: 'chrome-menu-item rounded-chrome text-fg data-highlighted:bg-hairline before:rounded-chrome',
-            itemLabel: 'text-[13px] font-medium text-fg',
-            itemDescription: 'text-xs text-fg-4',
-            itemTrailing: 'hidden',
-          }"
-        >
-          <UButton
-            type="button"
-            icon="i-lucide-chevron-down"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            square
-            aria-label="More ways to start"
-            class="chrome-on-light chrome-chevron rounded-chrome-none"
-            :ui="{
-              base: 'h-7 w-[26px] justify-center p-0',
-              leadingIcon: 'chrome-icon-14',
-            }"
-          />
-          <template #item-leading="{ item }">
-            <span
-              class="flex size-7 shrink-0 items-center justify-center rounded-chrome-sm bg-hairline text-fg-2"
-            >
-              <UIcon :name="item.icon" class="chrome-icon-14" />
-            </span>
-          </template>
-        </UDropdownMenu>
-      </div>
-    </div>
+    </label>
+
+    <button
+      type="button"
+      class="ms-1 flex h-[34px] shrink-0 items-center rounded-full px-4 text-[13px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--av-line-strong)] outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-link/40"
+      @click="openNewProject"
+    >
+      New reel
+    </button>
+
+    <UDropdownMenu :items="accountItems" :content="{ align: 'end', sideOffset: 6 }" :ui="menuUi">
+      <button type="button" :class="[icon, 'ms-2']" aria-label="Account">
+        <UIcon name="i-lucide-user" class="size-[18px]" />
+      </button>
+    </UDropdownMenu>
+
+    <span class="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
+
+    <button
+      type="button"
+      :class="icon"
+      :disabled="!draft.visible"
+      :aria-label="uploading ? `Uploads, ${draft.overallPercent}%` : 'Uploads'"
+      @click="draft.showTray()"
+    >
+      <UIcon name="i-lucide-square-arrow-down" class="size-[18px]" />
+      <span v-if="uploading" class="absolute top-[7px] right-[7px] size-[7px] rounded-full bg-link ring-2 ring-page" />
+    </button>
+
+    <button type="button" :class="icon" :aria-label="needsYou ? 'Notifications, something needs you' : 'Notifications'" @click="needsYouOpen = true">
+      <UIcon name="i-lucide-bell" class="size-[18px]" />
+      <span v-if="needsYou" class="absolute top-[6px] right-[8px] size-[7px] rounded-full bg-link ring-2 ring-page" />
+    </button>
+
+    <UDropdownMenu :items="helpItems" :content="{ align: 'end', sideOffset: 6 }" :ui="menuUi">
+      <button type="button" :class="icon" aria-label="Help">
+        <UIcon name="i-lucide-circle-help" class="size-[18px]" />
+      </button>
+    </UDropdownMenu>
   </header>
 </template>

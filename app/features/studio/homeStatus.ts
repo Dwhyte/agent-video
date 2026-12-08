@@ -3,8 +3,6 @@ import type { AppRouter } from "agentvideo/trpc";
 
 export type HomeProject = inferRouterOutputs<AppRouter>["studio"]["listProjects"][number];
 
-export type HomeTabId = "all" | "needs-you" | "with-agent" | "posted";
-
 export type HomeStatus = {
   /** Agent logo kind, when the line is about an agent. */
   agentKind: string | null;

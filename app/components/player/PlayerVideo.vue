@@ -25,6 +25,8 @@ const props = defineProps<{
    * collapsed and eases to letterboxed (contain) as it opens, using the shell's CSS variables.
    */
   fill?: boolean;
+  /** Corner chips over the picture, e.g. "Original" and "Preview · uploading 40%". */
+  tags?: { start?: string | null; end?: string | null };
 }>();
 
 const emit = defineEmits<{
@@ -182,6 +184,15 @@ defineExpose({ currentTime, duration, isPlaying, rate, muted, play, pause, toggl
         {{ emptyText ?? "Preparing preview" }}
       </p>
     </template>
+    <div
+      v-if="tags?.start || tags?.end"
+      class="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2"
+      :class="fill ? 'top-[calc(env(safe-area-inset-top)+64px)]' : ''"
+    >
+      <span v-if="tags.start" class="rounded-chrome-xs bg-black/60 px-2 text-xs leading-[22px] font-medium text-white backdrop-blur-[10px]">{{ tags.start }}</span>
+      <span v-else />
+      <span v-if="tags.end" class="rounded-chrome-xs bg-black/60 px-2 text-xs leading-[22px] font-medium text-white/85 tabular-nums backdrop-blur-[10px]">{{ tags.end }}</span>
+    </div>
   </div>
 </template>
 

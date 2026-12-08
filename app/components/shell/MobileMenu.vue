@@ -6,7 +6,7 @@ import {
   isWorkspaceSection,
   workspaceConnections,
   workspaceHome,
-  workspaceProject,
+  workspaceReel,
   workspaceSettings,
   workspaceSettingsTab,
 } from "#shared/workspacePaths";
@@ -28,14 +28,14 @@ const initial = computed(() => name.value.charAt(0).toUpperCase() || "E");
 const projectCount = computed(() => projects.value?.length ?? 0);
 const connectionCount = computed(() => connections.value?.length ?? 0);
 const onProjects = computed(
-  () => slug.value !== "" && (isWorkspaceSection(route.path, slug.value, "home") || isWorkspaceSection(route.path, slug.value, "projects")),
+  () => slug.value !== "" && (isWorkspaceSection(route.path, slug.value, "home") || isWorkspaceSection(route.path, slug.value, "reels")),
 );
 const onConnections = computed(
   () => slug.value !== "" && isWorkspaceSection(route.path, slug.value, "settings") && route.query.tab === "connections",
 );
 
 const nav = computed(() => [
-  { label: "Projects", icon: "i-lucide-folders", to: slug.value ? workspaceHome(slug.value) : "/", count: projectCount.value, on: onProjects.value },
+  { label: "Reels", icon: "i-lucide-clapperboard", to: slug.value ? workspaceHome(slug.value) : "/", count: projectCount.value, on: onProjects.value },
   // Sharing isn't built yet; the row is here so the menu matches the design.
   { label: "Shared with me", icon: "i-lucide-users", to: null, count: null, on: false },
   { label: "Connections", icon: "i-lucide-plug", to: slug.value ? workspaceConnections(slug.value) : "/settings", count: connectionCount.value, on: onConnections.value },
@@ -51,16 +51,16 @@ const steps = computed(() => {
 
   return [
     { done: connectionCount.value > 0, label: "Connect an agent", go: () => goTo(slug.value ? workspaceConnections(slug.value) : "/settings") },
-    { done: list.length > 0, label: "Create your first project", go: () => (createOpen.value = true) },
+    { done: list.length > 0, label: "Create your first reel", go: () => (createOpen.value = true) },
     {
       done: list.some((project) => project.unsent.count > 0 || project.round !== null),
       label: "Leave your first note",
-      go: () => first && goTo(workspaceProject(slug.value, first.id)),
+      go: () => first && goTo(workspaceReel(slug.value, first.id)),
     },
     {
       done: list.some((project) => project.round !== null),
       label: "Send your first notes",
-      go: () => first && goTo(workspaceProject(slug.value, first.id)),
+      go: () => first && goTo(workspaceReel(slug.value, first.id)),
     },
   ];
 });

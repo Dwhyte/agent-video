@@ -4,18 +4,18 @@ import { isWorkspaceSection, workspaceHome } from "#shared/workspacePaths";
 
 /**
  * Phone chrome (04 · 06): the floating menu · search pill on the left, the blue + on the right.
- * + opens the create overlay: the page dims nearly to black, New project and the two upload choices rise in one
+ * + opens the create overlay: the page dims nearly to black, New reel and the two upload choices rise in one
  * after another above the button, and + turns into ×. Each choice opens the system picker right
- * away (it has to happen inside the tap), then hands the files to New project.
+ * away (it has to happen inside the tap), then hands the files to New reel.
  */
 const route = useRoute();
 const { data: user } = useMe();
 const { menuOpen, createOpen, searchOpen, openNewProject, openNewProjectWith } = useAppChrome();
 
 const createItems = [
-  { kind: "new", label: "New project", detail: "Name it, add your video and assets", icon: "i-lucide-folder-plus" },
+  { kind: "new", label: "New reel", detail: "Name it, add your video and assets", icon: "i-lucide-folder-plus" },
   { kind: "files", label: "Upload files", detail: "Video, B-roll, images, sound", icon: "i-lucide-file" },
-  { kind: "folder", label: "Upload folder", detail: "Everything for one project at once", icon: "i-lucide-folder" },
+  { kind: "folder", label: "Upload folder", detail: "Your reel plus B-roll, images and sound", icon: "i-lucide-folder" },
 ] as const;
 
 // Mounted vs shown: the overlay mounts, then shows a frame later so it can animate in; on close
@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
         class="tray-fab fixed right-5 z-[80] flex size-16 items-center justify-center rounded-full bg-[#0011ff] text-white shadow-[0_12px_30px_rgba(0,17,255,0.35),0_4px_12px_rgba(0,0,0,0.5)] outline-none active:scale-95"
         :class="menuOpen || sheetUp ? 'pointer-events-none opacity-0' : ''"
         :inert="menuOpen || sheetUp || undefined"
-        :aria-label="createOpen ? 'Close' : 'New project'"
+        :aria-label="createOpen ? 'Close' : 'New reel'"
         :aria-expanded="createOpen"
         @click="toggleCreate"
       >
