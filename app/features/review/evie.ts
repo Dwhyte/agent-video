@@ -114,7 +114,7 @@ export function evieMessages(input: EvieInput): EvieMessage[] {
       : {
           id: "evie-reel",
           status: "waiting",
-          text: "There's no video in here yet. Add one from Assets and it becomes the reel.",
+          text: "There's no video in this reel, so there's nothing to review. Start a new reel with your video.",
         },
   );
 

@@ -14,7 +14,7 @@ const { menuOpen, createOpen, searchOpen, openNewProject, openNewProjectWith } =
 
 const createItems = [
   { kind: "new", label: "New reel", detail: "Name it, add your video and assets", icon: "i-lucide-folder-plus" },
-  { kind: "files", label: "Upload files", detail: "Video, B-roll, images, sound", icon: "i-lucide-file" },
+  { kind: "files", label: "Upload file", detail: "Your finished video", icon: "i-lucide-film" },
   { kind: "folder", label: "Upload folder", detail: "Your reel plus B-roll, images and sound", icon: "i-lucide-folder" },
 ] as const;
 
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div class="md:hidden">
-      <input ref="fileInput" type="file" class="hidden" multiple accept="video/*,image/*,audio/*" @change="onPicked('files', $event)" />
+      <input ref="fileInput" type="file" class="hidden" accept="video/*" @change="onPicked('files', $event)" />
       <input ref="folderInput" type="file" class="hidden" multiple webkitdirectory @change="onPicked('folder', $event)" />
 
       <template v-if="mounted">

@@ -123,13 +123,13 @@ it("tells you the reel landed when you left it while uploading", async () => {
   expect(mocks.push).toHaveBeenCalledTimes(1);
 });
 
-it("still opens the reel when the upload has no video", async () => {
-  mocks.upload.mockImplementation(completeUpload);
+it("won't make a reel without a video", async () => {
   const draft = startDraft(new File(["image"], "still.png", { type: "image/png" }));
 
-  await vi.waitFor(() => expect(draft.visible).toBe(false));
-  expect(mocks.setOriginal).not.toHaveBeenCalled();
-  expect(mocks.push).toHaveBeenCalledWith("/editing/reels/saved-project");
+  await vi.waitFor(() => expect(draft.uploadError).toBe("Add a video. It becomes the reel."));
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.push).not.toHaveBeenCalled();
+  expect(draft.uploadStarted).toBe(false);
 });
 
 it("makes the longest vertical video the reel and uploads it first", async () => {

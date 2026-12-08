@@ -29,6 +29,9 @@ import { formatTimestamp, probeVideo } from "~/lib/mediaPreview";
 import { useProjectDraftStore } from "~/stores/projectDraft";
 
 const folderLimitMessage = "You can add up to 1 folder per upload.";
+// Every reel is a video. Upload file takes one; a folder (or several dropped files) needs one in it.
+const noVideoMessage = "That folder has no video. Add one so it can be the reel.";
+const notVideoMessage = "Pick a video file. Add images and sound with Upload folder.";
 
 const { newProjectOpen, takePendingPick } = useAppChrome();
 const draft = useProjectDraftStore();
@@ -364,6 +367,13 @@ function acceptFolder(summary: FolderMediaSummary): void {
     return;
   }
 
+  if (summary.videos === 0) {
+    files.value = [];
+    folder.value = null;
+    fileError.value = noVideoMessage;
+    return;
+  }
+
   files.value = summary.files;
   folder.value = summary;
 
@@ -470,6 +480,10 @@ async function onUploadFolder(): Promise<void> {
   }
 }
 
+/**
+ * Upload file: one video, which replaces any earlier pick. Several files at once (a drop, or an
+ * iOS folder pick that arrives as plain files) are treated like a folder: any media, one video at least.
+ */
 function addFiles(incoming: File[]): void {
   folder.value = null;
 
@@ -479,44 +493,43 @@ function addFiles(incoming: File[]): void {
 
   fileError.value = null;
 
-  const remaining = MAX_UPLOAD_FILES - files.value.length;
-
-  if (remaining <= 0) {
+  if (incoming.length > MAX_UPLOAD_FILES) {
     fileError.value = `You can add up to ${MAX_UPLOAD_FILES} files per upload.`;
     return;
   }
 
-  const accepted: File[] = [];
+  const media = incoming.filter((file) => mediaKind(file) !== null);
+  const accepted = media.filter((file) => isUploadSizeAllowed(file.size));
 
-  for (const file of incoming.slice(0, remaining)) {
-    if (!isUploadSizeAllowed(file.size)) {
-      fileError.value = MAX_UPLOAD_BYTES_MESSAGE;
-      continue;
-    }
-
-    if (mediaKind(file) === null) {
-      continue;
-    }
-
-    accepted.push(file);
+  if (accepted.length < media.length) {
+    fileError.value = MAX_UPLOAD_BYTES_MESSAGE;
   }
 
-  if (incoming.length > remaining) {
-    fileError.value = `Only ${remaining} more file(s) can be added (max ${MAX_UPLOAD_FILES}).`;
-  }
-
-  if (accepted.length === 0) {
-    if (!fileError.value) {
-      fileError.value = "That selection has no video, image, or audio.";
-    }
+  if (!accepted.some((file) => mediaKind(file) === "video")) {
+    files.value = [];
+    fileError.value = fileError.value ?? (incoming.length === 1 ? notVideoMessage : noVideoMessage);
     return;
   }
 
-  files.value = [...files.value, ...accepted];
+  if (accepted.length > 1) {
+    const loose = !accepted.some((file) => file.webkitRelativePath.includes("/"));
+    const video = accepted.find((file) => mediaKind(file) === "video")?.name ?? "";
 
-  if (projectName.value === "" && files.value.length === 1) {
-    const name = files.value[0]?.name ?? "";
-    const dot = name.lastIndexOf(".");
+    // Dropped loose files: name the reel after its video, not "Folder".
+    if (loose && projectName.value === "" && video) {
+      const dot = video.lastIndexOf(".");
+      projectName.value = dot > 0 ? video.slice(0, dot) : video;
+    }
+
+    acceptFolder(summarizeFolder(loose && video ? projectName.value : folderNameFromFiles(accepted), accepted));
+    return;
+  }
+
+  files.value = accepted;
+  const name = accepted[0]?.name ?? "";
+  const dot = name.lastIndexOf(".");
+
+  if (projectName.value === "") {
     projectName.value = dot > 0 ? name.slice(0, dot) : name;
   }
 }
@@ -764,8 +777,7 @@ const modalUi = computed(() => ({
         ref="fileInputRef"
         type="file"
         class="hidden"
-        multiple
-        accept="video/*,image/*,audio/*"
+        accept="video/*"
         @change="onFilesSelected"
       />
       <input
@@ -791,7 +803,7 @@ const modalUi = computed(() => ({
         >
           <UButton
             type="button"
-            label="Upload files"
+            label="Upload file"
             icon="i-lucide-file"
             color="neutral"
             variant="ghost"

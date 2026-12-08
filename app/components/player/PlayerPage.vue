@@ -845,7 +845,20 @@ const missing = computed(() => isNotFoundError(error.value));
           @rename="startRename"
           @remove-reel="deleteReelOpen = true"
         />
-        <div class="flex min-h-0 w-full flex-1 justify-center px-10 pt-2 pb-10">
+        <div class="video-stage relative flex min-h-0 w-full flex-1 justify-center px-10 pt-2 pb-10">
+          <!-- One video uploading: it plays in the middle, its upload card sits in the left gutter. -->
+          <div v-if="uploadingHere && !showStage" class="side-stage pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center">
+            <PlayerUploadStage
+              class="pointer-events-auto"
+              :assets="upload.uploadQueue"
+              :current="upload.currentAsset"
+              :done="upload.doneCount"
+              :total="upload.uploadTotal"
+              :bytes="upload.bytes"
+              :failed="upload.failedCount"
+              @retry="upload.showTray()"
+            />
+          </div>
           <PlayerUploadStage
             v-if="showStage"
             :assets="upload.uploadQueue"
@@ -870,6 +883,7 @@ const missing = computed(() => isNotFoundError(error.value));
             @playing="isPlaying = $event"
           >
           </PlayerVideo>
+          <p v-else class="m-auto text-sm text-fg-4">No video in this reel.</p>
         </div>
       </section>
 
@@ -938,7 +952,7 @@ const missing = computed(() => isNotFoundError(error.value));
 
         <template #bottom>
           <div
-            v-if="!needsAgent"
+            v-if="!needsAgent && mediaReady"
             ref="chips"
             class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
             :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
@@ -1043,6 +1057,7 @@ const missing = computed(() => isNotFoundError(error.value));
           @playing="isPlaying = $event"
         >
         </PlayerVideo>
+        <p v-else class="flex size-full items-center justify-center bg-black text-sm text-white/60">No video in this reel.</p>
       </template>
 
       <template #bar>
@@ -1230,6 +1245,25 @@ const missing = computed(() => isNotFoundError(error.value));
 </template>
 
 <style>
+/*
+ * The video is 9:16 at the stage's height less its 48px of vertical padding, centred. The side
+ * card fills the gutter to its left; when that gutter gets too narrow it hides and the
+ * "Preview · uploading" tag on the video carries the progress alone.
+ */
+.video-stage {
+  container: stage / size;
+}
+
+.side-stage {
+  width: calc(50cqw - (100cqh - 48px) * 9 / 32);
+}
+
+@container stage (max-width: 860px) {
+  .side-stage {
+    display: none;
+  }
+}
+
 .chip-row {
   scrollbar-width: none;
   --fade-start: 0px;

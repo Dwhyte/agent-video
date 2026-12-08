@@ -49,6 +49,13 @@ describe("evieMessages", () => {
     expect(evieMessages({ ...base, agent: { name: "Claude" }, hasRounds: true })).toHaveLength(3);
   });
 
+  it("says there's nothing to review when an older reel has no video", () => {
+    const [, reelLine] = evieMessages({ ...base, files: [{ name: "a.png", mediaType: "image/png", sizeBytes: MB }], reelName: null });
+
+    expect(reelLine).toMatchObject({ status: "waiting" });
+    expect(reelLine?.text).toContain("Start a new reel with your video");
+  });
+
   it("says nothing before any file exists", () => {
     expect(evieMessages({ ...base, files: [], reelName: null })).toEqual([]);
   });

@@ -717,6 +717,12 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         return;
       }
 
+      // Every reel is a video; the form checks this too.
+      if (!reelAssetId.value) {
+        reopenAfterUploadFailure("Add a video. It becomes the reel.");
+        return;
+      }
+
       const pending = pendingFiles();
 
       if (pending.length === 0) {
