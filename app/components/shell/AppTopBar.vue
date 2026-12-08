@@ -9,7 +9,7 @@ import { homeStatus, useSeenResults } from "~/features/studio/homeStatus";
 import { useStudioProjects } from "~/features/studio/queries";
 import { menuDangerItem, menuUi } from "~/lib/menuUi";
 import { useProjectDraftStore } from "~/stores/projectDraft";
-import { workspaceConnections, workspaceHome, workspaceSettings } from "#shared/workspacePaths";
+import { workspaceConnections, workspaceHome, workspaceReel, workspaceSettings } from "#shared/workspacePaths";
 
 const props = defineProps<{
   topBar: Exclude<AppTopBar, { kind: "hidden" } | { kind: "player" }>;
@@ -32,6 +32,13 @@ const needsYou = computed(() =>
 );
 
 const uploading = computed(() => draft.visible && draft.uploadStarted && draft.phase !== "ready");
+
+/** Uploads button: back to the reel that's uploading; its player shows the progress. */
+function openUploading(): void {
+  if (draft.uploadingProjectId && slug.value) {
+    void navigateTo(workspaceReel(slug.value, draft.uploadingProjectId));
+  }
+}
 
 const accountItems = computed<DropdownMenuItem[][]>(() => [
   [
@@ -125,9 +132,9 @@ const icon =
     <button
       type="button"
       :class="icon"
-      :disabled="!draft.visible"
-      :aria-label="uploading ? `Uploads, ${draft.overallPercent}%` : 'Uploads'"
-      @click="draft.showTray()"
+      :disabled="!uploading || !draft.uploadingProjectId"
+      :aria-label="uploading ? `Uploading, ${draft.overallPercent}%. Open the reel` : 'Uploads'"
+      @click="openUploading"
     >
       <UIcon name="i-lucide-square-arrow-down" class="size-[18px]" />
       <span v-if="uploading" class="absolute top-[7px] right-[7px] size-[7px] rounded-full bg-link ring-2 ring-page" />

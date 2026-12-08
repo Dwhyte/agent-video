@@ -93,15 +93,32 @@ function draftMediaType(asset: { name: string; kind: string }): string {
   return asset.kind === "file" ? "application/octet-stream" : `${asset.kind}/*`;
 }
 
-const evieLocal = computed<EvieLocalUpload | null>(() =>
-  uploadingHere.value
-    ? {
-        files: upload.uploadQueue.map((asset) => ({ name: asset.name, mediaType: draftMediaType(asset), sizeBytes: asset.sizeBytes })),
-        reelName: upload.reelAsset?.kind === "video" ? upload.reelAsset.name : null,
-        done: false,
-      }
-    : null,
-);
+/**
+ * Evie's view of this tab's upload: names, kinds and sizes only. Progress events change every
+ * file's percent several times a second; returning the previous object when nothing Evie shows has
+ * changed keeps those from rebuilding the whole player model and thread on every tick.
+ */
+const evieLocal = computed<EvieLocalUpload | null>((previous) => {
+  if (!uploadingHere.value) {
+    return null;
+  }
+
+  const next: EvieLocalUpload = {
+    files: upload.uploadQueue.map((asset) => ({ name: asset.name, mediaType: draftMediaType(asset), sizeBytes: asset.sizeBytes })),
+    reelName: upload.reelAsset?.kind === "video" ? upload.reelAsset.name : null,
+    done: false,
+  };
+  const same =
+    previous &&
+    previous.reelName === next.reelName &&
+    previous.files.length === next.files.length &&
+    previous.files.every((file, index) => {
+      const other = next.files[index]!;
+      return file.name === other.name && file.sizeBytes === other.sizeBytes && file.mediaType === other.mediaType;
+    });
+
+  return same ? previous : next;
+});
 
 const model = computed(() => (review.value ? buildPlayer(review.value, evieLocal.value) : null));
 const homeTo = computed(() => workspaceHome(props.workspace));
@@ -856,7 +873,7 @@ const missing = computed(() => isNotFoundError(error.value));
               :total="upload.uploadTotal"
               :bytes="upload.bytes"
               :failed="upload.failedCount"
-              @retry="upload.showTray()"
+              @retry="upload.retryFailed()"
             />
           </div>
           <PlayerUploadStage
@@ -867,7 +884,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :total="upload.uploadTotal"
             :bytes="upload.bytes"
             :failed="upload.failedCount"
-            @retry="upload.showTray()"
+            @retry="upload.retryFailed()"
           />
           <PlayerVideo
             v-else-if="playing || uploadAsset || localPreview"
@@ -1005,7 +1022,6 @@ const missing = computed(() => isNotFoundError(error.value));
       v-else
       v-model:tab="panelTab"
       v-model:snap="phoneSnap"
-      :bottom-inset="upload.uploadingProjectId === props.projectId ? upload.trayHeight : 0"
       :queue-count="queue.length"
       :agent="model.agent"
       :sending="sending"
@@ -1039,7 +1055,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :total="upload.uploadTotal"
             :bytes="upload.bytes"
             :failed="upload.failedCount"
-            @retry="upload.showTray()"
+            @retry="upload.retryFailed()"
           />
         </div>
         <PlayerVideo

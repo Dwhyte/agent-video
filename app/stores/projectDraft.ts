@@ -37,6 +37,8 @@ export type DraftAsset = {
   kind: DraftAssetKind;
   previewUrl: string | null;
   pickerUrl: string | null;
+  /** Videos: the local file, so the upload strip can show its first frame before any poster exists. */
+  thumbUrl: string | null;
   durationSeconds: number | null;
   /** 0 until the file has been read (folder sources are read lazily). */
   sizeBytes: number;
@@ -220,6 +222,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     for (const asset of assets.value) {
       revokeUrl(asset.previewUrl);
       revokeUrl(asset.pickerUrl);
+      revokeUrl(asset.thumbUrl);
     }
   }
 
@@ -297,6 +300,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
       revokeUrl(asset.previewUrl);
       revokeUrl(asset.pickerUrl);
+      revokeUrl(asset.thumbUrl);
       resolvedFiles.delete(assetId);
     }
 
@@ -461,6 +465,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         }
 
         if (asset.kind === "video") {
+          patchAsset(asset.id, { thumbUrl: URL.createObjectURL(file) });
           posters.enqueue(asset.id, file);
         }
       } catch {
@@ -841,6 +846,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         kind: source.kind,
         previewUrl: null,
         pickerUrl: null,
+        thumbUrl: null,
         durationSeconds: null,
         sizeBytes: 0,
         percent: 0,
@@ -868,6 +874,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
           kind,
           previewUrl: null,
           pickerUrl: kind === "image" ? URL.createObjectURL(file) : null,
+          thumbUrl: kind === "video" ? URL.createObjectURL(file) : null,
           durationSeconds: null,
           sizeBytes: file.size,
           percent: 0,
@@ -944,6 +951,13 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       if (retryingAssetId.value === assetId) {
         retryingAssetId.value = null;
       }
+    }
+  }
+
+  /** Retry every failed file, one after another (retryAsset runs one at a time). */
+  async function retryFailed(): Promise<void> {
+    for (const asset of assets.value.filter((entry) => entry.failed && !isAssetCancelled(entry.id))) {
+      await retryAsset(asset.id);
     }
   }
 
@@ -1073,6 +1087,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     consumeResume,
     cancelAsset,
     retryAsset,
+    retryFailed,
     abandonUpload,
     showTray,
     hideTray,

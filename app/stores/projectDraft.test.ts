@@ -155,3 +155,20 @@ it("makes the longest vertical video the reel and uploads it first", async () =>
   const sent = mocks.upload.mock.calls[0]![0].files as { id: string }[];
   expect(sent[0]!.id).toBe(draft.reelAssetId);
 });
+
+it("counts bytes sent as progress comes in", async () => {
+  let report: (percent: number) => void = () => {};
+  let finish = () => {};
+  mocks.upload.mockImplementation(async ({ files, onFileProgress }: UploadCallbacks & { onFileProgress: (id: string, percent: number) => void }) => {
+    report = (percent) => onFileProgress(files[0]!.id, percent);
+    await new Promise<void>((resolve) => { finish = resolve; });
+  });
+  const draft = startDraft(new File([new Uint8Array(1000)], "clip.mp4"));
+
+  await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
+  expect(draft.bytes).toEqual({ sent: 0, total: 1000 });
+  report(40);
+  expect(draft.bytes.sent).toBe(400);
+  expect(draft.currentAsset?.percent).toBe(40);
+  finish();
+});

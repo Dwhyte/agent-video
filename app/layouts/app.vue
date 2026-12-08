@@ -5,14 +5,11 @@ import AppToaster from "~/components/AppToaster.vue";
 import AppTopBar from "~/components/shell/AppTopBar.vue";
 import MobileMenu from "~/components/shell/MobileMenu.vue";
 import MobileTray from "~/components/shell/MobileTray.vue";
-import UploadTrayDrawer from "~/components/shell/UploadTrayDrawer.vue";
 import StudioUploadProvider from "~/components/studio/StudioUploadProvider.vue";
-import { useProjectDraftStore } from "~/stores/projectDraft";
 
 useAppShell();
 
 const { topBar } = useAppChrome();
-const draft = useProjectDraftStore();
 
 const bar = computed(() => {
   const value = topBar.value;
@@ -36,7 +33,6 @@ const showTray = computed(() => topBar.value?.kind === "home");
       <MobileTray v-if="showTray" />
       <MobileMenu />
       <AppNewProject />
-      <UploadTrayDrawer v-if="draft.visible" />
       <AppNeedsYou />
     </div>
   </StudioUploadProvider>
