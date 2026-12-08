@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import type { DraftAsset } from "~/stores/projectDraft";
+import FadeArc from "~/components/FadeArc.vue";
 import { formatFileSize } from "~/lib/folderMedia";
+import type { DraftAsset } from "~/stores/projectDraft";
 
 /**
- * Where the video goes while a folder uploads. The strip runs newest-first: files ahead sit faint
- * on the left, the highlighted one holds the middle with a ring, and each one passed brightens and
- * slides off to the right as the row eases along. The sweep runs on its own clock from the start
- * (and jumps ahead whenever real progress is further), so it never looks frozen while the first
- * bytes are on their way. Title, bar and bytes are always the real numbers.
+ * Where the video goes while a folder uploads.
+ *
+ * Until the first thumbnails have actually loaded (and the reel is picked), the app spinner holds
+ * the spot, so the strip never shows empty cards. Then the strip fades in and loops: newest-first,
+ * the highlighted tile holds the middle with a ring, tiles to its right are bright, tiles to its
+ * left faint, and the row eases one tile to the right every step. Three copies of the row let it
+ * wrap seamlessly: after one lap it jumps back a copy with no transition, onto an identical frame.
+ * The strip is pacing only; the title, bar and bytes under it are the real numbers.
  */
 const props = defineProps<{
   /** In upload order: the reel first. */
@@ -17,6 +21,8 @@ const props = defineProps<{
   total: number;
   bytes: { sent: number; total: number };
   failed: number;
+  /** Files still being read and the reel picked: keep the spinner up. */
+  preparing?: boolean;
   /** Phone: smaller tiles on the black video box. */
   compact?: boolean;
 }>();
@@ -26,56 +32,64 @@ const emit = defineEmits<{ retry: [] }>();
 const tileW = computed(() => (props.compact ? 44 : 56));
 const tileH = computed(() => (props.compact ? 78 : 100));
 const GAP = 10;
+const STEP_MS = 1100;
+const SLIDE_MS = 600;
 
-// ---- The sweep --------------------------------------------------------------------------------
-const STEP_MS = 900;
-const tick = ref(0);
-let timer: ReturnType<typeof setInterval> | undefined;
-
-onMounted(() => {
-  timer = setInterval(() => {
-    if (tick.value < props.assets.length - 1) {
-      tick.value += 1;
-    }
-  }, STEP_MS);
-});
-onBeforeUnmount(() => clearInterval(timer));
-
-const percent = computed(() => (props.bytes.total > 0 ? Math.min(100, (props.bytes.sent / props.bytes.total) * 100) : 0));
-
-/** Position in upload order (0 = reel) the highlight sits on: clock, files landed or bytes sent, whichever is furthest. */
-const cursor = computed(() => {
-  const last = Math.max(0, props.assets.length - 1);
-  const real = props.current ? props.assets.findIndex((asset) => asset.id === props.current?.id) : last;
-  const byBytes = Math.floor((percent.value / 100) * props.assets.length);
-
-  return Math.min(last, Math.max(tick.value, real, byBytes));
+// Newest-first: files ahead come in from the left, passed ones leave to the right.
+const row = computed(() => [...props.assets].reverse());
+const count = computed(() => row.value.length);
+const loops = computed(() => count.value > 1);
+const strip = computed(() => {
+  const copies = loops.value ? [0, 1, 2] : [0];
+  return copies.flatMap((copy) => row.value.map((asset) => ({ key: `${copy}:${asset.id}`, asset })));
 });
 
-// Newest-first, so files ahead come in from the left and passed ones leave to the right.
-const tiles = computed(() => [...props.assets].reverse());
-const tileIndex = computed(() => tiles.value.length - 1 - cursor.value);
+// ---- The loop --------------------------------------------------------------------------------
+/** Index into `strip` of the highlighted tile. Starts on the reel at the end of the middle copy. */
+const pos = ref(0);
+const snapping = ref(false);
+const home = computed(() => (loops.value ? 2 * count.value - 1 : 0));
+let stepTimer: ReturnType<typeof setInterval> | undefined;
+let snapTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Keep the highlighted tile centred under the title.
-const offset = computed(() => tileIndex.value * (tileW.value + GAP) + tileW.value / 2);
+watch(home, (value) => (pos.value = value), { immediate: true });
 
-type TileState = "done" | "current" | "waiting" | "failed";
+function step(): void {
+  if (!loops.value || !ready.value) {
+    return;
+  }
 
-function stateOf(asset: DraftAsset, index: number): TileState {
-  if (asset.failed) return "failed";
-  const order = tiles.value.length - 1 - index;
-  if (order === cursor.value) return "current";
-  return asset.revealed || order < cursor.value ? "done" : "waiting";
+  pos.value -= 1;
+
+  // One lap done: the same frame sits a copy further right. Jump there once the slide finishes.
+  if (pos.value <= count.value - 1) {
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => {
+      snapping.value = true;
+      pos.value += count.value;
+      requestAnimationFrame(() => requestAnimationFrame(() => (snapping.value = false)));
+    }, SLIDE_MS + 20);
+  }
 }
 
-const title = computed(() => (props.total > 0 && props.done >= props.total ? "Finishing up" : `Uploading ${props.done} of ${props.total}`));
-
-const detail = computed(() => {
-  const size = props.bytes.total > 0 ? `${formatFileSize(props.bytes.sent)} of ${formatFileSize(props.bytes.total)}` : "";
-  return [props.current?.name, size].filter(Boolean).join(" · ");
+onMounted(() => {
+  stepTimer = setInterval(step, STEP_MS);
+});
+onBeforeUnmount(() => {
+  clearInterval(stepTimer);
+  clearTimeout(snapTimer);
 });
 
-// ---- Thumbnails: images and video posters, or the video file itself for its first frame -------
+const offset = computed(() => pos.value * (tileW.value + GAP) + tileW.value / 2);
+
+function stateOf(index: number, asset: DraftAsset): "done" | "current" | "waiting" | "failed" {
+  if (asset.failed) return "failed";
+  if (index === pos.value) return "current";
+  return index > pos.value ? "done" : "waiting";
+}
+
+// ---- Thumbnails --------------------------------------------------------------------------------
+const loaded = ref(new Set<string>());
 const broken = ref(new Set<string>());
 
 function thumb(asset: DraftAsset): { kind: "img" | "video"; src: string } | null {
@@ -90,16 +104,43 @@ function thumb(asset: DraftAsset): { kind: "img" | "video"; src: string } | null
   }
 
   if (asset.kind === "image") {
-    const src = asset.previewUrl ?? asset.pickerUrl;
+    const src = asset.thumbUrl ?? asset.previewUrl ?? asset.pickerUrl;
     return src ? { kind: "img", src } : null;
   }
 
   return null;
 }
 
+function markLoaded(id: string): void {
+  if (!loaded.value.has(id)) {
+    loaded.value = new Set([...loaded.value, id]);
+  }
+}
+
 function markBroken(id: string): void {
   broken.value = new Set([...broken.value, id]);
 }
+
+/** Nothing to wait for: shown, failed to decode, or a kind with no picture. */
+function settled(asset: DraftAsset): boolean {
+  return loaded.value.has(asset.id) || broken.value.has(asset.id) || (asset.kind !== "image" && asset.kind !== "video");
+}
+
+// The strip shows once the first few in upload order (the ones on screen first) have pictures,
+// or after a few seconds regardless, so a slow decode never blocks it.
+const GIVE_UP_MS = 6000;
+const waitedOut = ref(false);
+let giveUp: ReturnType<typeof setTimeout> | undefined;
+onMounted(() => (giveUp = setTimeout(() => (waitedOut.value = true), GIVE_UP_MS)));
+onBeforeUnmount(() => clearTimeout(giveUp));
+
+const ready = computed(() => {
+  if (props.preparing || props.assets.length === 0) {
+    return false;
+  }
+
+  return waitedOut.value || props.assets.slice(0, 6).every(settled);
+});
 
 function tag(asset: DraftAsset): string | null {
   if (asset.name.toLowerCase().endsWith(".gif")) return "GIF";
@@ -112,44 +153,79 @@ const icons: Record<DraftAsset["kind"], string> = {
   audio: "i-lucide-audio-lines",
   file: "i-lucide-file",
 };
+
+// ---- Real numbers ------------------------------------------------------------------------------
+const percent = computed(() => (props.bytes.total > 0 ? Math.min(100, (props.bytes.sent / props.bytes.total) * 100) : 0));
+
+const title = computed(() => {
+  if (!ready.value) return "Getting your files ready";
+  return props.total > 0 && props.done >= props.total ? "Finishing up" : `Uploading ${props.done} of ${props.total}`;
+});
+
+const detail = computed(() => {
+  const size = props.bytes.total > 0 ? `${formatFileSize(props.bytes.sent)} of ${formatFileSize(props.bytes.total)}` : "";
+  return [props.current?.name, size].filter(Boolean).join(" · ");
+});
 </script>
 
 <template>
   <div class="flex w-full flex-col items-center justify-center px-6" :class="compact ? 'gap-4' : 'gap-[22px]'" role="status" aria-live="polite">
-    <div class="stage-strip relative w-full max-w-[560px]" :style="{ height: `${tileH + 12}px` }" aria-hidden="true">
-      <div
-        class="stage-track absolute top-1.5 left-1/2 flex items-center"
-        :style="{ gap: `${GAP}px`, transform: `translateX(${-offset}px)` }"
-      >
+    <div class="relative w-full max-w-[560px]" :style="{ height: `${tileH + 12}px` }">
+      <!-- Until the first pictures are in: the app spinner, not empty cards. -->
+      <Transition name="stage-fade">
+        <span v-if="!ready" class="absolute inset-0 flex items-center justify-center" :class="compact ? 'text-white' : 'text-fg'">
+          <FadeArc class="size-9" />
+        </span>
+      </Transition>
+
+      <div class="stage-strip absolute inset-0 transition-opacity duration-500" :class="ready ? 'opacity-100' : 'opacity-0'" aria-hidden="true">
         <div
-          v-for="(asset, index) in tiles"
-          :key="asset.id"
-          class="stage-tile relative shrink-0 overflow-hidden rounded-chrome bg-subtle"
-          :class="`is-${stateOf(asset, index)}`"
-          :style="{ width: `${tileW}px`, height: `${tileH}px` }"
+          class="stage-track absolute top-1.5 left-1/2 flex items-center"
+          :class="{ 'no-slide': snapping }"
+          :style="{ gap: `${GAP}px`, transform: `translateX(${-offset}px)` }"
         >
-          <template v-if="thumb(asset)">
-            <video
-              v-if="thumb(asset)!.kind === 'video'"
-              :src="thumb(asset)!.src"
-              muted
-              playsinline
-              preload="metadata"
-              class="size-full object-cover"
-              @error="markBroken(asset.id)"
-            />
-            <img v-else :src="thumb(asset)!.src" alt="" class="size-full object-cover" draggable="false" @error="markBroken(asset.id)" />
-          </template>
-          <span v-else class="flex size-full items-center justify-center text-fg-4">
-            <UIcon :name="icons[asset.kind]" class="size-4" />
-          </span>
-          <span
-            v-if="tag(asset)"
-            class="absolute bottom-1 left-1 rounded-[4px] bg-black/70 px-1 text-[9.5px] leading-[14px] font-bold text-white"
-          >{{ tag(asset) }}</span>
-          <span v-if="asset.failed" class="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
-            <UIcon name="i-lucide-triangle-alert" class="size-4" />
-          </span>
+          <div
+            v-for="(tile, index) in strip"
+            :key="tile.key"
+            class="stage-tile relative shrink-0 overflow-hidden rounded-chrome bg-subtle"
+            :class="[`is-${stateOf(index, tile.asset)}`, { 'no-slide': snapping }]"
+            :style="{ width: `${tileW}px`, height: `${tileH}px` }"
+          >
+            <template v-if="thumb(tile.asset)">
+              <video
+                v-if="thumb(tile.asset)!.kind === 'video'"
+                :src="thumb(tile.asset)!.src"
+                muted
+                playsinline
+                preload="metadata"
+                class="stage-pic size-full object-cover"
+                :class="{ 'is-in': loaded.has(tile.asset.id) }"
+                @loadeddata="markLoaded(tile.asset.id)"
+                @error="markBroken(tile.asset.id)"
+              />
+              <img
+                v-else
+                :src="thumb(tile.asset)!.src"
+                alt=""
+                decoding="async"
+                class="stage-pic size-full object-cover"
+                :class="{ 'is-in': loaded.has(tile.asset.id) }"
+                draggable="false"
+                @load="markLoaded(tile.asset.id)"
+                @error="markBroken(tile.asset.id)"
+              />
+            </template>
+            <span v-else class="flex size-full items-center justify-center text-fg-4">
+              <UIcon :name="icons[tile.asset.kind]" class="size-4" />
+            </span>
+            <span
+              v-if="tag(tile.asset)"
+              class="absolute bottom-1 left-1 rounded-[4px] bg-black/70 px-1 text-[9.5px] leading-[14px] font-bold text-white"
+            >{{ tag(tile.asset) }}</span>
+            <span v-if="tile.asset.failed" class="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+              <UIcon name="i-lucide-triangle-alert" class="size-4" />
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -165,10 +241,10 @@ const icons: Record<DraftAsset["kind"], string> = {
         aria-valuemin="0"
         aria-valuemax="100"
       >
-        <div v-if="bytes.sent === 0" class="stage-wait h-full w-1/4 rounded-[2px]" :class="compact ? 'bg-white/60' : 'bg-fg-3'" />
+        <div v-if="bytes.sent === 0 || !ready" class="stage-wait h-full w-1/4 rounded-[2px]" :class="compact ? 'bg-white/60' : 'bg-fg-3'" />
         <div v-else class="h-full rounded-[2px] transition-[width] duration-200" :class="compact ? 'bg-white' : 'bg-fg'" :style="{ width: `${percent}%` }" />
       </div>
-      <p v-if="detail" class="max-w-full truncate text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">{{ detail }}</p>
+      <p v-if="detail && ready" class="max-w-full truncate text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">{{ detail }}</p>
       <button
         v-if="failed > 0"
         type="button"
@@ -191,6 +267,30 @@ const icons: Record<DraftAsset["kind"], string> = {
 
 .stage-track {
   transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The wrap jump: same frame, so no transition. */
+.stage-track.no-slide,
+.stage-tile.no-slide {
+  transition: none;
+}
+
+/* Each picture fades in as it decodes, over the card colour. */
+.stage-pic {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.stage-pic.is-in {
+  opacity: 1;
+}
+
+.stage-fade-leave-active {
+  transition: opacity 300ms ease;
+}
+
+.stage-fade-leave-to {
+  opacity: 0;
 }
 
 .stage-tile {

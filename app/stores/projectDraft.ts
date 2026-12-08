@@ -14,6 +14,7 @@ import {
 import {
   captureVideoPoster,
   decodeObjectUrl,
+  imageThumbnail,
   probeVideo,
 } from "~/lib/mediaPreview";
 import { pickReel } from "~/lib/pickReel";
@@ -37,7 +38,10 @@ export type DraftAsset = {
   kind: DraftAssetKind;
   previewUrl: string | null;
   pickerUrl: string | null;
-  /** Videos: the local file, so the upload strip can show its first frame before any poster exists. */
+  /**
+   * For the upload strip. Images: a small JPEG made at tile size. Videos: the local file, so the
+   * strip can show a first frame before the poster (pickerUrl) is ready.
+   */
   thumbUrl: string | null;
   durationSeconds: number | null;
   /** 0 until the file has been read (folder sources are read lazily). */
@@ -90,6 +94,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   const uploadingProjectId = ref<string | null>(null);
   const retryReady = ref(false);
   const retryingAssetId = ref<string | null>(null);
+  /** Between Upload and the reel being picked (files read, videos probed): the strip waits on a spinner. */
+  const preparing = ref(false);
   /**
    * The reel's local file, so the player can show it while it uploads and until the server's
    * preview is ready. Outlives clear(); the player releases it.
@@ -381,6 +387,44 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     patchAsset(assetId, { pickerUrl: posterUrl });
   }
 
+  /** Small tile thumbnails for images, three at a time, newest request first in line. */
+  const thumbQueue: string[] = [];
+  let thumbsRunning = 0;
+
+  function queueImageThumb(assetId: string, generation: number): void {
+    thumbQueue.push(assetId);
+    pumpThumbs(generation);
+  }
+
+  function pumpThumbs(generation: number): void {
+    while (thumbsRunning < 3 && thumbQueue.length > 0) {
+      const assetId = thumbQueue.shift()!;
+      const file = fileForAsset(assetId);
+
+      if (!file || generation !== uploadGeneration) {
+        continue;
+      }
+
+      thumbsRunning += 1;
+      void imageThumbnail(file)
+        .then((url) => {
+          const current = assets.value.find((entry) => entry.id === assetId);
+
+          if (!url || generation !== uploadGeneration || !current) {
+            revokeUrl(url);
+            return;
+          }
+
+          revokeUrl(current.thumbUrl);
+          patchAsset(assetId, { thumbUrl: url });
+        })
+        .finally(() => {
+          thumbsRunning -= 1;
+          pumpThumbs(generation);
+        });
+    }
+  }
+
   function queuePosters(generation: number): {
     enqueue: (assetId: string, file: File) => void;
     finish: () => Promise<void>;
@@ -394,7 +438,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     });
 
     const pump = (): void => {
-      while (running < 2 && pending.length > 0) {
+      while (running < 3 && pending.length > 0) {
         const task = pending.shift();
 
         if (!task) {
@@ -462,6 +506,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
         if (asset.kind === "image") {
           patchAsset(asset.id, { pickerUrl: URL.createObjectURL(file) });
+          queueImageThumb(asset.id, generation);
         }
 
         if (asset.kind === "video") {
@@ -476,7 +521,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
   async function loadPosters(assetIds: string[], generation: number): Promise<void> {
     const pending = [...assetIds];
-    const workerCount = Math.min(2, pending.length);
+    const workerCount = Math.min(3, pending.length);
 
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
@@ -699,6 +744,29 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     reelAssetId.value = pickReel(probed)?.id ?? videos[0]?.id ?? null;
   }
 
+  /** Undo a reel made for an upload that can't go ahead, and put the form back up. */
+  async function abandonCreatedReel(message: string): Promise<void> {
+    const reelId = target?.reelId;
+    target = null;
+    uploadingProjectId.value = null;
+
+    if (reelId) {
+      await $trpc.review.trashReel.mutate({ reelId }).catch(() => undefined);
+    }
+
+    if (uploadDestination && router.currentRoute.value.path === uploadDestination) {
+      await router.replace(workspaceHome(workspaceSlug)).catch(() => undefined);
+    }
+
+    uploadDestination = null;
+    void queryCache.invalidateQueries({ key: STUDIO_KEYS.projects() });
+    reopenAfterUploadFailure(message);
+  }
+
+  /**
+   * Upload goes straight to the reel: make it, open it, then read the files, pick the reel video
+   * and send everything while the player shows the strip.
+   */
   async function startUpload(): Promise<void> {
     if (uploadStarted.value) {
       return;
@@ -706,41 +774,16 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
     uploadStarted.value = true;
     phase.value = "upload";
+    preparing.value = true;
     uploadError.value = null;
     const generation = uploadGeneration;
 
     try {
-      await fileRead;
-
-      if (generation !== uploadGeneration) {
-        return;
-      }
-
-      await chooseReel(generation);
-
-      if (generation !== uploadGeneration) {
-        return;
-      }
-
-      // Every reel is a video; the form checks this too.
-      if (!reelAssetId.value) {
-        reopenAfterUploadFailure("Add a video. It becomes the reel.");
-        return;
-      }
-
-      const pending = pendingFiles();
-
-      if (pending.length === 0) {
-        reopenAfterUploadFailure("Add at least one file.");
-        return;
-      }
-
       const trimmedName = name.value.trim();
-      const reelFile = reelAssetId.value ? fileForAsset(reelAssetId.value) : null;
       const created = await $trpc.studio.createLibraryReel.mutate({
         name: trimmedName !== "" ? trimmedName : "Untitled",
         brief: brief.value.trim() === "" ? null : brief.value.trim(),
-        filename: reelFile?.name ?? pending[0]?.file.name ?? trimmedName,
+        filename: assets.value.find((asset) => asset.kind === "video")?.name ?? assets.value[0]?.name ?? trimmedName,
         agentConnectionId: agentConnectionId.value,
       });
 
@@ -757,12 +800,6 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
         reelId: created.reelId,
         reelSlug: created.reelSlug,
       };
-
-      if (reelFile && reelAsset.value?.kind === "video") {
-        revokeUrl(reelPreview.value?.url ?? null);
-        reelPreview.value = { projectId: created.projectId, url: URL.createObjectURL(reelFile) };
-      }
-
       uploadingProjectId.value = created.projectId;
       uploadDestination = workspaceReel(workspaceSlug, created.projectId);
       void queryCache.invalidateQueries({ key: STUDIO_KEYS.projects() });
@@ -770,6 +807,40 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
       if (generation !== uploadGeneration) {
         return;
+      }
+
+      await fileRead;
+
+      if (generation !== uploadGeneration) {
+        return;
+      }
+
+      await chooseReel(generation);
+
+      if (generation !== uploadGeneration) {
+        return;
+      }
+
+      preparing.value = false;
+
+      // Every reel is a video; the form checks this too.
+      if (!reelAssetId.value) {
+        await abandonCreatedReel("Add a video. It becomes the reel.");
+        return;
+      }
+
+      const pending = pendingFiles();
+
+      if (pending.length === 0) {
+        await abandonCreatedReel("Add at least one file.");
+        return;
+      }
+
+      const reelFile = fileForAsset(reelAssetId.value);
+
+      if (reelFile && reelAsset.value?.kind === "video") {
+        revokeUrl(reelPreview.value?.url ?? null);
+        reelPreview.value = { projectId: created.projectId, url: URL.createObjectURL(reelFile) };
       }
 
       await runUpload(pending, generation);
@@ -780,6 +851,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
 
       await settleTray();
     } catch (error: unknown) {
+      preparing.value = false;
+
       if (generation !== uploadGeneration) {
         return;
       }
@@ -827,6 +900,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     folder.value = input.folder;
     uploadError.value = null;
     uploadStarted.value = false;
+    preparing.value = false;
+    thumbQueue.length = 0;
     retryReady.value = false;
     retryingAssetId.value = null;
     trayOpen.value = false;
@@ -884,6 +959,13 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       });
       syncFiles();
       fileRead = Promise.resolve();
+
+      for (const asset of assets.value) {
+        if (asset.kind === "image") {
+          queueImageThumb(asset.id, uploadGeneration);
+        }
+      }
+
       const videoIds = assets.value
         .filter((asset) => asset.kind === "video")
         .map((asset) => asset.id);
@@ -1038,6 +1120,8 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     resumeModal.value = false;
     uploadError.value = null;
     uploadStarted.value = false;
+    preparing.value = false;
+    thumbQueue.length = 0;
     retryReady.value = false;
     retryingAssetId.value = null;
     snackbar.hideSnackbar();
@@ -1061,6 +1145,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     resumeModal,
     uploadError,
     uploadStarted,
+    preparing,
     uploadingProjectId,
     retryReady,
     retryingAssetId,

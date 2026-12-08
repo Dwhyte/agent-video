@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   notify: vi.fn(),
   probe: vi.fn(),
+  trash: vi.fn(),
+  replace: vi.fn(),
 }));
 
 vi.mock("@pinia/colada", () => ({ useQueryCache: () => ({ invalidateQueries: vi.fn() }) }));
@@ -19,7 +21,7 @@ vi.mock("~/features/review/queries", () => ({ REVIEW_KEYS: { project: (id: strin
 vi.mock("~/features/studio/queries", () => ({ STUDIO_KEYS: { projects: () => ["projects"] } }));
 vi.mock("~/lib/directUpload", () => ({ UploadCancelledError: class extends Error {} }));
 vi.mock("~/lib/folderMedia", () => ({ mediaKind: (file: File) => file.type === "image/png" ? "image" : "video" }));
-vi.mock("~/lib/mediaPreview", () => ({ captureVideoPoster: async () => null, decodeObjectUrl: async () => true, probeVideo: mocks.probe }));
+vi.mock("~/lib/mediaPreview", () => ({ captureVideoPoster: async () => null, decodeObjectUrl: async () => true, imageThumbnail: async () => null, probeVideo: mocks.probe }));
 vi.mock("~/lib/pickReel", async () => import("../lib/pickReel"));
 vi.mock("~/lib/studioRawUpload", () => ({
   abortStudioUploadFile: vi.fn(),
@@ -43,10 +45,14 @@ beforeEach(() => {
   vi.stubGlobal("ref", ref);
   vi.stubGlobal("computed", computed);
   vi.stubGlobal("nextTick", nextTick);
-  vi.stubGlobal("useRouter", () => ({ currentRoute: route, push: mocks.push }));
+  mocks.replace.mockImplementation(async (path: string) => {
+    route.value = { ...route.value, path };
+  });
+  mocks.trash.mockResolvedValue(undefined);
+  vi.stubGlobal("useRouter", () => ({ currentRoute: route, push: mocks.push, replace: mocks.replace }));
   vi.stubGlobal("useNuxtApp", () => ({ $trpc: {
     studio: { createLibraryReel: { mutate: mocks.create } },
-    review: { setOriginal: { mutate: mocks.setOriginal }, setCover: { mutate: mocks.setCover } },
+    review: { setOriginal: { mutate: mocks.setOriginal }, setCover: { mutate: mocks.setCover }, trashReel: { mutate: mocks.trash } },
   } }));
   mocks.setOriginal.mockResolvedValue(undefined);
   mocks.setCover.mockResolvedValue(undefined);
@@ -123,13 +129,16 @@ it("tells you the reel landed when you left it while uploading", async () => {
   expect(mocks.push).toHaveBeenCalledTimes(1);
 });
 
-it("won't make a reel without a video", async () => {
+it("opens the reel before the files are read, and backs out if there's no video", async () => {
   const draft = startDraft(new File(["image"], "still.png", { type: "image/png" }));
 
   await vi.waitFor(() => expect(draft.uploadError).toBe("Add a video. It becomes the reel."));
-  expect(mocks.create).not.toHaveBeenCalled();
-  expect(mocks.push).not.toHaveBeenCalled();
+  expect(mocks.push).toHaveBeenCalledWith("/editing/reels/saved-project");
+  expect(mocks.trash).toHaveBeenCalledWith({ reelId: "reel-id" });
+  expect(route.value.path).toBe("/editing/home");
+  expect(mocks.upload).not.toHaveBeenCalled();
   expect(draft.uploadStarted).toBe(false);
+  expect(draft.uploadingProjectId).toBeNull();
 });
 
 it("makes the longest vertical video the reel and uploads it first", async () => {
@@ -151,7 +160,6 @@ it("makes the longest vertical video the reel and uploads it first", async () =>
 
   await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
   expect(draft.reelAsset?.name).toBe("tall-long.mp4");
-  expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ filename: "tall-long.mp4" }));
   const sent = mocks.upload.mock.calls[0]![0].files as { id: string }[];
   expect(sent[0]!.id).toBe(draft.reelAssetId);
 });

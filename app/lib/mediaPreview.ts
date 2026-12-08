@@ -98,6 +98,30 @@ export async function probeVideo(file: File, timeoutMs = 8000): Promise<VideoPro
   });
 }
 
+/**
+ * A small JPEG of an image for upload-strip tiles, decoded off the main thread at tile size
+ * (220px tall covers a 2x 56×100 tile). GIFs give their first frame. Null when the browser can't
+ * decode the format (HEIC in Chrome, for one); callers fall back to the full file.
+ */
+export async function imageThumbnail(file: File, height = 220): Promise<string | null> {
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") {
+    return null;
+  }
+
+  try {
+    const bitmap = await createImageBitmap(file, { resizeHeight: height, resizeQuality: "medium" });
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    return blob ? URL.createObjectURL(blob) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function captureVideoPoster(file: File): Promise<string | null> {
   if (mediaKind(file) !== "video" || typeof document === "undefined") {
     return null;

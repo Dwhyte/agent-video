@@ -873,6 +873,7 @@ const missing = computed(() => isNotFoundError(error.value));
               :total="upload.uploadTotal"
               :bytes="upload.bytes"
               :failed="upload.failedCount"
+              :preparing="upload.preparing"
               @retry="upload.retryFailed()"
             />
           </div>
@@ -884,6 +885,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :total="upload.uploadTotal"
             :bytes="upload.bytes"
             :failed="upload.failedCount"
+            :preparing="upload.preparing"
             @retry="upload.retryFailed()"
           />
           <PlayerVideo
@@ -1055,6 +1057,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :total="upload.uploadTotal"
             :bytes="upload.bytes"
             :failed="upload.failedCount"
+            :preparing="upload.preparing"
             @retry="upload.retryFailed()"
           />
         </div>
