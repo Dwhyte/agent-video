@@ -25,7 +25,8 @@ const base =
 </script>
 
 <template>
-  <div class="flex h-[60px] shrink-0 items-center gap-2 border-b border-hairline ps-3 pe-3">
+  <!-- Same height as the header over the video (PlayerHeader, 68px), so both rows of buttons share a centre line. -->
+  <div class="flex h-[68px] shrink-0 items-center gap-2 border-b border-hairline ps-3 pe-3">
     <button
       type="button"
       aria-label="Hide panel"

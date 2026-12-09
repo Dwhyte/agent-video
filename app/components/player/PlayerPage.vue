@@ -258,13 +258,18 @@ const currentTime = ref(0);
 const mediaDuration = ref(0);
 // Notes need a saved version and a loaded picture (the local preview counts). The first send
 // needs an agent, so until one is picked Evie's question above is the next step.
-const mediaReady = computed(() => Boolean(playing.value) && Boolean(videoSrc.value) && mediaDuration.value > 0);
-const composerDisabled = computed(() => !mediaReady.value || needsAgent.value || reelPickerOpen.value || reelUploadStuck.value);
+/**
+ * Notes lock only when there's genuinely no reel to note on: nothing saved yet, several videos and
+ * none picked, or the only video didn't upload (plus no agent for the first send). Loading the
+ * page, the video still buffering or still being processed don't lock it, so coming back to a
+ * reel that's set up never flashes the locked state.
+ */
+const noReel = computed(() => Boolean(review.value) && !playing.value);
+const composerDisabled = computed(() => noReel.value || needsAgent.value || reelPickerOpen.value || reelUploadStuck.value);
 const composerHint = computed(() => {
   if (reelUploadStuck.value) return "Retry your video to leave notes";
   if (reelPickerOpen.value) return "Pick your reel to leave notes";
   if (needsAgent.value) return model.value?.connections.length ? "Pick who cuts it to leave notes" : "Connect an agent to leave notes";
-  if (!usesLocal.value && playing.value?.preparing) return "Notes open when your reel is ready";
   return undefined;
 });
 
@@ -1087,7 +1092,7 @@ const missing = computed(() => isNotFoundError(error.value));
 
         <template #bottom>
           <div
-            v-if="!needsAgent && mediaReady"
+            v-if="!composerDisabled"
             ref="chips"
             class="chip-row -mx-1 flex gap-1.5 overflow-x-auto px-1"
             :class="{ 'chip-fade-end': chipFade.end, 'chip-fade-start': chipFade.start }"
