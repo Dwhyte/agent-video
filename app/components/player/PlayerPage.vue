@@ -261,9 +261,9 @@ const mediaDuration = ref(0);
 const mediaReady = computed(() => Boolean(playing.value) && Boolean(videoSrc.value) && mediaDuration.value > 0);
 const composerDisabled = computed(() => !mediaReady.value || needsAgent.value || reelPickerOpen.value || reelUploadStuck.value);
 const composerHint = computed(() => {
-  if (reelUploadStuck.value) return "Your video didn't finish. Retry it to keep going";
-  if (reelPickerOpen.value) return "Pick your reel to keep going";
-  if (needsAgent.value) return model.value?.connections.length ? "Pick an option above to keep going" : "Connect an agent to keep going";
+  if (reelUploadStuck.value) return "Retry your video to leave notes";
+  if (reelPickerOpen.value) return "Pick your reel to leave notes";
+  if (needsAgent.value) return model.value?.connections.length ? "Pick who cuts it to leave notes" : "Connect an agent to leave notes";
   if (!usesLocal.value && playing.value?.preparing) return "Notes open when your reel is ready";
   return undefined;
 });
@@ -889,26 +889,14 @@ async function removeAsset(takeId: string): Promise<void> {
 }
 
 // ---- Rename and delete the reel -------------------------------------------------------------
-const renameOpen = ref(false);
-const renameValue = ref("");
-
-function startRename(): void {
-  renameValue.value = model.value?.name ?? "";
-  renameOpen.value = true;
-}
-
-async function saveRename(): Promise<void> {
-  const name = renameValue.value.trim();
-
-  if (!name || renameReel.isLoading.value) {
-    return;
-  }
-
+/** The header edits the name in place; this saves it. */
+async function saveName(name: string): Promise<boolean> {
   try {
     await renameReel.mutateAsync({ projectId: props.projectId, name });
-    renameOpen.value = false;
+    return true;
   } catch (caught) {
     fail(caught, "Couldn't rename the reel.");
+    return false;
   }
 }
 
@@ -961,7 +949,7 @@ const missing = computed(() => isNotFoundError(error.value));
           @copy="copyForAgent"
           @info="openPanel('info')"
           @remove="trashTarget = playing"
-          @rename="startRename"
+          :rename="saveName"
           @remove-reel="deleteReelOpen = true"
         />
         <div class="video-stage relative flex min-h-0 w-full flex-1 justify-center px-10 pt-2 pb-10">
@@ -1372,36 +1360,6 @@ const missing = computed(() => isNotFoundError(error.value));
       :pending="deleteReel.isLoading.value"
       @confirm="confirmDeleteReel"
     />
-
-    <UModal
-      v-if="model"
-      v-model:open="renameOpen"
-      title="Rename reel"
-      :ui="{
-        content: 'w-[min(420px,calc(100vw-2rem))] rounded-[16px] bg-menu p-3.5 shadow-[inset_0_0_0_1px_var(--av-menu-ring)] ring-0 divide-y-0',
-        header: 'min-h-0 border-0 p-0 pb-2.5',
-        title: 'text-[15px] font-semibold text-fg',
-        body: 'p-0 sm:p-0',
-        footer: 'justify-end gap-2 border-0 p-0 pt-3',
-      }"
-    >
-      <template #body>
-        <form @submit.prevent="saveRename">
-          <input
-            v-model="renameValue"
-            type="text"
-            maxlength="255"
-            aria-label="Reel name"
-            class="h-[38px] w-full rounded-cover bg-subtle px-3 text-sm text-fg outline-none focus:shadow-[inset_0_0_0_1px_var(--av-link)]"
-            autofocus
-          />
-        </form>
-      </template>
-      <template #footer>
-        <UButton color="neutral" variant="ghost" class="h-9 rounded-chrome px-3.5 text-[13px]" @click="renameOpen = false">Cancel</UButton>
-        <UButton color="primary" class="h-9 rounded-chrome px-4 text-[13px] font-semibold" :loading="renameReel.isLoading.value" :disabled="!renameValue.trim()" @click="saveRename">Save</UButton>
-      </template>
-    </UModal>
 
     <PlayerTrashDialog
       v-if="model"

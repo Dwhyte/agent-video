@@ -14,6 +14,8 @@ const props = defineProps<{
   panelHidden: boolean;
   noteCount: number;
   downloading: boolean;
+  /** Save a new name; resolves false when it didn't save (the old name comes back). */
+  rename: (name: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -25,11 +27,60 @@ const emit = defineEmits<{
   copy: [];
   info: [];
   remove: [];
-  rename: [];
   removeReel: [];
 }>();
 
 const versionsOpen = ref(false);
+
+// ---- The name, edited in place -------------------------------------------------------------
+// Hover shows a box around it; click (or Rename reel in ⋮) turns it into a field the same size.
+// Enter or clicking away saves, Esc puts it back. The new name shows straight away while it saves.
+const editing = ref(false);
+const draftName = ref("");
+const savingName = ref<string | null>(null);
+const field = ref<HTMLInputElement | null>(null);
+const shownName = computed(() => savingName.value ?? props.projectName);
+
+function startEditing(): void {
+  draftName.value = shownName.value;
+  editing.value = true;
+  nextTick(() => {
+    field.value?.focus();
+    field.value?.select();
+  });
+}
+
+function cancelEditing(): void {
+  editing.value = false;
+}
+
+async function commitName(): Promise<void> {
+  if (!editing.value) {
+    return;
+  }
+
+  editing.value = false;
+  const name = draftName.value.trim();
+
+  if (!name || name === shownName.value) {
+    return;
+  }
+
+  savingName.value = name;
+  const saved = await props.rename(name);
+
+  if (!saved) {
+    savingName.value = null;
+  }
+}
+
+// The saved name arrived (or another tab renamed it): show the real one.
+watch(
+  () => props.projectName,
+  () => {
+    savingName.value = null;
+  },
+);
 
 function pick(takeId: string): void {
   versionsOpen.value = false;
@@ -52,7 +103,8 @@ const moreItems = computed<DropdownMenuItem[][]>(() => [
         ],
       ]
     : []),
-  [{ label: "Rename reel", icon: "i-lucide-pencil", onSelect: () => emit("rename") }],
+  // The menu hands focus back to ⋮ as it closes; start editing once it has.
+  [{ label: "Rename reel", icon: "i-lucide-pencil", onSelect: () => window.setTimeout(startEditing, 60) }],
   [
     ...(props.playing && !props.playing.isOriginal
       ? [
@@ -88,16 +140,40 @@ const square =
     >
       <UIcon name="i-lucide-arrow-left" class="size-[18px]" />
     </NuxtLink>
-    <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-[13px]">
+    <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-0.5 text-[13px]">
+      <!-- The field sizes itself to the text: an invisible copy sets the width under it. -->
+      <span v-if="editing" class="relative inline-grid h-[30px] min-w-[60px] max-w-[min(420px,40vw)] items-center">
+        <span class="invisible col-start-1 row-start-1 truncate px-2 font-semibold whitespace-pre" aria-hidden="true">{{ draftName || " " }}</span>
+        <input
+          ref="field"
+          v-model="draftName"
+          type="text"
+          maxlength="255"
+          aria-label="Reel name"
+          class="col-start-1 row-start-1 h-[30px] w-full min-w-0 rounded-chrome bg-subtle px-2 font-semibold text-fg shadow-[inset_0_0_0_1px_var(--av-line-2)] outline-none"
+          @keydown.enter.prevent="commitName"
+          @keydown.esc.prevent="cancelEditing"
+          @blur="commitName"
+        />
+      </span>
+      <button
+        v-else
+        type="button"
+        class="flex h-[30px] min-w-0 items-center rounded-chrome px-2 font-semibold text-fg outline-none transition-shadow hover:shadow-[inset_0_0_0_1px_var(--av-line-2)] focus-visible:ring-2 focus-visible:ring-[#0011ff]/40"
+        :title="`Rename ${shownName}`"
+        :aria-label="`${shownName}. Rename reel`"
+        @click="startEditing"
+      >
+        <span class="truncate">{{ shownName }}</span>
+      </button>
       <UPopover v-model:open="versionsOpen" :content="{ align: 'start', sideOffset: 6 }" :ui="{ content: menuUi.content + ' w-[290px] p-1.5' }">
         <button
           type="button"
-          class="flex h-[30px] min-w-0 items-center gap-1 rounded-chrome px-2 outline-none transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-[#0011ff]/40 data-[state=open]:bg-subtle"
-          :aria-label="`${projectName}, ${playing?.label ?? ''}. Switch version`"
+          class="flex h-[30px] shrink-0 items-center gap-1 rounded-chrome px-2 text-fg-4 outline-none transition-colors hover:bg-raised hover:text-fg-3 focus-visible:ring-2 focus-visible:ring-[#0011ff]/40 data-[state=open]:bg-subtle data-[state=open]:text-fg-3"
+          :aria-label="`${playing?.label ?? 'Original'}. Switch version`"
         >
-          <span class="truncate font-semibold text-fg">{{ projectName }}</span>
-          <span class="shrink-0 text-fg-4">· {{ playing?.label ?? "Original" }}</span>
-          <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0 text-fg-4" />
+          <span>· {{ playing?.label ?? "Original" }}</span>
+          <UIcon name="i-lucide-chevron-down" class="size-3.5" />
         </button>
         <template #content>
           <div class="flex flex-col" role="listbox" aria-label="Versions">

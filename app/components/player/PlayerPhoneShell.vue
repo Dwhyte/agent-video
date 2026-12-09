@@ -344,6 +344,22 @@ const tabs = computed(() => [
   { id: "info" as const, label: "Info" },
 ]);
 
+// Both tab rows scroll sideways when the names don't fit, fading at the edge with more to see.
+// touch-pan-x lets the row scroll while an up/down drag still moves the sheet.
+const barTabs = ref<HTMLElement | null>(null);
+const sheetTabs = ref<HTMLElement | null>(null);
+const barFade = useScrollFade(barTabs);
+const sheetFade = useScrollFade(sheetTabs);
+
+/** Keep the open tab in view when it changes. */
+watch(tab, () => {
+  nextTick(() => {
+    for (const row of [barTabs.value, sheetTabs.value]) {
+      row?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    }
+  });
+});
+
 const hasPill = computed(() => props.queueCount > 0);
 const pillLabel = computed(() => {
   const notes = props.queueCount === 1 ? "1 note" : `${props.queueCount} notes`;
@@ -391,12 +407,17 @@ const rootStyle = computed(() => {
           <span class="h-[5px] w-10 rounded-[3px] bg-[var(--av-rv-bar-grab)]" />
         </button>
         <!-- Chips share the full row. -->
-        <div class="flex h-11 items-center gap-1.5">
+        <div
+          ref="barTabs"
+          class="tab-scroll -mx-3 flex h-11 touch-pan-x items-center gap-1.5 overflow-x-auto px-3"
+          :style="barFade.style.value"
+        >
           <button
             v-for="item in tabs"
             :key="item.id"
             type="button"
-            class="flex h-[34px] min-w-0 flex-auto items-center justify-center gap-1.5 rounded-[10px] bg-[var(--av-rv-bar-chip)] px-2.5 text-sm font-medium whitespace-nowrap text-[var(--av-rv-bar-chip-fg)] active:bg-[var(--av-rv-bar-chip-press)]"
+            :aria-selected="tab === item.id"
+            class="flex h-[34px] shrink-0 grow items-center justify-center gap-1.5 rounded-[10px] bg-[var(--av-rv-bar-chip)] px-2.5 text-sm font-medium whitespace-nowrap text-[var(--av-rv-bar-chip-fg)] active:bg-[var(--av-rv-bar-chip-press)]"
             @click="openTab(item.id)"
           >
             <AgentMark v-if="item.id === 'agent' && agent" :kind="agent.kind" size="tile" class="!size-[15px]" />
@@ -431,14 +452,20 @@ const rootStyle = computed(() => {
             <span class="h-[5px] w-10 rounded-[3px] bg-[var(--av-rv-grab)]" />
           </button>
           <div class="border-b border-hairline px-3 pb-1.5">
-            <div role="tablist" aria-label="Panel" class="grid grid-cols-4 gap-0.5 rounded-chrome-menu bg-[var(--av-rv-btn)] p-[3px]">
+            <div
+              ref="sheetTabs"
+              role="tablist"
+              aria-label="Panel"
+              class="tab-scroll flex touch-pan-x gap-0.5 overflow-x-auto rounded-chrome-menu bg-[var(--av-rv-btn)] p-[3px]"
+              :style="sheetFade.style.value"
+            >
               <button
                 v-for="item in tabs"
                 :key="item.id"
                 type="button"
                 role="tab"
                 :aria-selected="tab === item.id"
-                class="flex h-[34px] min-w-0 items-center justify-center gap-[5px] rounded-[9px] text-sm font-semibold"
+                class="flex h-[34px] shrink-0 grow items-center justify-center gap-[5px] rounded-[9px] px-3 text-sm font-semibold whitespace-nowrap"
                 :class="tab === item.id ? 'bg-[var(--av-rv-seg-on)] text-fg shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-fg-3'"
                 @click="openTab(item.id)"
               >
@@ -487,6 +514,14 @@ const rootStyle = computed(() => {
 </template>
 
 <style>
+.tab-scroll {
+  scrollbar-width: none;
+}
+
+.tab-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .rv {
   --q: clamp(0, var(--sheet-p), 1);
   --full: clamp(0, var(--sheet-p) - 1, 1);

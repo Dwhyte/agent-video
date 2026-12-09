@@ -43,7 +43,7 @@ const batch = computed(() => props.sendMode === "batch");
 const phone = computed(() => props.variant !== "desktop");
 const showNow = computed(() => props.canSend !== false && scope.value === "reel" && batch.value && hasText.value);
 const placeholder = computed(() => {
-  if (props.disabled) return props.disabledText ?? "Notes available when the video is ready";
+  if (props.disabled) return props.disabledText ?? "Notes open when the video is ready";
 
   if (phone.value) {
     return scope.value === "reel" ? "Change for the whole reel…" : "Note on this moment…";
@@ -122,9 +122,8 @@ defineExpose({ setScope });
     @submit.prevent="submit()"
   >
     <button
-      v-if="scope === 'moment'"
+      v-if="!disabled && scope === 'moment'"
       type="button"
-      :disabled="disabled"
       aria-label="Note on the whole reel instead"
       class="flex h-8 shrink-0 items-center gap-[5px] rounded-chrome bg-[var(--av-rv-bar-pin)] pr-2.5 pl-2 text-[13px] font-semibold text-[var(--av-rv-bar-fg)] tabular-nums"
       @click="setScope('reel')"
@@ -133,9 +132,8 @@ defineExpose({ setScope });
       {{ at }}
     </button>
     <button
-      v-else
+      v-else-if="!disabled"
       type="button"
-      :disabled="disabled"
       aria-label="Pin to this moment"
       class="flex h-8 w-9 shrink-0 items-center justify-center rounded-chrome text-[var(--av-rv-bar-sub)]"
       @click="setScope('moment')"
@@ -147,7 +145,8 @@ defineExpose({ setScope });
       :disabled="disabled"
       :placeholder="placeholder"
       enterkeyhint="send"
-      class="h-10 min-w-0 flex-1 bg-transparent px-1 text-base text-[var(--av-rv-bar-fg)] outline-none placeholder:text-[var(--av-rv-bar-hint)] disabled:cursor-not-allowed"
+      class="h-10 min-w-0 flex-1 bg-transparent text-[var(--av-rv-bar-fg)] outline-none placeholder:text-[var(--av-rv-bar-hint)] disabled:cursor-not-allowed"
+      :class="disabled ? 'truncate px-2.5 text-sm' : 'px-1 text-base'"
       @focus="emit('focus')"
     />
     <button
@@ -167,7 +166,7 @@ defineExpose({ setScope });
     class="flex flex-col gap-1 rounded-[18px] bg-[var(--av-rv-btn)] px-2.5 pt-2.5 pb-2 focus-within:shadow-[inset_0_0_0_1px_var(--av-rv-ring)]"
     @submit.prevent="submit()"
   >
-    <div class="flex">
+    <div v-if="!disabled" class="flex">
       <button
         v-if="scope === 'moment'"
         type="button"
@@ -197,12 +196,13 @@ defineExpose({ setScope });
         :disabled="disabled"
         :placeholder="placeholder"
         enterkeyhint="send"
-        class="h-11 min-w-0 flex-1 bg-transparent px-1 text-base text-fg outline-none placeholder:text-[var(--av-rv-bar-hint)] disabled:cursor-not-allowed"
+        class="h-11 min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-[var(--av-rv-bar-hint)] disabled:cursor-not-allowed"
+        :class="disabled ? 'truncate px-1.5 text-sm' : 'px-1 text-base'"
         @focus="emit('focus')"
       />
       <button
+        v-if="!disabled"
         type="button"
-        :disabled="disabled"
         :aria-label="modeLabel"
         class="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-fg-3 active:bg-[var(--av-rv-press)]"
         @click="toggleMode"
@@ -227,7 +227,7 @@ defineExpose({ setScope });
     class="flex flex-col gap-1.5 rounded-composer bg-subtle p-2.5 transition-[background-color,box-shadow] duration-200 focus-within:bg-hairline focus-within:shadow-[inset_0_0_0_1px_var(--av-line-2)]"
     @submit.prevent="submit()"
   >
-    <div v-if="scope === 'moment'" class="flex">
+    <div v-if="!disabled && scope === 'moment'" class="flex">
       <span class="flex h-7 items-center gap-1 rounded-chrome bg-line pr-2.5 pl-1 text-xs font-medium whitespace-nowrap text-fg tabular-nums">
         <UTooltip text="Note on the whole reel instead" :content="{ side: 'top', align: 'start' }">
           <button
@@ -248,10 +248,10 @@ defineExpose({ setScope });
         v-model="draft"
         :disabled="disabled"
         :placeholder="placeholder"
-        class="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-fg outline-none placeholder:text-fg-4 disabled:cursor-not-allowed"
+        class="min-w-0 flex-1 truncate bg-transparent px-1.5 py-1.5 text-sm text-fg outline-none placeholder:text-fg-4 disabled:cursor-not-allowed"
         @focus="emit('focus')"
       />
-      <UTooltip v-if="scope === 'reel'" :text="`Pin to ${at}`" :content="{ side: 'top' }">
+      <UTooltip v-if="!disabled && scope === 'reel'" :text="`Pin to ${at}`" :content="{ side: 'top' }">
         <button
           type="button"
           :disabled="disabled"
@@ -262,7 +262,7 @@ defineExpose({ setScope });
           <UIcon name="i-lucide-clock" class="size-3.5" />
         </button>
       </UTooltip>
-      <UDropdownMenu :items="modeItems" :content="{ align: 'end', side: 'top', sideOffset: 6 }" :ui="menuUi">
+      <UDropdownMenu v-if="!disabled" :items="modeItems" :content="{ align: 'end', side: 'top', sideOffset: 6 }" :ui="menuUi">
         <button
           type="button"
           :disabled="disabled"

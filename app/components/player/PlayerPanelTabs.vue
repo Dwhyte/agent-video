@@ -12,6 +12,14 @@ defineProps<{
 const tab = defineModel<PlayerPanelTab>("tab", { required: true });
 const emit = defineEmits<{ hide: [] }>();
 
+// A narrow panel scrolls the tabs sideways, fading at the edge with more to see.
+const row = ref<HTMLElement | null>(null);
+const fade = useScrollFade(row);
+
+watch(tab, () => {
+  nextTick(() => row.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }));
+});
+
 const base =
   "flex h-[30px] shrink-0 items-center gap-1.5 rounded-chrome px-2.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#0011ff]/40";
 </script>
@@ -27,7 +35,13 @@ const base =
       <UIcon name="i-lucide-chevron-right" class="size-[18px]" />
     </button>
     <div class="flex-1" />
-    <div role="tablist" aria-label="Panel" class="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+    <div
+      ref="row"
+      role="tablist"
+      aria-label="Panel"
+      class="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      :style="fade.style.value"
+    >
       <button
         type="button"
         role="tab"
