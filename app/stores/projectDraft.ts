@@ -52,6 +52,10 @@ export type DraftAsset = {
   percent: number;
   revealed: boolean;
   failed: boolean;
+  /** Every byte is up; waiting on the server to confirm it. */
+  finishing?: boolean;
+  /** Failed because it stopped moving, not because the server said no. */
+  stalled?: boolean;
 };
 
 type DraftInput = {
@@ -122,6 +126,11 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
   let uploadGeneration = 0;
   let fileRead: Promise<void> = Promise.resolve();
   let coverSet = false;
+  /** When each file on its way up last moved. A file that sits still this long is stuck. */
+  const lastMoved = new Map<string, number>();
+  const STALL_MS = 30_000;
+  let activeRuns = 0;
+  let stallTimer: ReturnType<typeof setInterval> | undefined;
   const resolvedFiles = new Map<string, File>();
   let target: UploadTarget | null = null;
   let workspaceSlug = "";
@@ -346,7 +355,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       return;
     }
 
-    patchAsset(assetId, { revealed: true, failed: false, percent: 100 });
+    patchAsset(assetId, { revealed: true, failed: false, stalled: false, finishing: false, percent: 100 });
 
     if (asset.kind !== "image") {
       return;
@@ -683,7 +692,60 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     }
 
     const shown = percent >= 100 ? 99 : percent;
-    patchAsset(fileId, { percent: shown, failed: false });
+    const current = assets.value.find((asset) => asset.id === fileId);
+
+    // Called stuck and stopped: a late event from the dead request doesn't bring it back.
+    if (current?.stalled) {
+      return;
+    }
+
+    const before = current?.percent;
+
+    if (before !== shown || !lastMoved.has(fileId)) {
+      lastMoved.set(fileId, Date.now());
+    }
+
+    patchAsset(fileId, { percent: shown, failed: false, stalled: false });
+  }
+
+  /**
+   * Nothing in from a file for STALL_MS: call it stuck, stop its request (the server drops the
+   * half-made take) and let the rest carry on. Once they're done it shows up with Retry and Skip.
+   * The confirm step has its own timeout and retry in the uploader, so only sending is watched.
+   */
+  function checkStalls(): void {
+    const now = Date.now();
+
+    for (const [fileId, at] of lastMoved) {
+      if (now - at < STALL_MS) {
+        continue;
+      }
+
+      lastMoved.delete(fileId);
+
+      if (isAssetCancelled(fileId)) {
+        continue;
+      }
+
+      patchAsset(fileId, { failed: true, stalled: true, finishing: false, revealed: false, percent: 0 });
+      abortStudioUploadFile(fileId);
+    }
+  }
+
+  /** Watch for stuck files while a run is going; the returned stop is safe to call per run. */
+  function watchStalls(): () => void {
+    activeRuns += 1;
+    stallTimer ??= setInterval(checkStalls, 5000);
+
+    return () => {
+      activeRuns -= 1;
+
+      if (activeRuns <= 0) {
+        activeRuns = 0;
+        clearInterval(stallTimer);
+        stallTimer = undefined;
+      }
+    };
   }
 
   async function runUpload(
@@ -695,45 +757,61 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     }
 
     const finishTakes: Promise<void>[] = [];
+    const stopWatching = watchStalls();
 
-    await uploadStudioFiles({
-      trpc: $trpc,
-      target: {
-        projectSlug: target.projectSlug,
-        reelSlug: target.reelSlug,
-      },
-      files: batch,
-      isCancelled: () => generation !== uploadGeneration,
-      isFileCancelled: (fileId) => isAssetCancelled(fileId),
-      onFileProgress: (fileId, percent) => {
-        if (generation !== uploadGeneration) {
-          return;
-        }
-
-        applyFileProgress(fileId, percent);
-      },
-      onFileFailed: (fileId) => {
-        if (generation !== uploadGeneration || isAssetCancelled(fileId)) {
-          return;
-        }
-
-        patchAsset(fileId, { failed: true, revealed: false, percent: 0 });
-      },
-      onFileComplete: (fileId, takeId) => {
-        if (generation !== uploadGeneration || isAssetCancelled(fileId)) {
-          return;
-        }
-
-        revealAsset(fileId);
-        finishTakes.push(rememberFinishedTake(fileId, takeId).then(async () => {
-          if (generation === uploadGeneration && target) {
-            await queryCache.invalidateQueries({ key: REVIEW_KEYS.project(target.projectId) });
+    try {
+      await uploadStudioFiles({
+        trpc: $trpc,
+        target: {
+          projectSlug: target.projectSlug,
+          reelSlug: target.reelSlug,
+        },
+        files: batch,
+        isCancelled: () => generation !== uploadGeneration,
+        isFileCancelled: (fileId) => isAssetCancelled(fileId),
+        onFileProgress: (fileId, percent) => {
+          if (generation !== uploadGeneration) {
+            return;
           }
-        }));
-      },
-    });
 
-    await Promise.all(finishTakes);
+          applyFileProgress(fileId, percent);
+        },
+        onFileFinishing: (fileId) => {
+          lastMoved.delete(fileId);
+
+          if (generation === uploadGeneration && !isAssetCancelled(fileId)) {
+            patchAsset(fileId, { finishing: true });
+          }
+        },
+        onFileFailed: (fileId) => {
+          lastMoved.delete(fileId);
+
+          if (generation !== uploadGeneration || isAssetCancelled(fileId)) {
+            return;
+          }
+
+          patchAsset(fileId, { failed: true, finishing: false, revealed: false, percent: 0 });
+        },
+        onFileComplete: (fileId, takeId) => {
+          lastMoved.delete(fileId);
+
+          if (generation !== uploadGeneration || isAssetCancelled(fileId)) {
+            return;
+          }
+
+          revealAsset(fileId);
+          finishTakes.push(rememberFinishedTake(fileId, takeId).then(async () => {
+            if (generation === uploadGeneration && target) {
+              await queryCache.invalidateQueries({ key: REVIEW_KEYS.project(target.projectId) });
+            }
+          }));
+        },
+      });
+
+      await Promise.all(finishTakes);
+    } finally {
+      stopWatching();
+    }
   }
 
   /**
@@ -1073,7 +1151,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     }
 
     retryingAssetId.value = assetId;
-    patchAsset(assetId, { failed: false, percent: 0 });
+    patchAsset(assetId, { failed: false, stalled: false, finishing: false, percent: 0 });
     const generation = uploadGeneration;
 
     try {
@@ -1097,6 +1175,36 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
       if (retryingAssetId.value === assetId) {
         retryingAssetId.value = null;
       }
+    }
+  }
+
+  /**
+   * Leave a file that won't go up out of the reel. The rest carries on; if it was the last one
+   * holding things up, the upload finishes. The only video left can't be skipped: no reel without it.
+   */
+  async function skipAsset(assetId: string): Promise<void> {
+    const asset = assets.value.find((entry) => entry.id === assetId);
+
+    if (!asset || asset.revealed || retryingAssetId.value === assetId || isAssetCancelled(assetId)) {
+      return;
+    }
+
+    const videosLeft = assets.value.filter((entry) => entry.kind === "video" && !isAssetCancelled(entry.id)).length;
+
+    if (asset.kind === "video" && videosLeft <= 1) {
+      return;
+    }
+
+    lastMoved.delete(assetId);
+    cancelledAssetIds.value = [...cancelledAssetIds.value, assetId];
+    abortStudioUploadFile(assetId);
+
+    if (reelAssetId.value === assetId) {
+      reelAssetId.value = assets.value.find((entry) => entry.kind === "video" && !isAssetCancelled(entry.id))?.id ?? null;
+    }
+
+    if (retryReady.value && retryingAssetId.value === null) {
+      await settleTray();
     }
   }
 
@@ -1188,6 +1296,10 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     thumbQueue.length = 0;
     retryReady.value = false;
     retryingAssetId.value = null;
+    lastMoved.clear();
+    activeRuns = 0;
+    clearInterval(stallTimer);
+    stallTimer = undefined;
     snackbar.hideSnackbar();
   }
 
@@ -1239,6 +1351,7 @@ export const useProjectDraftStore = defineStore("projectDraft", () => {
     cancelAsset,
     retryAsset,
     retryFailed,
+    skipAsset,
     abandonUpload,
     showTray,
     hideTray,

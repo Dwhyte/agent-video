@@ -18,6 +18,11 @@ const props = defineProps<{
   assets: PlayerAsset[];
   /** Still on their way up from this tab. */
   uploading: DraftAsset[];
+  /** The run is over: files that didn't finish can be retried or skipped. */
+  retryReady: boolean;
+  retrying: string | null;
+  /** Can't be skipped (the only video). */
+  locked: string[];
   busy: string | null;
   phone?: boolean;
 }>();
@@ -25,7 +30,16 @@ const props = defineProps<{
 const emit = defineEmits<{
   makeReel: [takeId: string];
   remove: [takeId: string];
+  retryUpload: [assetId: string];
+  skipUpload: [assetId: string];
 }>();
+
+function uploadLabel(asset: DraftAsset): string {
+  if (asset.failed) return "Didn't finish";
+  if (asset.id === props.retrying) return "Retrying…";
+  if (asset.finishing) return "Finishing…";
+  return "Uploading…";
+}
 
 const sorted = computed(() => [...props.assets].sort((left, right) => Number(right.isReel) - Number(left.isReel)));
 
@@ -100,16 +114,44 @@ const kindIcon = (mediaType: string): string =>
       </div>
 
       <div v-for="asset in uploading" :key="asset.id" class="flex min-w-0 flex-col gap-1.5">
-        <div class="relative aspect-[9/16] overflow-hidden rounded-chrome bg-subtle shadow-[inset_0_0_0_1px_var(--av-line)]">
+        <div
+          class="relative aspect-[9/16] overflow-hidden rounded-chrome bg-subtle"
+          :class="asset.failed ? 'shadow-[inset_0_0_0_2px_var(--av-warn-fill)]' : 'shadow-[inset_0_0_0_1px_var(--av-line)]'"
+        >
           <img v-if="asset.previewUrl ?? asset.pickerUrl" :src="(asset.previewUrl ?? asset.pickerUrl)!" alt="" class="size-full object-cover opacity-50" draggable="false" />
           <span class="absolute inset-x-0 bottom-0 h-[3px] bg-black/30">
             <span class="block h-full bg-white transition-[width] duration-300" :style="{ width: `${asset.percent}%` }" />
           </span>
-          <span v-if="asset.failed" class="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+          <span v-if="asset.failed" class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/55 px-1.5 text-white">
             <UIcon name="i-lucide-triangle-alert" class="size-4" />
+            <template v-if="retryReady">
+              <button
+                type="button"
+                class="flex h-7 w-full max-w-[84px] items-center justify-center gap-1 rounded-chrome-sm bg-white text-[11px] font-semibold text-black disabled:opacity-50"
+                :class="phone ? 'h-9' : ''"
+                :disabled="retrying !== null"
+                @click="emit('retryUpload', asset.id)"
+              >
+                <UIcon name="i-lucide-rotate-ccw" class="size-3" />
+                Retry
+              </button>
+              <button
+                v-if="!locked.includes(asset.id)"
+                type="button"
+                class="flex h-7 w-full max-w-[84px] items-center justify-center rounded-chrome-sm text-[11px] font-medium text-white/80 hover:bg-white/15 hover:text-white disabled:opacity-50"
+                :class="phone ? 'h-9' : ''"
+                :disabled="retrying !== null"
+                @click="emit('skipUpload', asset.id)"
+              >
+                Skip
+              </button>
+            </template>
+          </span>
+          <span v-else-if="asset.finishing || asset.id === retrying" class="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
+            <UIcon name="i-lucide-loader-circle" class="size-4 motion-safe:animate-spin" />
           </span>
         </div>
-        <span class="truncate text-xs text-fg-4" :title="asset.name">{{ asset.failed ? "Failed" : "Uploading…" }} {{ asset.name }}</span>
+        <span class="truncate text-xs" :class="asset.failed ? 'text-fg-2' : 'text-fg-4'" :title="asset.name">{{ uploadLabel(asset) }} · {{ asset.name }}</span>
       </div>
     </div>
   </div>

@@ -14,6 +14,8 @@ import { MULTIPART_THRESHOLD_BYTES } from '#shared/uploadLimits'
 
 const FILE_UPLOAD_CONCURRENCY = 4
 const FILE_START_STAGGER_MS = 90
+/** How long the confirm call gets before it's tried once more. */
+const COMPLETE_TIMEOUT_MS = 20_000
 
 export type StudioUploadFile = {
   id: string
@@ -31,6 +33,8 @@ export type StudioUploadOptions = {
   files: StudioUploadFile[]
   onFileProgress?: (fileId: string, percent: number) => void
   onFileComplete?: (fileId: string, takeId: string) => void
+  /** Every byte is up; the server is being told the file is there. */
+  onFileFinishing?: (fileId: string) => void
   onFileFailed?: (fileId: string) => void
   isFileCancelled?: (fileId: string) => boolean
   isCancelled?: () => boolean
@@ -55,6 +59,67 @@ export function cancelActiveStudioUpload(): void {
   }
 
   activeStudioAbort = null
+}
+
+class CompleteTimeoutError extends Error {}
+
+/** The server already confirmed this take: an earlier attempt landed after we stopped waiting. */
+function alreadyConfirmed(error: unknown): boolean {
+  const data = (error as { data?: { code?: string } } | null)?.data
+  const message = error instanceof Error ? error.message : ''
+  return data?.code === 'PRECONDITION_FAILED' && message.includes('not waiting for upload completion')
+}
+
+async function completeOnce(
+  trpc: TrpcClient,
+  takeId: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const attempt = new AbortController()
+  const onAbort = (): void => attempt.abort()
+  signal.addEventListener('abort', onAbort, { once: true })
+  let timedOut = false
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    attempt.abort()
+  }, COMPLETE_TIMEOUT_MS)
+
+  try {
+    await trpc.studio.completeRawUpload.mutate({ takeId }, { signal: attempt.signal })
+  } catch (error) {
+    throw timedOut ? new CompleteTimeoutError() : error
+  } finally {
+    window.clearTimeout(timer)
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
+/**
+ * Tell the server the bytes are up. A hung or dropped confirm is tried once more; if the first one
+ * did land in the meantime, the second sees the take already confirmed and that counts as done.
+ */
+async function completeWithRetry(
+  trpc: TrpcClient,
+  takeId: string,
+  signal: AbortSignal,
+): Promise<void> {
+  try {
+    await completeOnce(trpc, takeId, signal)
+  } catch {
+    if (signal.aborted) {
+      throw new UploadCancelledError()
+    }
+
+    try {
+      await completeOnce(trpc, takeId, signal)
+    } catch (second) {
+      if (alreadyConfirmed(second)) {
+        return
+      }
+
+      throw second
+    }
+  }
 }
 
 function createStudioSignRequest(
@@ -190,7 +255,8 @@ export async function uploadStudioFiles(
           }
 
           throwIfCancelled(fileIsCancelled, fileAbort.signal)
-          await trpc.studio.completeRawUpload.mutate({ takeId: begun.takeId })
+          options.onFileFinishing?.(entry.id)
+          await completeWithRetry(trpc, begun.takeId, fileAbort.signal)
           takeId = null
           options.onFileComplete?.(entry.id, begun.takeId)
         } catch (error) {

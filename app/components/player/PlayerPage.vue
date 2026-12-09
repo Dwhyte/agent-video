@@ -78,8 +78,21 @@ const currentUploadMessage = computed(() => {
   if (!asset) return null;
   if (upload.isAssetCancelled(asset.id)) return "Original upload canceled.";
   if (asset.revealed) return null;
-  return asset.failed ? "Original upload failed. Retry in Uploads." : "Uploading original…";
+  return asset.failed ? "Your video didn't finish uploading." : "Uploading original…";
 });
+
+/** The only video left can't be skipped: there'd be no reel. */
+const lockedUploads = computed(() => {
+  const videos = upload.uploadQueue.filter((asset) => asset.kind === "video");
+  return videos.length === 1 ? [videos[0]!.id] : [];
+});
+
+/** Your reel's own file didn't go up: nothing to leave notes on until it does. */
+const reelUploadStuck = computed(() => Boolean(uploadingHere.value && uploadAsset.value?.failed && lockedUploads.value.includes(uploadAsset.value.id)));
+
+function retryUpload(assetId: string | null): void {
+  void (assetId ? upload.retryAsset(assetId) : upload.retryFailed());
+}
 
 /**
  * A folder (or a lone image) shows the upload strip where the video goes until every file lands.
@@ -246,10 +259,12 @@ const mediaDuration = ref(0);
 // Notes need a saved version and a loaded picture (the local preview counts). The first send
 // needs an agent, so until one is picked Evie's question above is the next step.
 const mediaReady = computed(() => Boolean(playing.value) && Boolean(videoSrc.value) && mediaDuration.value > 0);
-const composerDisabled = computed(() => !mediaReady.value || needsAgent.value || reelPickerOpen.value);
+const composerDisabled = computed(() => !mediaReady.value || needsAgent.value || reelPickerOpen.value || reelUploadStuck.value);
 const composerHint = computed(() => {
+  if (reelUploadStuck.value) return "Your video didn't finish. Retry it to keep going";
   if (reelPickerOpen.value) return "Pick your reel to keep going";
   if (needsAgent.value) return model.value?.connections.length ? "Pick an option above to keep going" : "Connect an agent to keep going";
+  if (!usesLocal.value && playing.value?.preparing) return "Notes open when your reel is ready";
   return undefined;
 });
 
@@ -959,9 +974,13 @@ const missing = computed(() => isNotFoundError(error.value));
               :done="upload.doneCount"
               :total="upload.uploadTotal"
               :bytes="upload.bytes"
-              :failed="upload.failedCount"
+              :retry-ready="upload.retryReady"
+              :retrying="upload.retryingAssetId"
+              :locked="lockedUploads"
               :preparing="upload.preparing"
-              @retry="upload.retryFailed()"
+              @retry="retryUpload"
+              @skip="upload.skipAsset($event)"
+              @files="openPanel('assets')"
             />
           </div>
           <PlayerUploadStage
@@ -971,9 +990,13 @@ const missing = computed(() => isNotFoundError(error.value));
             :done="upload.doneCount"
             :total="upload.uploadTotal"
             :bytes="upload.bytes"
-            :failed="upload.failedCount"
+            :retry-ready="upload.retryReady"
+            :retrying="upload.retryingAssetId"
+            :locked="lockedUploads"
             :preparing="upload.preparing"
-            @retry="upload.retryFailed()"
+            @retry="retryUpload"
+            @skip="upload.skipAsset($event)"
+            @files="openPanel('assets')"
           />
           <PlayerReelPicker
             v-else-if="reelPickerOpen"
@@ -991,7 +1014,7 @@ const missing = computed(() => isNotFoundError(error.value));
             :poster="playing?.coverUrl ?? uploadAsset?.pickerUrl"
             :label="playing?.label ?? 'Original'"
             :preparing="!usesLocal && (playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id)))"
-            :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Generating preview…')"
+            :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Preparing your reel for review…')"
             @timeupdate="currentTime = $event"
             @durationchange="onDuration"
             @playing="isPlaying = $event"
@@ -1035,7 +1058,12 @@ const missing = computed(() => isNotFoundError(error.value));
             v-else-if="panelTab === 'assets'"
             :assets="assetRows"
             :uploading="pendingUploads"
+            :retry-ready="upload.retryReady"
+            :retrying="upload.retryingAssetId"
+            :locked="lockedUploads"
             :busy="assetBusy"
+            @retry-upload="retryUpload"
+            @skip-upload="upload.skipAsset($event)"
             @make-reel="makeReel"
             @remove="removeAsset"
           />
@@ -1156,9 +1184,13 @@ const missing = computed(() => isNotFoundError(error.value));
             :done="upload.doneCount"
             :total="upload.uploadTotal"
             :bytes="upload.bytes"
-            :failed="upload.failedCount"
+            :retry-ready="upload.retryReady"
+            :retrying="upload.retryingAssetId"
+            :locked="lockedUploads"
             :preparing="upload.preparing"
-            @retry="upload.retryFailed()"
+            @retry="retryUpload"
+            @skip="upload.skipAsset($event)"
+            @files="openPanel('assets')"
           />
         </div>
         <div v-else-if="reelPickerOpen" class="flex size-full items-center bg-black">
@@ -1180,7 +1212,7 @@ const missing = computed(() => isNotFoundError(error.value));
           :poster="playing?.coverUrl ?? uploadAsset?.pickerUrl"
           :label="playing?.label ?? 'Original'"
           :preparing="!usesLocal && (playing?.preparing || Boolean(uploadAsset && !uploadAsset.failed && !upload.isAssetCancelled(uploadAsset.id)))"
-          :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Generating preview…')"
+          :empty-text="currentUploadMessage ?? (playing?.failed ? 'This preview failed. The original is still safe.' : 'Preparing your reel for review…')"
           @timeupdate="currentTime = $event"
           @durationchange="onDuration"
           @playing="isPlaying = $event"
@@ -1234,7 +1266,12 @@ const missing = computed(() => isNotFoundError(error.value));
           phone
           :assets="assetRows"
           :uploading="pendingUploads"
+          :retry-ready="upload.retryReady"
+          :retrying="upload.retryingAssetId"
+          :locked="lockedUploads"
           :busy="assetBusy"
+          @retry-upload="retryUpload"
+          @skip-upload="upload.skipAsset($event)"
           @make-reel="makeReel"
           @remove="removeAsset"
         />

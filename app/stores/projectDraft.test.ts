@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   probe: vi.fn(),
   trash: vi.fn(),
   replace: vi.fn(),
+  abort: vi.fn(),
 }));
 
 vi.mock("@pinia/colada", () => ({ useQueryCache: () => ({ invalidateQueries: vi.fn() }) }));
@@ -24,7 +25,7 @@ vi.mock("~/lib/folderMedia", () => ({ mediaKind: (file: File) => file.type === "
 vi.mock("~/lib/mediaPreview", () => ({ captureVideoPoster: async () => null, decodeObjectUrl: async () => true, imageThumbnail: async () => null, probeVideo: mocks.probe }));
 vi.mock("~/lib/pickReel", async () => import("../lib/pickReel"));
 vi.mock("~/lib/studioRawUpload", () => ({
-  abortStudioUploadFile: vi.fn(),
+  abortStudioUploadFile: mocks.abort,
   cancelActiveStudioUpload: vi.fn(),
   uploadStudioFiles: mocks.upload,
 }));
@@ -59,7 +60,10 @@ beforeEach(() => {
   mocks.probe.mockResolvedValue({ duration: 8, width: 1080, height: 1920 });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 function startDraft(file = new File(["video"], "clip.mp4")) {
   const draft = useProjectDraftStore();
@@ -199,4 +203,83 @@ it("leaves the reel unset when a folder has several videos, and keeps their post
   expect(mocks.setCover).toHaveBeenCalledTimes(1);
   expect(draft.localVideos?.projectId).toBe("saved-project");
   expect(draft.localVideos?.videos.map((video) => video.name).sort()).toEqual(["Editing Style.MP4", "IMG_4471.MOV"]);
+});
+
+type ProgressCallbacks = UploadCallbacks & { onFileProgress: (id: string, percent: number) => void };
+
+/** The first file lands; every other one sends a little and then sits there until it's stopped. */
+function oneLandsRestHang(): void {
+  mocks.upload.mockImplementationOnce(async ({ files, onFileComplete, onFileProgress }: ProgressCallbacks) => {
+    const [first, ...rest] = files;
+    onFileComplete(first!.id, "take-0");
+    rest.forEach((file) => onFileProgress(file.id, 20));
+    await new Promise<void>((resolve) => mocks.abort.mockImplementation(resolve));
+  });
+}
+
+it("calls a file stuck when it stops moving, then lets you skip it", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  oneLandsRestHang();
+  const draft = useProjectDraftStore();
+  draft.present({
+    name: "Folder",
+    brief: "",
+    files: [new File(["a"], "a.mp4"), new File(["b"], "b.mp4")],
+    sources: [],
+    folder: null,
+  });
+
+  await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
+  const stuckId = (mocks.upload.mock.calls[0]![0].files as { id: string }[])[1]!.id;
+  vi.advanceTimersByTime(35_000);
+
+  await vi.waitFor(() => expect(draft.retryReady).toBe(true));
+  expect(mocks.abort).toHaveBeenCalledWith(stuckId);
+  const stuck = draft.assets.find((asset) => asset.id === stuckId)!;
+  expect(stuck.failed).toBe(true);
+  expect(stuck.stalled).toBe(true);
+
+  await draft.skipAsset(stuckId);
+  expect(draft.visible).toBe(false);
+});
+
+it("won't skip the only video, but a retry finishes it", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  mocks.upload.mockImplementationOnce(async ({ files, onFileProgress }: ProgressCallbacks) => {
+    onFileProgress(files[0]!.id, 50);
+    await new Promise<void>((resolve) => mocks.abort.mockImplementation(resolve));
+  });
+  mocks.upload.mockImplementation(completeUpload);
+  const draft = startDraft();
+
+  await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
+  vi.advanceTimersByTime(35_000);
+  await vi.waitFor(() => expect(draft.retryReady).toBe(true));
+
+  const id = draft.assets[0]!.id;
+  await draft.skipAsset(id);
+  expect(draft.visible).toBe(true);
+  expect(draft.isAssetCancelled(id)).toBe(false);
+
+  await draft.retryAsset(id);
+  expect(draft.visible).toBe(false);
+});
+
+it("doesn't call a slow but moving file stuck", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  let report: (percent: number) => void = () => {};
+  mocks.upload.mockImplementation(async ({ files, onFileProgress }: ProgressCallbacks) => {
+    report = (percent) => onFileProgress(files[0]!.id, percent);
+    await new Promise(() => {});
+  });
+  const draft = startDraft();
+
+  await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled());
+  for (let percent = 1; percent <= 6; percent += 1) {
+    report(percent);
+    vi.advanceTimersByTime(20_000);
+  }
+
+  expect(mocks.abort).not.toHaveBeenCalled();
+  expect(draft.assets[0]!.failed).toBe(false);
 });

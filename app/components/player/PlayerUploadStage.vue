@@ -12,6 +12,10 @@ import type { DraftAsset } from "~/stores/projectDraft";
  * left faint, and the row eases one tile to the right every step. Three copies of the row let it
  * wrap seamlessly: after one lap it jumps back a copy with no transition, onto an identical frame.
  * The strip is pacing only; the title, bar and bytes under it are the real numbers.
+ *
+ * Once only stragglers are left (everything else landed, or the rest are just being confirmed),
+ * the loop stops on the unfinished file, the tiles show their real state, and the line under the
+ * bar names it: "Finishing …", or "… didn't finish" with Retry and Skip.
  */
 const props = defineProps<{
   /** In upload order: the reel first. */
@@ -20,14 +24,25 @@ const props = defineProps<{
   done: number;
   total: number;
   bytes: { sent: number; total: number };
-  failed: number;
+  /** The run is over and what's left can be retried or skipped. */
+  retryReady: boolean;
+  /** The file being retried right now. */
+  retrying: string | null;
+  /** Files that can't be skipped (the only video). */
+  locked: string[];
   /** Files still being read and the reel picked: keep the spinner up. */
   preparing?: boolean;
   /** Phone: smaller tiles on the black video box. */
   compact?: boolean;
 }>();
 
-const emit = defineEmits<{ retry: [] }>();
+const emit = defineEmits<{
+  /** One file, or null for every one that didn't finish. */
+  retry: [assetId: string | null];
+  skip: [assetId: string];
+  /** Several didn't finish: open the Assets tab to see which. */
+  files: [];
+}>();
 
 const tileW = computed(() => (props.compact ? 44 : 56));
 const tileH = computed(() => (props.compact ? 78 : 100));
@@ -55,7 +70,7 @@ let snapTimer: ReturnType<typeof setTimeout> | undefined;
 watch(home, (value) => (pos.value = value), { immediate: true });
 
 function step(): void {
-  if (!loops.value || !ready.value) {
+  if (!loops.value || !ready.value || parked.value) {
     return;
   }
 
@@ -82,7 +97,14 @@ onBeforeUnmount(() => {
 
 const offset = computed(() => pos.value * (tileW.value + GAP) + tileW.value / 2);
 
-function stateOf(index: number, asset: DraftAsset): "done" | "current" | "waiting" | "failed" {
+function stateOf(index: number, asset: DraftAsset): "done" | "current" | "waiting" | "failed" | "stuck" {
+  if (parked.value) {
+    // Stopped on what's left: every tile says what really happened to it.
+    if (asset.id === focus.value?.id) return asset.failed ? "stuck" : "current";
+    if (asset.failed) return "failed";
+    return asset.revealed ? "done" : "waiting";
+  }
+
   if (asset.failed) return "failed";
   if (index === pos.value) return "current";
   return index > pos.value ? "done" : "waiting";
@@ -154,13 +176,57 @@ const icons: Record<DraftAsset["kind"], string> = {
   file: "i-lucide-file",
 };
 
+// ---- Stragglers --------------------------------------------------------------------------------
+const unfinished = computed(() => props.assets.filter((asset) => !asset.revealed));
+const stuck = computed(() => unfinished.value.filter((asset) => asset.failed));
+
+/** Nothing left but files that are stuck or just being confirmed: stop looping and show them. */
+const parked = computed(
+  () =>
+    ready.value &&
+    unfinished.value.length > 0 &&
+    (props.retryReady || unfinished.value.every((asset) => asset.failed || asset.finishing)),
+);
+
+const focus = computed<DraftAsset | null>(() => {
+  if (!parked.value) return null;
+  const retrying = props.retrying ? unfinished.value.find((asset) => asset.id === props.retrying) : undefined;
+  return retrying ?? stuck.value[0] ?? unfinished.value[0] ?? null;
+});
+
+// Slide to the file in the middle copy and hold it there.
+watch(
+  () => focus.value?.id ?? null,
+  (id) => {
+    if (!id) return;
+    const index = row.value.findIndex((asset) => asset.id === id);
+    if (index < 0) return;
+    clearTimeout(snapTimer);
+    pos.value = (loops.value ? count.value : 0) + index;
+  },
+);
+
+/** What the line under the bar says about the file it stopped on. */
+const focusState = computed<"stuck" | "several" | "finishing" | "retrying" | null>(() => {
+  const asset = focus.value;
+  if (!asset) return null;
+  if (asset.failed) return stuck.value.length > 1 ? "several" : "stuck";
+  if (asset.id === props.retrying) return "retrying";
+  return "finishing";
+});
+
+const canAct = computed(() => props.retryReady && props.retrying === null);
+const canSkip = computed(() => Boolean(focus.value && !props.locked.includes(focus.value.id)));
+
 // ---- Real numbers ------------------------------------------------------------------------------
 const percent = computed(() => (props.bytes.total > 0 ? Math.min(100, (props.bytes.sent / props.bytes.total) * 100) : 0));
 
 // The real count, from the first moment: only the strip waits on the spinner.
-const title = computed(() =>
-  props.total > 0 && props.done >= props.total ? "Finishing up" : `Uploading ${props.done} of ${props.total}`,
-);
+const title = computed(() => {
+  if (props.total > 0 && props.done >= props.total) return "Finishing up";
+  if (focusState.value === "stuck" || focusState.value === "several") return `${props.done} of ${props.total} uploaded`;
+  return `Uploading ${props.done} of ${props.total}`;
+});
 
 /** "Edits_Uncomfortable_truth_20260914_110009.MOV" → "Edits_Uncomfor…110009.MOV": the end and extension stay. */
 function shortName(name: string, max = 26): string {
@@ -177,9 +243,27 @@ function shortName(name: string, max = 26): string {
 
 // The name follows the highlighted tile as the strip loops; the bytes are the whole folder's.
 const shownName = computed(() => {
-  const asset = ready.value ? strip.value[pos.value]?.asset : props.current;
-  return asset ? shortName(asset.name) : "";
+  const asset = focus.value ?? (ready.value ? strip.value[pos.value]?.asset : props.current);
+
+  if (!asset) {
+    return "";
+  }
+
+  switch (focusState.value) {
+    case "several":
+      return `${stuck.value.length} files didn't finish`;
+    case "stuck":
+      return `${shortName(asset.name, 22)} didn't finish`;
+    case "finishing":
+      return `Finishing ${shortName(asset.name, 22)}`;
+    case "retrying":
+      return `Retrying ${shortName(asset.name, 22)}`;
+    default:
+      return shortName(asset.name);
+  }
 });
+/** The full name, for hover. */
+const fullName = computed(() => focus.value?.name ?? (ready.value ? strip.value[pos.value]?.asset.name : props.current?.name) ?? "");
 const size = computed(() => (props.bytes.total > 0 ? `${formatFileSize(props.bytes.sent)} of ${formatFileSize(props.bytes.total)}` : ""));
 </script>
 
@@ -240,6 +324,12 @@ const size = computed(() => (props.bytes.total > 0 ? `${formatFileSize(props.byt
             <span v-if="tile.asset.failed" class="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
               <UIcon name="i-lucide-triangle-alert" class="size-4" />
             </span>
+            <span
+              v-else-if="parked && tile.asset.id === focus?.id"
+              class="absolute inset-0 flex items-center justify-center bg-black/35 text-white"
+            >
+              <UIcon name="i-lucide-loader-circle" class="size-4 motion-safe:animate-spin" />
+            </span>
           </div>
         </div>
       </div>
@@ -261,25 +351,102 @@ const size = computed(() => (props.bytes.total > 0 ? `${formatFileSize(props.byt
       </div>
       <p v-if="shownName || size" class="flex max-w-full items-baseline text-xs tabular-nums" :class="compact ? 'text-white/60' : 'text-fg-4'">
         <Transition name="stage-name" mode="out-in">
-          <span :key="shownName" class="min-w-0 truncate" :title="shownName">{{ shownName }}</span>
+          <span :key="shownName" class="min-w-0 truncate" :class="focusState === 'stuck' || focusState === 'several' ? (compact ? 'text-white' : 'text-fg-2') : ''" :title="fullName">{{ shownName }}</span>
         </Transition>
         <span v-if="shownName && size" class="shrink-0 px-1">·</span>
         <span class="shrink-0 whitespace-nowrap">{{ size }}</span>
       </p>
-      <button
-        v-if="failed > 0"
-        type="button"
-        class="mt-1 flex h-7 items-center gap-1.5 rounded-chrome px-2.5 text-xs font-medium text-bad transition-colors hover:bg-raised"
-        @click="emit('retry')"
-      >
-        <UIcon name="i-lucide-rotate-ccw" class="size-3.5" />
-        {{ failed === 1 ? "1 file failed · Retry" : `${failed} files failed · Retry` }}
-      </button>
+      <div v-if="focusState === 'stuck' || focusState === 'several'" class="mt-1.5 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          class="stage-act is-main"
+          :class="compact ? 'is-compact' : ''"
+          :disabled="!canAct"
+          @click="emit('retry', focusState === 'several' ? null : focus!.id)"
+        >
+          <UIcon name="i-lucide-rotate-ccw" class="size-3.5" />
+          {{ focusState === "several" ? "Retry all" : "Retry" }}
+        </button>
+        <button
+          v-if="focusState === 'several'"
+          type="button"
+          class="stage-act"
+          :class="compact ? 'is-compact' : ''"
+          @click="emit('files')"
+        >
+          See files
+        </button>
+        <button
+          v-else-if="canSkip"
+          type="button"
+          class="stage-act"
+          :class="compact ? 'is-compact' : ''"
+          :disabled="!canAct"
+          @click="emit('skip', focus!.id)"
+        >
+          Skip
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* Retry / Skip under the bar. On the phone's black box they're white and full touch height. */
+.stage-act {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--av-fg-2);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.stage-act:hover:not(:disabled) {
+  background: var(--av-raised);
+  color: var(--av-fg);
+}
+
+.stage-act.is-main {
+  background: var(--av-fg);
+  color: var(--av-page);
+}
+
+.stage-act.is-main:hover:not(:disabled) {
+  background: var(--av-fg);
+  color: var(--av-page);
+  opacity: 0.88;
+}
+
+.stage-act:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.stage-act.is-compact {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.stage-act.is-compact:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.stage-act.is-compact.is-main {
+  background: #fff;
+  color: #000;
+}
+
 .stage-strip {
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
@@ -336,6 +503,12 @@ const size = computed(() => (props.bytes.total > 0 ? `${formatFileSize(props.byt
 .stage-tile.is-done,
 .stage-tile.is-failed {
   opacity: 1;
+}
+
+/* Stopped on a file that didn't finish: full strength, warning ring. */
+.stage-tile.is-stuck {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--av-warn-fill);
 }
 
 .stage-tile.is-current {

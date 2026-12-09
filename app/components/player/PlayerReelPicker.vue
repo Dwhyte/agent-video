@@ -35,15 +35,21 @@ const emit = defineEmits<{ pick: [takeId: string]; cancel: [] }>();
 </script>
 
 <template>
-  <div class="picker-rise flex max-h-full w-full flex-col items-center gap-6 overflow-y-auto px-6 py-4" :class="compact ? 'gap-4 px-0' : ''">
-    <div class="text-center" :class="compact ? 'px-4' : ''">
+  <div class="picker-rise flex max-h-full w-full flex-col items-center overflow-y-auto py-4" :class="compact ? 'gap-3' : 'gap-5'">
+    <div class="text-center" :class="compact ? 'px-4' : 'px-6'">
       <h2 class="font-semibold tracking-[-0.01em]" :class="compact ? 'text-lg text-white' : 'text-[22px] text-fg'">Which one is the reel?</h2>
       <p class="mt-1.5" :class="compact ? 'text-[13px] text-white/60' : 'text-sm text-fg-3'">The other videos become B-roll.</p>
     </div>
 
+    <!--
+      One row that scrolls sideways when the videos don't fit, centred when they do ("safe" centring
+      falls back to the start once it overflows, so the first card is never pushed off-screen).
+      The padding top and bottom leaves room for the ring and the hover lift, which the scroller
+      would otherwise clip.
+    -->
     <div
-      class="flex items-start"
-      :class="compact ? 'w-full snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]' : 'flex-wrap justify-center gap-[22px]'"
+      class="flex w-full snap-x items-start justify-center-safe overflow-x-auto pt-2 pb-3 [scrollbar-width:none]"
+      :class="compact ? 'scroll-px-4 gap-3 px-4' : 'scroll-px-6 gap-[22px] px-6'"
       role="radiogroup"
       aria-label="Which video is the reel"
     >
