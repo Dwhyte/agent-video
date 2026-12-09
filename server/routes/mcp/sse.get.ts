@@ -14,7 +14,7 @@ const POLL_MS = 500
 export default defineEventHandler(async (event) => {
   await attachMcpActor(event)
   const actor = event.context.mcpActor as { userId: string }
-  const sessionId = openSseSession(actor.userId)
+  const sessionId = await openSseSession(actor.userId)
   const url = getRequestURL(event)
   const token = typeof url.searchParams.get('token') === 'string' ? url.searchParams.get('token') : null
   const messageUrl = new URL('/mcp/message', url.origin)
@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
 
       try {
         while (Date.now() < deadline) {
-          for (const message of pullSseMessages(sessionId)) {
+          for (const message of await pullSseMessages(sessionId)) {
             if (message !== '') {
               send(sseMessageFrame(message))
             }
@@ -56,7 +56,7 @@ export default defineEventHandler(async (event) => {
           })
         }
       } finally {
-        closeSseSession(sessionId)
+        await closeSseSession(sessionId).catch(() => undefined)
         controller.close()
       }
     },

@@ -8,12 +8,8 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { FILMSTRIP_FRAME_COUNT } from '../../../shared/filmstrip'
 
-import {
-  isR2Configured,
-  localUploadPath,
-  signObjectGetUrl,
-  uploadObjectFromPath,
-} from '../uploads/mediaUploadService'
+import { isR2Configured, signObjectGetUrl } from '../uploads/mediaUploadService'
+import { localUploadPath, uploadObjectFromPath } from '../uploads/fileUpload'
 import {
   buildShadowVideoFilter,
   computeShadowVideoBitrateBps,

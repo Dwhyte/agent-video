@@ -1,5 +1,5 @@
 import { logger, task } from '@trigger.dev/sdk'
-import { extractReviewFrames } from '../services/studio/reviewFrames'
+import { extractReviewFrames } from '../services/studio/reviewFramesExtract'
 
 /** Before/after stills for a delivered review batch. Best effort: missing stills only hide the strip. */
 export const extractReviewFramesTask = task({

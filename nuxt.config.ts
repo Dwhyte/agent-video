@@ -15,6 +15,26 @@ const watchIgnored = [
   "**/.cursor/**",
 ];
 
+// Pages sets NITRO_PRESET=cloudflare_pages; local dev and Node builds leave it unset.
+const nitroPreset = process.env.NITRO_PRESET || undefined;
+const isWorkerBuild = nitroPreset?.startsWith("cloudflare") ?? false;
+
+// Disk-backed upload/playback routes only exist where there is a disk. The Worker uses R2.
+const localStorageHandlers = isWorkerBuild
+  ? []
+  : [
+      {
+        route: "/api/media/**:path",
+        method: "get" as const,
+        handler: resolve(packageRoot, "server/local/media.get.ts"),
+      },
+      {
+        route: "/api/uploads/direct",
+        method: "put" as const,
+        handler: resolve(packageRoot, "server/local/uploads-direct.put.ts"),
+      },
+    ];
+
 const isDev = process.env.NODE_ENV !== "production";
 const wantLocalHttps = process.env.NUXT_DEV_HTTPS === "1";
 const localHttps =
@@ -96,8 +116,11 @@ export default defineNuxtConfig({
     public: {
       mcpUrl: process.env.NUXT_PUBLIC_MCP_URL ?? "",
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? "Agent Video",
+      // Production sets NUXT_PUBLIC_SITE_URL. Pages preview builds leave it unset and use the
+      // per-deploy CF_PAGES_URL, which changes every deploy.
       siteUrl:
-        process.env.NUXT_PUBLIC_SITE_URL ??
+        process.env.NUXT_PUBLIC_SITE_URL ||
+        process.env.CF_PAGES_URL ||
         (localHttps ? "https://localhost:3000" : "http://localhost:3000"),
     },
   },
@@ -130,9 +153,22 @@ export default defineNuxtConfig({
     ...(localHttps ? { https: localHttps } : {}),
   },
 
+  serverHandlers: localStorageHandlers,
+
   nitro: {
+    preset: nitroPreset,
     experimental: {
       asyncContext: true,
+      // Prisma's Worker client loads its query engine as `query_engine_bg.wasm?module`.
+      wasm: isWorkerBuild,
+    },
+    // pg's optional native binding can't exist on workerd.
+    alias: isWorkerBuild
+      ? { "pg-native": resolve(packageRoot, "server/stubs/pg-native.ts") }
+      : {},
+    cloudflare: {
+      deployConfig: true,
+      nodeCompat: true,
     },
   },
 

@@ -52,7 +52,8 @@ describe.skipIf(!enabled)('local database access boundaries', () => {
     expect(tables.map(table => table.tablename).sort()).toEqual([
       '_prisma_migrations', 'agent_calls', 'agent_conversation_messages', 'agent_conversations',
       'checks', 'footage_usages', 'library_assets', 'mcp_oauth_codes', 'mcp_oauth_pendings',
-      'mcp_oauth_refreshes', 'mcp_tokens', 'projects', 'reels', 'review_batches', 'takes', 'users',
+      'mcp_oauth_refreshes', 'mcp_sse_messages', 'mcp_sse_sessions', 'mcp_tokens', 'projects', 'reels',
+      'review_batches', 'takes', 'users',
     ].sort())
     expect(tables.filter(table => !table.rowsecurity)).toEqual([])
   })

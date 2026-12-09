@@ -14,6 +14,7 @@ Nuxt 4 app for reel review and agent file handoff.
 - Background jobs: `server/trigger/`
 - Realtime publish: `server/lib/broadcast.ts` (service-role REST)
 - Realtime subscribe: `app/composables/useAppRealtime.ts`
+- Production runs on a Cloudflare Pages Worker (`NITRO_PRESET=cloudflare_pages`; see `Documentation/deploy-cloudflare-pages.md`). Nothing a route imports may statically import `node:fs`, `node:child_process` or ffmpeg. Disk code lives in `server/services/uploads/{localUploadStorage,fileUpload}.ts` and ffmpeg code in `server/services/studio/{shadowEncode,reviewFramesExtract}.ts`, for Trigger and local dev only. Disk routes live in `server/local/` and are registered in `nuxt.config.ts` for Node builds only. Keep per-request state in Postgres, not module memory.
 - Pages: `app/pages/(app)/`
 - App chrome: `app/composables/useAppChrome.ts` and `app/components/shell/`
 - Control corners: use the named radius classes, never `rounded-lg` / `rounded-xl` (`--radius-lg` is 14px and `--radius-xl` is 18px here, so they turn short controls into pills; `UButton` forces `rounded-control`). `rounded-chrome-xs` 6px, `rounded-chrome-sm` 7px, `rounded-chrome` 8px (28–34px controls), `rounded-cover` 10px (Home covers, small fields), `rounded-chrome-menu` 12px (dropdowns, review video), `rounded-control` 14px (44px+ fields and buttons), `rounded-composer` 16px (review composer). Upload icon wells are 40×40 at 11px. Full rule: `.cursor/rules/frontend-ui.mdc`.

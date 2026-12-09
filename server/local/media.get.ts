@@ -1,11 +1,13 @@
+// Local dev only (registered in nuxt.config.ts when not building for the Worker).
 import { readFile } from 'node:fs/promises'
-import { mimeTypeFromStorageKey } from '../../lib/mediaKind'
-import { attachmentDisposition, localUploadPath } from '../../services/uploads/mediaUploadService'
+import { mimeTypeFromStorageKey } from '../lib/mediaKind'
+import { attachmentDisposition, isSafeUploadStorageKey } from '../services/uploads/mediaUploadService'
+import { localUploadPath } from '../services/uploads/localUploadStorage'
 
 export default defineEventHandler(async (event) => {
   const storageKey = getRouterParam(event, 'path')
 
-  if (!storageKey) {
+  if (!storageKey || !isSafeUploadStorageKey(storageKey)) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
 

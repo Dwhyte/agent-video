@@ -11,13 +11,6 @@ import {
   UploadPartCommand,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { access, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { pipeline } from 'node:stream/promises'
-import { Readable } from 'node:stream'
-import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web'
 import {
   MAX_UPLOAD_BYTES,
   MULTIPART_THRESHOLD_BYTES,
@@ -58,7 +51,12 @@ export type UploadCapabilities = {
 }
 
 const PRESIGN_EXPIRY_SECONDS = 600
-const LOCAL_UPLOAD_ROOT = join(process.cwd(), '.data', 'uploads')
+
+// Route-reachable: no node:fs here, so the Cloudflare Worker build stays clean. Local-disk
+// fallbacks load ./localUploadStorage lazily; file-path uploads for Trigger live in ./fileUpload.
+function loadLocalUploadStorage() {
+  return import('./localUploadStorage')
+}
 
 function extensionFromFilename(filename: string): string {
   const match = /\.([a-z0-9]+)$/i.exec(filename)
@@ -95,7 +93,11 @@ export function isR2Configured(): boolean {
   )
 }
 
-function getS3Client(): S3Client {
+export function r2Bucket(): string {
+  return getR2Config().bucket
+}
+
+export function getS3Client(): S3Client {
   const config = getR2Config()
 
   return new S3Client({
@@ -118,7 +120,7 @@ export function getUploadCapabilities(): UploadCapabilities {
 }
 
 export function generateStorageKey(filename: string, prefix = 'uploads'): string {
-  return `${prefix}/${randomUUID()}.${extensionFromFilename(filename)}`
+  return `${prefix}/${crypto.randomUUID()}.${extensionFromFilename(filename)}`
 }
 
 function localDirectPutUrl(storageKey: string): string {
@@ -299,30 +301,6 @@ export async function createUploadUrls(
   )
 }
 
-export async function storeDirectUpload(
-  storageKey: string,
-  buffer: Buffer,
-): Promise<void> {
-  const absolutePath = join(LOCAL_UPLOAD_ROOT, storageKey)
-  await mkdir(dirname(absolutePath), { recursive: true })
-  await writeFile(absolutePath, buffer)
-}
-
-export async function storeDirectUploadStream(
-  storageKey: string,
-  body: NodeWebReadableStream | Readable,
-): Promise<void> {
-  const absolutePath = join(LOCAL_UPLOAD_ROOT, storageKey)
-  await mkdir(dirname(absolutePath), { recursive: true })
-
-  const nodeStream =
-    body instanceof Readable
-      ? body
-      : Readable.fromWeb(body as import('stream/web').ReadableStream)
-
-  await pipeline(nodeStream, createWriteStream(absolutePath))
-}
-
 export async function storeUploadBuffer(
   storageKey: string,
   buffer: Buffer,
@@ -344,7 +322,7 @@ export async function storeUploadBuffer(
     return
   }
 
-  await storeDirectUpload(storageKey, buffer)
+  await (await loadLocalUploadStorage()).storeDirectUpload(storageKey, buffer)
 }
 
 const DEFAULT_READ_URL_EXPIRY_SECONDS = 3600
@@ -415,7 +393,7 @@ export async function resolveMediaReadUrl(storageKey: string): Promise<string> {
 
 export async function createMultipartUpload(storageKey: string, contentType: string): Promise<string> {
   if (!isR2Configured()) {
-    return `local-${randomUUID()}`
+    return `local-${crypto.randomUUID()}`
   }
 
   const result = await getS3Client().send(
@@ -470,51 +448,7 @@ export async function uploadObjectExists(storageKey: string): Promise<boolean> {
     }
   }
 
-  try {
-    await access(localUploadPath(storageKey))
-
-    return true
-  } catch {
-    return false
-  }
-}
-
-export async function uploadObjectFromPath(
-  storageKey: string,
-  filePath: string,
-  contentType: string,
-): Promise<void> {
-  if (isR2Configured()) {
-    const client = getS3Client()
-    const bucket = getR2Config().bucket
-
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: storageKey,
-        Body: createReadStream(filePath),
-        ContentType: contentType,
-      }),
-    )
-
-    return
-  }
-
-  await storeDirectUploadStream(storageKey, createReadStream(filePath))
-}
-
-export function localUploadPath(storageKey: string): string {
-  return join(LOCAL_UPLOAD_ROOT, storageKey)
-}
-
-async function readableToBuffer(stream: Readable): Promise<Buffer> {
-  const chunks: Buffer[] = []
-
-  for await (const chunk of stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
-  }
-
-  return Buffer.concat(chunks)
+  return (await loadLocalUploadStorage()).localUploadExists(storageKey)
 }
 
 export async function readUploadBuffer(storageKey: string): Promise<Buffer> {
@@ -531,10 +465,10 @@ export async function readUploadBuffer(storageKey: string): Promise<Buffer> {
       throw new Error(`Upload object not found: ${storageKey}`)
     }
 
-    return readableToBuffer(response.Body as Readable)
+    return Buffer.from(await response.Body.transformToByteArray())
   }
 
-  return readFile(localUploadPath(storageKey))
+  return (await loadLocalUploadStorage()).readLocalUpload(storageKey)
 }
 
 const UPLOAD_KEY_PATTERN = /^uploads\/[a-zA-Z0-9._-]+$/
@@ -571,11 +505,7 @@ export async function deleteUploadObject(storageKey: string): Promise<void> {
     return
   }
 
-  try {
-    await unlink(localUploadPath(storageKey))
-  } catch {
-    // Best-effort discard — ignore missing files.
-  }
+  await (await loadLocalUploadStorage()).deleteLocalUpload(storageKey)
 }
 
 export async function deleteUploadObjects(storageKeys: string[]): Promise<void> {

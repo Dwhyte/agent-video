@@ -1,9 +1,7 @@
 import { getQuery, getRequestWebStream, readRawBody } from 'h3'
-import {
-  isSafeUploadStorageKey,
-  storeDirectUpload,
-  storeDirectUploadStream,
-} from '../../services/uploads/mediaUploadService'
+// Local dev only (registered in nuxt.config.ts when not building for the Worker).
+import { isSafeUploadStorageKey } from '../services/uploads/mediaUploadService'
+import { storeDirectUpload, storeDirectUploadStream } from '../services/uploads/localUploadStorage'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
