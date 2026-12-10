@@ -31,16 +31,17 @@ The Worker must be named `agent-video`. To use another name, set the build varia
 
 ## Variables
 
-The server reads configuration at build time (Nuxt `runtimeConfig`) **and** at runtime (`process.env`), so set the app variables in both places:
+A Worker has two variable lists. Build variables (Settings → Build → Variables and secrets) exist only while `pnpm build` runs; `nuxt.config.ts` bakes some of them into `runtimeConfig`. Runtime variables (Settings → Variables and Secrets) are what server code reads through `process.env` on each request. Build variables never reach the running Worker.
 
-- Settings → Build → **Variables and secrets** (build)
-- Settings → **Variables and Secrets** (runtime)
+| Where | Variables |
+| --- | --- |
+| Build only | `NITRO_PRESET=cloudflare_module`, `NODE_VERSION=22.22.3`, `STUDIO_OWNER_USER_ID`, `NUXT_PUBLIC_APP_NAME`, `NUXT_PUBLIC_MCP_URL`; optional `NUXT_MCP_OAUTH_CLIENT_ID`, `MCP_ALLOW_STUDIO_OWNER`, `CLOUDFLARE_HYPERDRIVE_ID`, `CLOUDFLARE_WORKER_NAME` |
+| Build and runtime | `SUPABASE_URL`, `SUPABASE_KEY`, `NUXT_PUBLIC_SITE_URL` |
+| Runtime only (Secret type for keys) | `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_PUBLIC_URL`, `ANTHROPIC_API_KEY`, `TRIGGER_SECRET_KEY` |
 
-Build only: `NITRO_PRESET=cloudflare_module`, `NODE_VERSION=22.22.3`, and optionally `CLOUDFLARE_HYPERDRIVE_ID` and `CLOUDFLARE_WORKER_NAME`.
+Keep secrets out of the build list: anything there that `nuxt.config.ts` reads is baked into the uploaded server bundle. `DIRECT_URL` and `TRIGGER_PROJECT_REF` are not needed on Cloudflare (migrations and the Trigger CLI run elsewhere).
 
-Both: `SUPABASE_URL`, `SUPABASE_KEY`, `NUXT_PUBLIC_APP_NAME`, `NUXT_PUBLIC_SITE_URL`, `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TRIGGER_SECRET_KEY`, `TRIGGER_PROJECT_REF`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_PUBLIC_URL`, `ANTHROPIC_API_KEY`, `STUDIO_OWNER_USER_ID`, `NUXT_PUBLIC_MCP_URL`. Optional: `NUXT_MCP_OAUTH_CLIENT_ID`, `MCP_ALLOW_STUDIO_OWNER`. Use the Secret type for keys and passwords.
-
-`NUXT_PUBLIC_SITE_URL` is your custom domain, or `https://agent-video.<subdomain>.workers.dev`.
+`NUXT_PUBLIC_SITE_URL` is the origin only, such as your custom domain or `https://agent-video.<subdomain>.workers.dev`, with no path.
 
 Never set `UPLOAD_STORAGE`, `NUXT_DEV_HTTPS`, `FFMPEG_PATH` or `FFPROBE_PATH` on Cloudflare.
 
@@ -50,8 +51,6 @@ Pick one:
 
 - **Hyperdrive (recommended).** Create a Hyperdrive config pointing at the Supabase session pooler (port 5432; Hyperdrive does its own pooling). Put its ID in the build variable `CLOUDFLARE_HYPERDRIVE_ID`. The build adds the `HYPERDRIVE` binding, and the Worker prefers it over `DATABASE_URL`. Don't add the binding in the dashboard, because the next deploy removes it.
 - **Direct.** With no binding, the Worker connects to `DATABASE_URL`, the transaction pooler on port 6543. This uses one connection per request.
-
-`DATABASE_URL` and `DIRECT_URL` must stay set either way, because `prisma generate` reads them during install.
 
 ## Before first traffic
 
