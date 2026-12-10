@@ -15,7 +15,7 @@ const watchIgnored = [
   "**/.cursor/**",
 ];
 
-// Pages sets NITRO_PRESET=cloudflare_pages; local dev and Node builds leave it unset.
+// Cloudflare Workers Builds sets NITRO_PRESET=cloudflare_module; local dev and Node builds leave it unset.
 const nitroPreset = process.env.NITRO_PRESET || undefined;
 const isWorkerBuild = nitroPreset?.startsWith("cloudflare") ?? false;
 
@@ -169,6 +169,17 @@ export default defineNuxtConfig({
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
+      // Merged into the generated wrangler.json that Workers Builds' `npx wrangler deploy` reads.
+      wrangler: {
+        // Must match the Worker's name in the dashboard, or wrangler deploys a second Worker.
+        name: process.env.CLOUDFLARE_WORKER_NAME || "agent-video",
+        // Keep the plain-text variables set in the dashboard; without this every deploy removes them.
+        keep_vars: true,
+        // Bindings come from this file on every deploy, so Hyperdrive is set here, not in the dashboard.
+        ...(process.env.CLOUDFLARE_HYPERDRIVE_ID
+          ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.CLOUDFLARE_HYPERDRIVE_ID }] }
+          : {}),
+      },
     },
   },
 

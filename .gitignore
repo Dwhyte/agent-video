@@ -11,3 +11,4 @@ dist
 certs/*.pem
 .data
 .wrangler
+.dev.vars
