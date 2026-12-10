@@ -175,6 +175,8 @@ export default defineNuxtConfig({
         name: process.env.CLOUDFLARE_WORKER_NAME || "agent-video",
         // Keep the plain-text variables set in the dashboard; without this every deploy removes them.
         keep_vars: true,
+        // Workers Logs. Set here because this file overwrites dashboard settings on each deploy.
+        observability: { enabled: true },
         // Bindings come from this file on every deploy, so Hyperdrive is set here, not in the dashboard.
         ...(process.env.CLOUDFLARE_HYPERDRIVE_ID
           ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.CLOUDFLARE_HYPERDRIVE_ID }] }

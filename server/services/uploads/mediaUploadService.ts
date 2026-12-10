@@ -15,6 +15,7 @@ import {
   MAX_UPLOAD_BYTES,
   MULTIPART_THRESHOLD_BYTES,
 } from '../../../shared/uploadLimits'
+import { ServiceError } from '../../lib/ServiceError'
 
 export type PresignableUploadRequest =
   | { method: 'PUT'; key: string; uploadId?: never; partNumber?: never }
@@ -93,6 +94,23 @@ export function isR2Configured(): boolean {
   )
 }
 
+// Names only, never values, so the message is safe to show in the browser.
+function missingR2ConfigMessage(): string {
+  if (process.env.UPLOAD_STORAGE === 'local') {
+    return 'Multipart upload requires R2, but UPLOAD_STORAGE=local is set.'
+  }
+
+  const config = getR2Config()
+  const missing = [
+    !config.accessKeyId && 'R2_ACCESS_KEY_ID',
+    !config.secretAccessKey && 'R2_SECRET_ACCESS_KEY',
+    !config.bucket && 'R2_BUCKET',
+    !config.endpoint && 'R2_ENDPOINT (or R2_ACCOUNT_ID)',
+  ].filter(Boolean)
+
+  return `Multipart upload requires R2. Missing server variables: ${missing.join(', ')}.`
+}
+
 export function r2Bucket(): string {
   return getR2Config().bucket
 }
@@ -155,7 +173,7 @@ export async function signUploadRequest(
       return { url: localDirectPutUrl(request.key) }
     }
 
-    throw new Error('Multipart upload requires R2.')
+    throw new ServiceError('FAILED_PRECONDITION', missingR2ConfigMessage())
   }
 
   const client = getS3Client()
